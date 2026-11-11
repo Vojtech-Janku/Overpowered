@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The System · Register</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main class="window">
+    <h1>The System</h1>
+    <p class="subtitle">A new player has been detected.</p>
+    <p data-message hidden></p>
+    <form id="register">
+      <label>Username <input name="username" autocomplete="username" required minlength="3" maxlength="32"
+                             pattern="[A-Za-z0-9_.\-]{3,32}"></label>
+      <label>Display name <input name="displayName" autocomplete="nickname" required maxlength="64"></label>
+      <label>Password <input name="password" type="password" autocomplete="new-password" required
+                             minlength="8" maxlength="72"></label>
+      <label>Timezone <input name="timezone" required></label>
+      <button type="submit">Register</button>
+    </form>
+    <p class="alt">Already a player? <a href="/login.html">Log in</a></p>
+  </main>
+  <script type="module">
+    import { postJson, showMessage } from "/js/auth.js";
+
+    const form = document.getElementById("register");
+    form.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const body = Object.fromEntries(new FormData(form));
+      const res = await postJson("/api/auth/register", body);
+      if (res.ok) {
+        location.href = "/login.html?registered";
+        return;
+      }
+      // Errors come back as RFC 9457 problem+json: { title, status, detail }.
+      const problem = await res.json().catch(() => ({}));
+      showMessage(problem.detail || problem.title || `Registration failed (${res.status}).`, "error");
+    });
+  </script>
+</body>
+</html>
