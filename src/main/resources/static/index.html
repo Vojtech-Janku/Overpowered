@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The System</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <!-- Placeholder until day 6 builds the status window. Only reachable when logged in. -->
+  <main class="window">
+    <h1>Status</h1>
+    <p class="subtitle" id="greeting">Loading…</p>
+    <p data-message hidden></p>
+    <form id="logout" method="post" action="/logout">
+      <button type="submit">Log out</button>
+    </form>
+  </main>
+  <script type="module">
+    import { addCsrfField, showMessage } from "/js/auth.js";
+
+    const res = await fetch("/api/me", { credentials: "same-origin" });
+    if (res.status === 401) {
+      location.href = "/login.html";
+    } else if (!res.ok) {
+      showMessage(`Could not load your profile (${res.status}).`, "error");
+    } else {
+      const me = await res.json();
+      document.getElementById("greeting").textContent =
+        `Welcome, ${me.displayName}. Your day runs on ${me.timezone} time.`;
+    }
+    await addCsrfField(document.getElementById("logout"));
+  </script>
+</body>
+</html>
