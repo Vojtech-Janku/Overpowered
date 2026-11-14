@@ -20,4 +20,4 @@ jobs:
       # Compiles, runs the tests (Testcontainers uses the runner's Docker) and builds the jar.
       - run: ./gradlew build
 
-      - run: docker build -t the-system .
+      - run: docker build -t overpowered .

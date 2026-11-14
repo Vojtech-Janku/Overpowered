@@ -1,4 +1,4 @@
-package io.github.vojtechjanku.thesystem.user;
+package io.github.vojtechjanku.overpowered.user;
 
 import java.time.Instant;
 import java.time.ZoneId;

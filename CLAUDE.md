@@ -1,8 +1,8 @@
 # Overpowered (was "The System") -> notes for Claude sessions
 
 - **Pivoted on 2026-11-14** to Overpowered: zero-setup RPG habit tracker with classes, an Aura stat
-  and an over-the-top tone. The code keeps the old name until the rename listed under
-  `Pivot chores` in the plan.
+  and an over-the-top tone. The code is renamed (package `io.github.vojtechjanku.overpowered`);
+  the GitHub repository and this directory may still be called `The-System`.
 - The build plan is `docs/PLAN.md`. Read it at the start of every session and find the current day.
 - **The owner writes the core code from day 2 on** (decided 2026-11-11). It is a portfolio project
   they must defend line by line in interviews. Explain, review, point to the right Spring idiom,

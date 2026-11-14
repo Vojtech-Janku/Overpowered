@@ -1,4 +1,4 @@
-package io.github.vojtechjanku.thesystem.config;
+package io.github.vojtechjanku.overpowered.config;
 
 import java.time.Clock;
 

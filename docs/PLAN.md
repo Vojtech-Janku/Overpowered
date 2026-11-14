@@ -1,7 +1,7 @@
 # Overpowered -> portfolio project plan
 
 Status: day 1 done (2026-11-11). **Pivoted on 2026-11-14** from "The System" to Overpowered; the
-code still carries the old name until the rename (see `Pivot chores`). Once the project is
+code is renamed, the GitHub repository is not yet (see `Pivot chores`). Once the project is
 built, add it to `Projects` in the owner's profile, not before.
 
 ## Why this project
@@ -204,9 +204,10 @@ dropping penalty quests and weekly quests from v1.
 
 ### Pivot chores -> before day 2's feature work
 
-- Rename in code: package `thesystem` -> `overpowered`, `rootProject.name`, `spring.application.name`,
-  page titles and headings, README, CLAUDE.md. Mechanical; Claude can do it on request.
-- Rename the GitHub repository (the owner, in Settings) and update the remote.
+- ✅ Rename in code (2026-11-14): package `io.github.vojtechjanku.overpowered`,
+  `OverpoweredApplication`, `rootProject.name`, `spring.application.name`, page titles and
+  headings, README, the database name in `.env.example`.
+- Rename the GitHub repository (the owner, in Settings); GitHub redirects the old URL.
 - V2 migration: the `AURA` stat, `player_class` with its rows, `app_user.class_code`.
 - Register page and `RegistrationRequest`: pick a class.
 
@@ -254,8 +255,8 @@ Settled:
 
 Open:
 
-- GitHub repo name and Java package after the rename `[?]` (e.g. `Overpowered`,
-  `io.github.vojtechjanku.overpowered`)
+- GitHub repo name after the rename `[?]` (e.g. `Overpowered`); the Java package is
+  `io.github.vojtechjanku.overpowered`
 - The classes `[?]`: how many, their names and taglines, and each one's starter pack of three to
   five daily quests. The activity types so far are run, capoeira, cello and study.
 - Whether a player can change class later, and what happens to their quest list `[?]`
