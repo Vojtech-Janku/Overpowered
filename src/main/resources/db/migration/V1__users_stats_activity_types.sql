@@ -34,21 +34,19 @@ CREATE TABLE activity_type_stat (
 -- Placeholder game design: tune by playing, in a later migration (never edit this one once applied).
 INSERT INTO stat (code, name) VALUES
     ('STR', 'Strength'),
-    ('AGI', 'Agility'),
-    ('VIT', 'Vitality'),
+    ('DEX', 'Dexterity'),
+    ('CON', 'Constitution'),
     ('INT', 'Intelligence'),
-    ('ART', 'Artistry');
+    ('CHA', 'Charisma');
 
 INSERT INTO activity_type (code, name, unit) VALUES
     ('RUN',      'Run',      'km'),
-    ('CAPOEIRA', 'Capoeira', 'min'),
-    ('CELLO',    'Cello',    'min'),
+    ('PUSHUPS', 'Push-ups', 'reps'),
+    ('PLAY_INSTRUMENT',    'Cello',    'min'),
     ('STUDY',    'Study',    'min');
 
 INSERT INTO activity_type_stat (activity_type_code, stat_code, xp_per_unit) VALUES
-    ('RUN',      'VIT', 10),
-    ('RUN',      'STR', 5),
-    ('CAPOEIRA', 'AGI', 1),
-    ('CAPOEIRA', 'STR', 1),
-    ('CELLO',    'ART', 1),
-    ('STUDY',    'INT', 1);
+    ('RUN',             'CON', 10),
+    ('PUSHUPS',         'STR', 1),
+    ('PLAY_INSTRUMENT', 'DEX', 1),
+    ('STUDY',           'INT', 1);
