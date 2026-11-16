@@ -1,8 +1,9 @@
-# The System
+# Overpowered
 
-A real-life RPG tracker: real activities (runs, practice, study) earn XP in stats, stats level
-up, daily quests appear and must be cleared, and a guild of friends fights a weekly raid boss
-together. Built with **Java 25, Spring Boot 4, PostgreSQL 18, Flyway and Docker**.
+A real-life RPG habit tracker with no setup: register, pick a class, and today's quests are
+already waiting. Real activities (runs, practice, study) earn XP in stats, stats level up, style
+earns Aura, and a guild of friends fights a weekly raid boss together. Built with **Java 25,
+Spring Boot 4, PostgreSQL 18, Flyway and Docker**.
 
 > Work in progress: day 1 of a one-week build ([plan](docs/PLAN.md)). Today: accounts, login and
 > the schema for stats and activity types. Next: activities, the XP ledger and levels.

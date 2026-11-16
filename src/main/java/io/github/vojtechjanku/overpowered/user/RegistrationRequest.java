@@ -1,4 +1,4 @@
-package io.github.vojtechjanku.thesystem.user;
+package io.github.vojtechjanku.overpowered.user;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;

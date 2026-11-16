@@ -1,10 +1,16 @@
-# The System -> notes for Claude sessions
+# Overpowered (was "The System") -> notes for Claude sessions
 
+- **Pivoted on 2026-11-14** to Overpowered: zero-setup RPG habit tracker with classes, an Aura stat
+  and an over-the-top tone. The code is renamed (package `io.github.vojtechjanku.overpowered`);
+  the GitHub repository and this directory may still be called `The-System`.
 - The build plan is `docs/PLAN.md`. Read it at the start of every session and find the current day.
 - **The owner writes the core code from day 2 on** (decided 2026-11-11). It is a portfolio project
   they must defend line by line in interviews. Explain, review, point to the right Spring idiom,
   write small examples, and fix the build or tooling when asked, but do not write the feature for
   them unless they explicitly ask for that piece.
+- Flavour text (class names, quest titles, boss names, the glossary) is the owner's own invention.
+  Offer options only when asked, and never use names, art or text from Magicka, Solo Leveling or
+  any other work.
 - After each day, update the `Status` line in `docs/PLAN.md` and add a `docs/walkthrough-day-N.md`
   if the owner wants one.
 - Stack: Java 25, Spring Boot 4.1 (Framework 7, Security 7, Hibernate 7), Gradle 9 Kotlin DSL,

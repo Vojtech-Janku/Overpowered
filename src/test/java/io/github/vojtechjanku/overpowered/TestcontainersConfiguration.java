@@ -1,4 +1,4 @@
-package io.github.vojtechjanku.thesystem;
+package io.github.vojtechjanku.overpowered;
 
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;

@@ -1,6 +1,6 @@
 spring:
   application:
-    name: the-system
+    name: overpowered
   # No datasource URL here on purpose:
   # - `./gradlew bootRun`: spring-boot-docker-compose starts Postgres from compose.yaml and
   #   connects to it on its own.
