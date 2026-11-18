@@ -5,7 +5,7 @@ CREATE TABLE player_class (
     name varchar(32) NOT NULL
 );
 
-ALTER TABLE app_user ADD COLUMN class_code varchar(16) REFERENCES player_class (code);
+ALTER TABLE app_user ADD COLUMN class_code varchar(16) NOT NULL REFERENCES player_class (code);
 
 INSERT INTO stat (code, name) VALUES
     ('AURA', 'Aura');
