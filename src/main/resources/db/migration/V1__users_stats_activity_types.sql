@@ -20,7 +20,7 @@ CREATE TABLE stat (
 CREATE TABLE activity_type (
     code varchar(16) PRIMARY KEY,
     name varchar(64) NOT NULL,
-    unit varchar(8)  NOT NULL CHECK (unit IN ('km', 'min'))
+    unit varchar(8)  NOT NULL CHECK (unit IN ('km', 'min', 'reps'))
 );
 
 -- Which stats an activity raises, and by how much XP per unit (per km or per minute).
@@ -42,7 +42,7 @@ INSERT INTO stat (code, name) VALUES
 INSERT INTO activity_type (code, name, unit) VALUES
     ('RUN',      'Run',      'km'),
     ('PUSHUPS', 'Push-ups', 'reps'),
-    ('PLAY_INSTRUMENT',    'Cello',    'min'),
+    ('PLAY_INSTRUMENT',    'Play a musical instrument',    'min'),
     ('STUDY',    'Study',    'min');
 
 INSERT INTO activity_type_stat (activity_type_code, stat_code, xp_per_unit) VALUES
