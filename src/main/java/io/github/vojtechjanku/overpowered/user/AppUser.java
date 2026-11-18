@@ -35,6 +35,10 @@ public class AppUser {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+
+    @Column(nullable = false)
+    private String classCode;
+
     /** For JPA only. */
     protected AppUser() {
     }
@@ -69,5 +73,9 @@ public class AppUser {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getClassCode() {
+        return classCode;
     }
 }

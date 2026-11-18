@@ -19,5 +19,8 @@ public record RegistrationRequest(
 
         /** IANA zone id, e.g. Europe/Prague. The register page fills it in from the browser. */
         @NotBlank
-        String timezone) {
+        String timezone,
+
+        @NotBlank
+        String classCode) {
 }
