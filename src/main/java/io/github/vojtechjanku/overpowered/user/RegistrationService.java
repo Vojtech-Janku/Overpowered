@@ -31,7 +31,8 @@ public class RegistrationService {
                 passwordEncoder.encode(request.password()),
                 request.displayName().strip(),
                 timezone,
-                clock.instant());
+                clock.instant(),
+                request.classCode());
         // No "does this username exist?" query first: two requests could both pass it. The UNIQUE
         // constraint in the database is the one real check, so we insert and translate its error.
         try {

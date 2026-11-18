@@ -43,12 +43,14 @@ public class AppUser {
     protected AppUser() {
     }
 
-    public AppUser(String username, String passwordHash, String displayName, ZoneId timezone, Instant createdAt) {
+    public AppUser(String username, String passwordHash, String displayName, 
+                   ZoneId timezone, Instant createdAt, String classCode) {
         this.username = username;
         this.passwordHash = passwordHash;
         this.displayName = displayName;
         this.timezone = timezone.getId();
         this.createdAt = createdAt;
+        this.classCode = classCode;
     }
 
     public Long getId() {
