@@ -18,6 +18,11 @@
       <label>Password <input name="password" type="password" autocomplete="new-password" required
                              minlength="8" maxlength="72"></label>
       <label>Timezone <input name="timezone" required></label>
+      <label>Class
+        <select name="classCode" required>
+          <option value="" disabled selected>Choose your class</option>
+        </select>
+      </label>
       <button type="submit">Register</button>
     </form>
     <p class="alt">Already a player? <a href="/login.html">Log in</a></p>
@@ -27,6 +32,16 @@
 
     const form = document.getElementById("register");
     form.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    // The class list comes from the player_class table, so a new class needs no change here.
+    const res = await fetch("/api/classes");
+    if (res.ok) {
+      for (const playerClass of await res.json()) {
+        form.classCode.add(new Option(playerClass.name, playerClass.code));
+      }
+    } else {
+      showMessage(`Could not load the classes (${res.status}).`, "error");
+    }
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();

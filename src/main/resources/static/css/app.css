@@ -51,7 +51,7 @@ form { display: grid; gap: 14px; }
 
 label { display: grid; gap: 6px; font-size: 0.85rem; color: var(--muted); }
 
-input {
+input, select {
   padding: 10px 12px;
   font: inherit;
   color: var(--text);
@@ -60,7 +60,7 @@ input {
   border-radius: 4px;
 }
 
-input:focus { outline: none; border-color: var(--edge); box-shadow: 0 0 8px var(--glow); }
+input:focus, select:focus { outline: none; border-color: var(--edge); box-shadow: 0 0 8px var(--glow); }
 
 button {
   padding: 10px 12px;
