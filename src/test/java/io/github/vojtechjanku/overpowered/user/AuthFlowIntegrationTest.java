@@ -79,6 +79,22 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    void unknownClassIsABadRequest() throws Exception {
+        register("ursula", "long enough", "Ursula", "UTC", "NOPE")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Unknown class 'NOPE'"));
+    }
+
+    @Test
+    void classListIsPublic() throws Exception {
+        // The register page loads the classes before anyone is logged in.
+        mvc.perform(get("/api/classes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.code == 'BARD')].name").value("Bard"));
+    }
+
+    @Test
     void registerWithoutCsrfTokenIsForbidden() throws Exception {
         mvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
