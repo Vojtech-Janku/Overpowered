@@ -36,7 +36,7 @@ class AuthFlowIntegrationTest {
 
     @Test
     void registeredUserCanLogInAndSeeTheirProfile() throws Exception {
-        register("Ada", "correct horse", "Ada L.", "Europe/Prague").andExpect(status().isCreated());
+        register("Ada", "correct horse", "Ada L.", "Europe/Prague", "BARD").andExpect(status().isCreated());
 
         // Usernames are case-insensitive: registered as "Ada", stored and matched as "ada".
         var login = mvc.perform(formLogin("/login").user("ADA").password("correct horse"))
@@ -54,7 +54,7 @@ class AuthFlowIntegrationTest {
 
     @Test
     void wrongPasswordIsRejected() throws Exception {
-        register("grace", "correct horse", "Grace", "UTC").andExpect(status().isCreated());
+        register("grace", "correct horse", "Grace", "UTC", "SORCERER").andExpect(status().isCreated());
 
         mvc.perform(formLogin("/login").user("grace").password("wrong horse"))
                 .andExpect(redirectedUrl("/login.html?error"))
@@ -101,17 +101,26 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.status").value("UP"));
     }
 
-    private ResultActions register(String username, String password, String displayName, String timezone)
+    private ResultActions register(String username, String password, String displayName, String timezone, String classCode)
             throws Exception {
         return mvc.perform(post("/api/auth/register")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json(username, password, displayName, timezone)));
+                .content(json(username, password, displayName, timezone, classCode)));
+    }
+
+    private ResultActions register(String username, String password, String displayName, String timezone)
+            throws Exception {
+        return register(username, password, displayName, timezone, "SORCERER");
+    }
+
+    private static String json(String username, String password, String displayName, String timezone, String classCode) {
+        return """
+                {"username": "%s", "password": "%s", "displayName": "%s", "timezone": "%s", "classCode": "%s"}
+                """.formatted(username, password, displayName, timezone, classCode);
     }
 
     private static String json(String username, String password, String displayName, String timezone) {
-        return """
-                {"username": "%s", "password": "%s", "displayName": "%s", "timezone": "%s"}
-                """.formatted(username, password, displayName, timezone);
+        return json(username, password, displayName, timezone, "SORCERER");
     }
 }
