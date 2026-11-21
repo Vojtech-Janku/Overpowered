@@ -97,8 +97,8 @@ The pivot keeps all four and gives two of them more to do.
    Test: fixed clocks around midnight in two timezones; run the job twice, assert one set of
    quests and one aura event.
 4. **Server-authoritative XP.** There is no endpoint that grants XP or aura. Clients submit
-   activities or say "I cleared this quest"; the server validates (caps on manual duration,
-   distance and daily totals) and derives the XP. Aura cannot be submitted at all; it is only
+   activities or say "I cleared this quest"; the server validates (caps on the amount per
+   activity and per day) and derives the XP. Aura cannot be submitted at all; it is only
    ever derived. This matters more now that players compare numbers.
 
 Bonus fifth story, for the README: generate ~1M XP events of seed data, run `EXPLAIN ANALYZE`
@@ -140,7 +140,7 @@ everything new goes in V2 and later.
 | `class_starter_quest` | class_code, template_id; `PRIMARY KEY (class_code, template_id)` |
 | `user_quest` | user_id, template_id, active; `PRIMARY KEY (user_id, template_id)`. Copied from the class pack at registration; this is what the player tweaks later |
 | `quest_instance` | id, user_id, template_id, period_start, status (OPEN / DONE / FAILED), completed_at; `UNIQUE (user_id, template_id, period_start)` |
-| `activity` | id, user_id, type, client_request_id (uuid), quest_instance_id (null unless logged by a quest tap), started_at, duration, distance; `UNIQUE (user_id, client_request_id)` |
+| `activity` | id, user_id, activity_type_code, amount (in the type's unit), client_request_id (uuid), quest_instance_id (null unless logged by a quest tap, day 3), created_at; `UNIQUE (user_id, client_request_id)` |
 | `xp_event` | append-only ledger: id, user_id, stat, amount, reason, activity_id, quest_instance_id, period_start, created_at; `UNIQUE (activity_id, stat)`; a partial unique index on `(user_id, reason, period_start)` for period-based aura events; `CHECK (amount > 0 OR stat = 'AURA')` |
 | `guild`, `guild_member` | invite_code UNIQUE; one guild per user for v1 (`PRIMARY KEY (user_id)` on membership) |
 | `raid` | id, guild_id, week_start, boss_name, max_hp, hp_remaining `CHECK (hp_remaining >= 0)`, status; `UNIQUE (guild_id, week_start)` |

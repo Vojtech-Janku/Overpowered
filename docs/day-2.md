@@ -7,7 +7,8 @@ You write it; Claude reviews and explains. The overall plan is in [PLAN.md](PLAN
 
 - [x] Classes: Fighter, Sorcerer, Bard (names only; taglines and starter quests come on day 3)
 - [ ] XP curve: how much total XP each level costs. Placeholder idea: level `n` needs `100 * n²`
-- [ ] Caps on manual input: maximum duration and distance per activity, e.g. 300 min and 100 km
+- [ ] Caps on manual input: the largest `amount` one activity may log, per unit, e.g. 100 km,
+  600 min, 1000 reps
 
 ## Steps
 
@@ -16,9 +17,12 @@ You write it; Claude reviews and explains. The overall plan is in [PLAN.md](PLAN
 3. [x] **Class pick at registration:** `classCode` in `RegistrationRequest` and `AppUser`, a 400 for an
    unknown class, public `GET /api/classes`, the dropdown on the register page, tests
 4. [ ] **V3 migration:**
-   - `activity`: id, user_id, type, client_request_id (uuid), started_at, duration, distance;
-     `UNIQUE (user_id, client_request_id)`. This is story 1 (idempotent submission); see PLAN.md
-   - `xp_event`: id, user_id, stat, amount, reason, activity_id, created_at;
+   - `activity` (what you did, in real-world units): id, user_id, activity_type_code, amount
+     (in the type's unit: km, min or reps), client_request_id (uuid), created_at;
+     `UNIQUE (user_id, client_request_id)`, `CHECK (amount > 0)`. The unique key is story 1
+     (idempotent submission); see PLAN.md
+   - `xp_event` (what you earned, in XP, per stat): id, user_id, stat, amount, reason,
+     activity_id (null for XP that no activity caused, like aura), created_at;
      `UNIQUE (activity_id, stat)`; `CHECK (amount > 0 OR stat = 'AURA')`
 5. [ ] **Activities:** an `Activity` entity, `POST /api/activities` and `GET /api/activities`. The
    service validates against the caps, saves the activity and writes one `xp_event` per row of
