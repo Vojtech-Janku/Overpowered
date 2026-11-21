@@ -19,7 +19,7 @@ CREATE TABLE xp_event (
     user_id bigint NOT NULL REFERENCES app_user (id),
     stat varchar(8) NOT NULL REFERENCES stat (code),
     amount integer NOT NULL,
-    source varchar(32) NOT NULL CHECK (source IN ('ACTIVITY', 'QUEST', 'PERFECT_DAY')),
+    source varchar(32) NOT NULL CHECK (source IN ('ACTIVITY', 'HABIT', 'PERFECT_DAY')),
     activity_id bigint REFERENCES activity (id),
     created_at timestamptz NOT NULL,
     UNIQUE (activity_id, stat),
