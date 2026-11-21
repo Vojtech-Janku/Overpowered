@@ -1,4 +1,4 @@
-package io.github.vojtechjanku.overpowered.user;
+package io.github.vojtechjanku.overpowered.activity;
 
 import java.math.BigDecimal;
 import java.time.Instant;

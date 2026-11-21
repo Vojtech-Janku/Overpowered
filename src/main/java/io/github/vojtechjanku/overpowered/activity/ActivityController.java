@@ -1,4 +1,4 @@
-package io.github.vojtechjanku.overpowered.user;
+package io.github.vojtechjanku.overpowered.activity;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;

@@ -1,4 +1,4 @@
-package io.github.vojtechjanku.overpowered.user;
+package io.github.vojtechjanku.overpowered.activity;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
