@@ -1,6 +1,8 @@
 package io.github.vojtechjanku.overpowered.user;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,7 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "app_user")
+@Table(name = "activity")
 public class Activity {
 
     @Id
@@ -18,42 +20,52 @@ public class Activity {
     private Long id;
 
     @Column 
-    private Long user_id;
+    private Long userId;
 
     @Column 
-    private String activity_type_code;
+    private String activityTypeCode;
 
     @Column 
-    private float amount; 
+    private BigDecimal amount; 
 
     @Column 
-    private Long client_request_id;
+    private UUID clientRequestId;
 
     @Column 
-    private Instant created_at;
+    private Instant createdAt;
 
     public Long getId() {
         return id;
     }
 
-    public Long getUser_id() {
-        return user_id;
+    public Long getUserId() {
+        return userId;
     }
 
-    public String getActivity_type_code() {
-        return activity_type_code;
+    public String getActivityTypeCode() {
+        return activityTypeCode;
     }
 
-    public float getAmount() {
+    public BigDecimal getAmount() {
         return amount;
     }
 
-    public Long getClient_request_id() {
-        return client_request_id;
+    public UUID getClientRequestId() {
+        return clientRequestId;
     }
 
-    public Instant getCreated_at() {
-        return created_at;
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 
+    public Activity(Long userId, String activityTypeCode, BigDecimal amount, UUID clientRequestId,
+            Instant createdAt) {
+        this.userId = userId;
+        this.activityTypeCode = activityTypeCode;
+        this.amount = amount;
+        this.clientRequestId = clientRequestId;
+        this.createdAt = createdAt;
+    }
+
+    protected Activity() {}
 }
