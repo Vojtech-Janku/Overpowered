@@ -61,7 +61,7 @@ public class ActivityService {
         }
         String unit = mapping.getFirst().unit();
         if (request.amount().compareTo(CAPS.get(unit)) > 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At most %s %s per activity\".formatted(CAPS.get(unit), unit)");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At most %s %s per activity".formatted(CAPS.get(unit), unit));
         }
         
         Instant now = clock.instant();
