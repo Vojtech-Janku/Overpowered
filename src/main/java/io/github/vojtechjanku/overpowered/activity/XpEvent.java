@@ -4,12 +4,17 @@ import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 @Entity 
+@Table(name = "xp_event")
 public class XpEvent {
 
     @Id 
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column 
@@ -58,9 +63,8 @@ public class XpEvent {
         return createdAt;
     }
 
-    public XpEvent(Long id, Long userId, String stat, Integer amount, String source, Long activityId,
+    public XpEvent(Long userId, String stat, Integer amount, String source, Long activityId,
             Instant createdAt) {
-        this.id = id;
         this.userId = userId;
         this.stat = stat;
         this.amount = amount;
