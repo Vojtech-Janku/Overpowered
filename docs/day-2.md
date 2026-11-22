@@ -6,8 +6,8 @@ You write it; Claude reviews and explains. The overall plan is in [PLAN.md](PLAN
 ## Decide first
 
 - [x] Classes: Fighter, Sorcerer, Bard (names only; taglines and starter habits come on day 3)
-- [ ] XP curve: how much total XP each level costs. Placeholder idea: level `n` needs `100 * n²`
-- [ ] Caps on manual input: the largest `amount` one activity may log, per unit, e.g. 100 km,
+- [x] XP curve: how much total XP each level costs. Placeholder idea: level `n` needs `100 * n²`
+- [x] Caps on manual input: the largest `amount` one activity may log, per unit, e.g. 500 km,
   600 min, 1000 reps
 
 ## Steps
@@ -24,11 +24,11 @@ You write it; Claude reviews and explains. The overall plan is in [PLAN.md](PLAN
    - `xp_event` (what you earned, in XP, per stat): id, user_id, stat, amount, reason,
      activity_id (null for XP that no activity caused, like aura), created_at;
      `UNIQUE (activity_id, stat)`; `CHECK (amount > 0 OR stat = 'AURA')`
-5. [ ] **Activities:** an `Activity` entity, `POST /api/activities` and `GET /api/activities`. The
+5. [x] **Activities:** an `Activity` entity, `POST /api/activities` and `GET /api/activities`. The
    service validates against the caps, saves the activity and writes one `xp_event` per row of
    `activity_type_stat`, all in one `@Transactional` method. A repeated `clientRequestId` returns the
    activity already stored, with no new XP
-6. [ ] **Level maths:** a pure function from total XP to level and XP to next level. No Spring, no
+6. [x] **Level maths:** a pure function from total XP to level and XP to next level. No Spring, no
    database, so it gets plain unit tests
 7. [ ] **`GET /api/me/status`:** class, level per stat, XP to next level. One `SUM ... GROUP BY stat`
    query through `JdbcClient` (the aggregate the `EXPLAIN ANALYZE` story is built on later):
