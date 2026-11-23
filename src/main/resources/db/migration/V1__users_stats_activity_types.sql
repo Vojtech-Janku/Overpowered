@@ -20,7 +20,7 @@ CREATE TABLE stat (
 CREATE TABLE activity_type (
     code varchar(16) PRIMARY KEY,
     name varchar(64) NOT NULL,
-    unit varchar(8)  NOT NULL CHECK (unit IN ('km', 'min', 'reps'))
+    unit varchar(8)  NOT NULL CHECK (unit IN ('km', 'min'))
 );
 
 -- Which stats an activity raises, and by how much XP per unit (per km or per minute).
@@ -34,19 +34,21 @@ CREATE TABLE activity_type_stat (
 -- Placeholder game design: tune by playing, in a later migration (never edit this one once applied).
 INSERT INTO stat (code, name) VALUES
     ('STR', 'Strength'),
-    ('DEX', 'Dexterity'),
-    ('CON', 'Constitution'),
+    ('AGI', 'Agility'),
+    ('VIT', 'Vitality'),
     ('INT', 'Intelligence'),
-    ('CHA', 'Charisma');
+    ('ART', 'Artistry');
 
 INSERT INTO activity_type (code, name, unit) VALUES
     ('RUN',      'Run',      'km'),
-    ('PUSHUPS', 'Push-ups', 'reps'),
-    ('PLAY_INSTRUMENT',    'Play a musical instrument',    'min'),
+    ('CAPOEIRA', 'Capoeira', 'min'),
+    ('CELLO',    'Cello',    'min'),
     ('STUDY',    'Study',    'min');
 
 INSERT INTO activity_type_stat (activity_type_code, stat_code, xp_per_unit) VALUES
-    ('RUN',             'CON', 10),
-    ('PUSHUPS',         'STR', 1),
-    ('PLAY_INSTRUMENT', 'DEX', 1),
-    ('STUDY',           'INT', 1);
+    ('RUN',      'VIT', 10),
+    ('RUN',      'STR', 5),
+    ('CAPOEIRA', 'AGI', 1),
+    ('CAPOEIRA', 'STR', 1),
+    ('CELLO',    'ART', 1),
+    ('STUDY',    'INT', 1);

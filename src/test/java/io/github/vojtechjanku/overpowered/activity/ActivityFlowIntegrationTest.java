@@ -24,8 +24,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * Logging activities, from the HTTP request to the XP ledger and the status window, against a
- * real Postgres. V1 seeds the mapping used here: a run gives 10 CON per km. The km cap is 500.
- * Every test registers its own player, because all test classes share one database.
+ * real Postgres. V1 seeds the mapping used here: a run gives 10 VIT and 5 STR per km, with a cap
+ * of 500 km. Every test registers its own player, because all test classes share one database.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -44,14 +44,16 @@ class ActivityFlowIntegrationTest {
                 .andExpect(jsonPath("$.activityTypeCode").value("RUN"))
                 .andExpect(jsonPath("$.amount").value(12));
 
-        // 12 km x 10 = 120 CON: past level 1 (60 XP), short of level 2 (170 XP).
+        // 12 km x 10 = 120 VIT: past level 1 (60 XP), short of level 2 (170 XP).
+        // 12 km x 5 = 60 STR: exactly level 1. A run maps to nothing else, so INT stays at 0.
         mvc.perform(get("/api/me/status").session(player))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.classCode").value("BARD"))
-                .andExpect(jsonPath("$.stats[?(@.code == 'CON')].totalXp").value(120))
-                .andExpect(jsonPath("$.stats[?(@.code == 'CON')].level").value(1))
-                .andExpect(jsonPath("$.stats[?(@.code == 'CON')].xpIntoLevel").value(60))
-                .andExpect(jsonPath("$.stats[?(@.code == 'STR')].totalXp").value(0));
+                .andExpect(jsonPath("$.stats[?(@.code == 'VIT')].totalXp").value(120))
+                .andExpect(jsonPath("$.stats[?(@.code == 'VIT')].level").value(1))
+                .andExpect(jsonPath("$.stats[?(@.code == 'VIT')].xpIntoLevel").value(60))
+                .andExpect(jsonPath("$.stats[?(@.code == 'STR')].totalXp").value(60))
+                .andExpect(jsonPath("$.stats[?(@.code == 'INT')].totalXp").value(0));
     }
 
     @Test
@@ -83,7 +85,7 @@ class ActivityFlowIntegrationTest {
         mvc.perform(get("/api/activities").session(player))
                 .andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/me/status").session(player))
-                .andExpect(jsonPath("$.stats[?(@.code == 'CON')].totalXp").value(50));
+                .andExpect(jsonPath("$.stats[?(@.code == 'VIT')].totalXp").value(50));
     }
 
     @Test
@@ -105,7 +107,7 @@ class ActivityFlowIntegrationTest {
         logActivity(player, "RUN", "5.35", UUID.randomUUID()).andExpect(status().isCreated());
 
         mvc.perform(get("/api/me/status").session(player))
-                .andExpect(jsonPath("$.stats[?(@.code == 'CON')].totalXp").value(53));
+                .andExpect(jsonPath("$.stats[?(@.code == 'VIT')].totalXp").value(53));
     }
 
     @Test
@@ -118,7 +120,7 @@ class ActivityFlowIntegrationTest {
         mvc.perform(get("/api/activities").session(player))
                 .andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/me/status").session(player))
-                .andExpect(jsonPath("$.stats[?(@.code == 'CON')].totalXp").value(0));
+                .andExpect(jsonPath("$.stats[?(@.code == 'VIT')].totalXp").value(0));
     }
 
     @Test
@@ -132,7 +134,7 @@ class ActivityFlowIntegrationTest {
         mvc.perform(get("/api/activities").session(player))
                 .andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/me/status").session(player))
-                .andExpect(jsonPath("$.stats[?(@.code == 'CON')].totalXp").value(0));
+                .andExpect(jsonPath("$.stats[?(@.code == 'VIT')].totalXp").value(0));
     }
 
     @Test
