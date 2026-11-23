@@ -6,7 +6,8 @@ You write it; Claude reviews and explains. The overall plan is in [PLAN.md](PLAN
 ## Decide first
 
 - [x] Classes: Fighter, Sorcerer, Bard (names only; taglines and starter habits come on day 3)
-- [x] XP curve: how much total XP each level costs. Placeholder idea: level `n` needs `100 * n²`
+- [x] XP curve: how much total XP each level costs. Chosen: level `n` needs `round(60 · n^1.5)`
+  in total (60, 170, 312, 480, ...)
 - [x] Caps on manual input: the largest `amount` one activity may log, per unit, e.g. 500 km,
   600 min, 1000 reps
 
