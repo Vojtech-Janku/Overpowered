@@ -202,7 +202,7 @@ the buffer: catch-up first, then the cut list below in reverse.
 - ✅ Rename in code (2026-11-14): package `io.github.vojtechjanku.overpowered`,
   `OverpoweredApplication`, `rootProject.name`, `spring.application.name`, page titles and
   headings, README, the database name in `.env.example`.
-- Rename the GitHub repository (the owner, in Settings); GitHub redirects the old URL.
+- ✅ Rename the GitHub repository to `Overpowered` (the owner, in Settings); GitHub redirects the old URL.
 - V2 migration: the `AURA` stat, `player_class` with its rows, `app_user.class_code`.
 - Register page and `RegistrationRequest`: pick a class.
 
@@ -240,7 +240,8 @@ push -> INT, ShedLock, hosting.
 
 Settled:
 
-- Name: **Overpowered** (2026-11-14; was "The System", settled 2026-11-11)
+- Name: **Overpowered** (2026-11-14; was "The System", settled 2026-11-11); GitHub repo
+  `Vojtech-Janku/Overpowered`, Java package `io.github.vojtechjanku.overpowered`
 - **Who writes the code** (settled 2026-11-11): **Claude scaffolds, the owner extends.** Claude
   wrote the day-1 skeleton and walked through it. From day 2 the owner writes the core (XP
   ledger, habits, idempotent submission, raid) and Claude reviews, explains Spring idioms and points
@@ -249,8 +250,6 @@ Settled:
 
 Open:
 
-- GitHub repo name after the rename `[?]` (e.g. `Overpowered`); the Java package is
-  `io.github.vojtechjanku.overpowered`
 - The classes `[?]`: how many, their names and taglines, and each one's starter pack of three to
   five daily habits. The activity types so far are run, capoeira, cello and study.
 - Whether a player can change class later, and what happens to their habit list `[?]`
