@@ -30,7 +30,7 @@ You write it; Claude reviews and explains. The overall plan is in [PLAN.md](PLAN
    activity already stored, with no new XP
 6. [x] **Level maths:** a pure function from total XP to level and XP to next level. No Spring, no
    database, so it gets plain unit tests
-7. [ ] **`GET /api/me/status`:** class, level per stat, XP to next level. One `SUM ... GROUP BY stat`
+7. [x] **`GET /api/me/status`:** class, level per stat, XP to next level. One `SUM ... GROUP BY stat`
    query through `JdbcClient` (the aggregate the `EXPLAIN ANALYZE` story is built on later):
    ```sql
    SELECT s.code, COALESCE(SUM(e.amount), 0) AS total_xp
@@ -38,9 +38,14 @@ You write it; Claude reviews and explains. The overall plan is in [PLAN.md](PLAN
    LEFT JOIN xp_event e ON e.stat = s.code AND e.user_id = :userId
    GROUP BY s.code;
    ```
-8. [ ] **Tests:** unit tests on XP and level maths; one integration test that posts an activity and
+8. [x] **Tests:** unit tests on XP and level maths; one integration test that posts an activity and
    reads it back from the status endpoint; one for a rejected over-cap activity; one that posts the same
    request twice and asserts XP once
+9. [ ] **The race (story 1's interview point):** two identical requests at the same moment both
+   pass the repeat check; the loser hits the `UNIQUE` constraint and gets a 500. Catch the
+   `DataIntegrityViolationException` outside the `@Transactional` method and return the stored
+   activity (see "The race" below), then add a test that fires the same request from several
+   threads at once and asserts one activity and XP once
 
 ## Done when
 
