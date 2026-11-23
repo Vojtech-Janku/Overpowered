@@ -1,6 +1,8 @@
 # Overpowered -> portfolio project plan
 
-Status: day 1 done (2026-11-11). **Pivoted on 2026-11-14** from "The System" to Overpowered; the
+Status: day 1 done (2026-11-11); day 2 done (2026-11-23) except step 9 of [day-2.md](day-2.md)
+(the concurrent-retry race and its test), left for later; day 3 is planned in
+[day-3.md](day-3.md). **Pivoted on 2026-11-14** from "The System" to Overpowered; the
 code is renamed, the GitHub repository is not yet (see `Pivot chores`). Once the project is
 built, add it to `Projects` in the owner's profile, not before.
 
@@ -208,7 +210,7 @@ the buffer: catch-up first, then the cut list below in reverse.
 | --- | --- | --- |
 | 1 ✅ | Skeleton: Gradle project, compose with Postgres, Flyway V1 (users, stats, activity types), register + login, Dockerfile, CI | `docker compose up` serves a login page; CI green with one Testcontainers test |
 | 2 ([steps](day-2.md)) | Pivot chores. Activities, XP ledger, levels, `GET /api/me/status`, server-side validation | unit tests on XP and level maths; integration test from activity to status |
-| 3 | Habits: templates, class starter packs -> `user_habit`, generator (at registration and hourly; timezone, idempotent), one-tap completion, completion on activity insert, daily close with aura events, streak (gaps-and-islands SQL) | Clock-based tests around midnight in two zones pass; a new user has quests right after registering |
+| 3 ([steps](day-3.md)) | Habits: templates, class starter packs -> `user_habit`, generator (at registration and hourly; timezone, idempotent), one-tap completion, completion on activity insert, daily close with aura events, streak (gaps-and-islands SQL) | Clock-based tests around midnight in two zones pass; a new user has quests right after registering |
 | ~~4~~ | ~~Strava~~ dropped 2026-11-19. Buffer: finish whatever days 2 and 3 left open | days 2 and 3 are merged and green |
 | 5 | Guild + raid: create/join, weekly raid, atomic damage, killing blow (+aura), weekly resolution job, aura leaderboard | concurrency test passes |
 | 6 | Frontend: class pick, status window, habits with one-tap check-off, habit on/off, raid HP bar, leaderboard; a tone pass over all copy; installable PWA | the 60-second Playwright test passes, plus one more |
