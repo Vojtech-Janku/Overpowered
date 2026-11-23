@@ -59,7 +59,7 @@ typing nothing but a username and a password.** One Playwright test asserts exac
 | **Habit** | a recurring goal: daily in v1, weekly later | "run 2 km every day" | `habit_template`, `user_habit`, `habit_instance` |
 | **Quest** | a one-time goal | "run your first 10 km" | not in v1 (stretch) |
 | **Activity** | a record of something the player did, in real-world units | "ran 5.3 km at 07:40" | `activity` |
-| **XP event** | what the player earned, per stat, and why | "+50 CON, source ACTIVITY" | `xp_event` |
+| **XP event** | what the player earned, per stat, and why | "+50 VIT, source ACTIVITY" | `xp_event` |
 
 Habits and quests are goals; an activity is the evidence. One activity can count towards several
 goals at once. Penalty quests (dropped at the pivot) keep their old name in the history above.
@@ -147,7 +147,7 @@ everything new goes in V2 and later.
 | Table | Key columns and constraints |
 | --- | --- |
 | `app_user` (V1) | id, username UNIQUE, password_hash (BCrypt), display_name, timezone (IANA), created_at; **add** class_code -> `player_class` |
-| `stat` (V1) | code PK (STR, AGI, VIT, INT, ART), name; **add** the row `AURA` |
+| `stat` (V1, V1.1) | code PK (STR, VIT, INT, DEX, CHA; V1.1 replaced AGI and ART), name; **add** the row `AURA` |
 | `activity_type`, `activity_type_stat` (V1) | code PK, name, unit; XP per unit per stat. No row ever maps an activity to AURA |
 | `player_class` | code PK, name, tagline. A class is a starter pack and a flavour, not a restriction |
 | `habit_template` | id, title, frequency (DAILY for v1), activity type + threshold (the amount one tap logs), reward |
