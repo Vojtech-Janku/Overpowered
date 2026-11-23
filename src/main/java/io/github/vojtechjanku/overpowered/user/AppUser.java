@@ -35,16 +35,22 @@ public class AppUser {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+
+    @Column(nullable = false)
+    private String classCode;
+
     /** For JPA only. */
     protected AppUser() {
     }
 
-    public AppUser(String username, String passwordHash, String displayName, ZoneId timezone, Instant createdAt) {
+    public AppUser(String username, String passwordHash, String displayName, 
+                   ZoneId timezone, Instant createdAt, String classCode) {
         this.username = username;
         this.passwordHash = passwordHash;
         this.displayName = displayName;
         this.timezone = timezone.getId();
         this.createdAt = createdAt;
+        this.classCode = classCode;
     }
 
     public Long getId() {
@@ -69,5 +75,9 @@ public class AppUser {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getClassCode() {
+        return classCode;
     }
 }

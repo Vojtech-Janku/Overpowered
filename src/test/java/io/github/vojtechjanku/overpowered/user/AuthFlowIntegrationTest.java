@@ -36,7 +36,7 @@ class AuthFlowIntegrationTest {
 
     @Test
     void registeredUserCanLogInAndSeeTheirProfile() throws Exception {
-        register("Ada", "correct horse", "Ada L.", "Europe/Prague").andExpect(status().isCreated());
+        register("Ada", "correct horse", "Ada L.", "Europe/Prague", "BARD").andExpect(status().isCreated());
 
         // Usernames are case-insensitive: registered as "Ada", stored and matched as "ada".
         var login = mvc.perform(formLogin("/login").user("ADA").password("correct horse"))
@@ -54,7 +54,7 @@ class AuthFlowIntegrationTest {
 
     @Test
     void wrongPasswordIsRejected() throws Exception {
-        register("grace", "correct horse", "Grace", "UTC").andExpect(status().isCreated());
+        register("grace", "correct horse", "Grace", "UTC", "SORCERER").andExpect(status().isCreated());
 
         mvc.perform(formLogin("/login").user("grace").password("wrong horse"))
                 .andExpect(redirectedUrl("/login.html?error"))
@@ -76,6 +76,22 @@ class AuthFlowIntegrationTest {
         register("linus", "long enough", "Linus", "+02:00")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Unknown timezone '+02:00'"));
+    }
+
+    @Test
+    void unknownClassIsABadRequest() throws Exception {
+        register("ursula", "long enough", "Ursula", "UTC", "NOPE")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Unknown class 'NOPE'"));
+    }
+
+    @Test
+    void classListIsPublic() throws Exception {
+        // The register page loads the classes before anyone is logged in.
+        mvc.perform(get("/api/classes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.code == 'BARD')].name").value("Bard"));
     }
 
     @Test
@@ -101,17 +117,26 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.status").value("UP"));
     }
 
-    private ResultActions register(String username, String password, String displayName, String timezone)
+    private ResultActions register(String username, String password, String displayName, String timezone, String classCode)
             throws Exception {
         return mvc.perform(post("/api/auth/register")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json(username, password, displayName, timezone)));
+                .content(json(username, password, displayName, timezone, classCode)));
+    }
+
+    private ResultActions register(String username, String password, String displayName, String timezone)
+            throws Exception {
+        return register(username, password, displayName, timezone, "SORCERER");
+    }
+
+    private static String json(String username, String password, String displayName, String timezone, String classCode) {
+        return """
+                {"username": "%s", "password": "%s", "displayName": "%s", "timezone": "%s", "classCode": "%s"}
+                """.formatted(username, password, displayName, timezone, classCode);
     }
 
     private static String json(String username, String password, String displayName, String timezone) {
-        return """
-                {"username": "%s", "password": "%s", "displayName": "%s", "timezone": "%s"}
-                """.formatted(username, password, displayName, timezone);
+        return json(username, password, displayName, timezone, "SORCERER");
     }
 }

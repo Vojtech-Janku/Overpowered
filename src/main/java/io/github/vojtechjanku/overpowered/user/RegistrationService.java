@@ -15,23 +15,28 @@ import org.springframework.web.ErrorResponseException;
 public class RegistrationService {
 
     private final AppUserRepository users;
+    private final PlayerClassRepository classes;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
-    RegistrationService(AppUserRepository users, PasswordEncoder passwordEncoder, Clock clock) {
+    RegistrationService(AppUserRepository users, PlayerClassRepository classes, 
+                        PasswordEncoder passwordEncoder, Clock clock) {
         this.users = users;
+        this.classes = classes;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
 
     public AppUser register(RegistrationRequest request) {
         ZoneId timezone = parseIanaZone(request.timezone());
+        String classCode = checkClassExists(request.classCode());
         var user = new AppUser(
                 request.username().toLowerCase(Locale.ROOT),
                 passwordEncoder.encode(request.password()),
                 request.displayName().strip(),
                 timezone,
-                clock.instant());
+                clock.instant(),
+                classCode);
         // No "does this username exist?" query first: two requests could both pass it. The UNIQUE
         // constraint in the database is the one real check, so we insert and translate its error.
         try {
@@ -47,6 +52,13 @@ public class RegistrationService {
             throw problem(HttpStatus.BAD_REQUEST, "Unknown timezone '%s'".formatted(id));
         }
         return ZoneId.of(id);
+    }
+
+    private String checkClassExists(String classCode ) {
+        if (!classes.existsById(classCode)) {
+            throw problem(HttpStatus.BAD_REQUEST, "Unknown class '%s'".formatted(classCode));
+        }
+        return classCode;
     }
 
     /** Spring MVC turns an ErrorResponseException into an RFC 9457 problem+json response. */
