@@ -26,7 +26,8 @@ public class ActivityService {
     private static final Map<String, BigDecimal> CAPS = Map.of(
         "km", new BigDecimal("500"),
         "min", new BigDecimal("600"),
-        "reps", new BigDecimal("1000"));
+        "reps", new BigDecimal("100"),
+        "times", new BigDecimal("1000"));
 
     public ActivityService(ActivityRepository activities, XpEventRepository xpEvents, 
                             JdbcClient jdbc, Clock clock) {
