@@ -6,7 +6,8 @@ This is story 3 (timezone-correct daily reset) and the zero-setup half of the pi
 You write it; Claude reviews and explains. The overall plan is in [PLAN.md](PLAN.md).
 
 Day 3 is the biggest day of the week. Steps 1 to 10 are the core; steps 11 to 13 can move to the
-buffer day.
+buffer day, in that order. Difficulty tiers instead of `amount × xp_per_unit` were considered on
+2026-11-24 and moved to the stretch list in PLAN.md.
 
 ## The model in one paragraph
 
@@ -32,17 +33,20 @@ rebalance the packs without rewriting existing players' habits.
   habit is a title, an activity type and a threshold: the amount one tap logs ("run 2 km").
   The types so far are `RUN`, `CAPOEIRA`, `CELLO`, `STUDY`, `PUSHUPS` (V1 + V1.1); V4 can add
   more. The same habit may appear in several packs (it is simply one row per class).
+  Keep the types few and general (`READ`, `WRITE`, `DRAW`), each with a row in
+  `activity_type_stat`: the habit carries the specifics ("Write a poem"). A type without a stat
+  mapping is rejected by `ActivityService` as unknown.
 - [ ] **Class taglines:** one line per class, or leave them for the day-6 tone pass.
-- [ ] **Per-day caps** (story 4): the most of one activity type a player can log in one local
-  day, per unit. Placeholder idea: 50 km, 480 min, 500 reps. They should be **at or below** the
-  per-activity caps from day 2 (500 km, 600 min, 1000 reps), or the per-activity cap never
-  matters; consider lowering those in the same change.
-- [ ] **A `'times'` unit** for yes/no habits ("meditate": amount 1, threshold 1), now or later.
-  If now: V4 widens the unit check again, and `'times'` needs both caps in `ActivityService`.
+- [ ] **A `'times'` unit** for yes/no habits ("write a poem": amount 1, threshold 1). Most
+  starter habits are yes/no, so add it in V4: drop and re-add the unit check as in V1.1, give
+  `threshold` a `DEFAULT 1`, and add `'times'` to `CAPS` in `ActivityService`.
+- [ ] **Per-day caps** (story 4, needed only for step 11): the most of one activity type a player
+  can log in one local day, per unit. Placeholder idea: 50 km, 480 min, 500 reps, 5 times. They
+  should be **at or below** the per-activity caps from day 2 (500 km, 600 min, 1000 reps), or the
+  per-activity cap never matters.
 - [ ] **What completes a habit:** one activity at or above the threshold (recommended for v1),
   or the day's total for that type. The total is fairer (1 km + 1 km completes "run 2 km") but
-  needs a sum over the local day's activities. Step 6 builds that sum anyway, so it is cheaper
-  than it looks.
+  needs a sum over the local day's activities (the same sum the day cap in step 11 uses).
 - [ ] **What a streak counts:** days with at least one habit checked off (recommended; it is the
   opposite of "missed day"), or perfect days only.
 - [ ] **Aura numbers:** perfect day, missed day, overkill, each streak milestone. Placeholders
@@ -65,8 +69,7 @@ rebalance the packs without rewriting existing players' habits.
    per active habit, and does nothing when they already exist.
 5. [ ] **Registration gives habits:** `RegistrationService.register` becomes `@Transactional`,
    copies the class pack into `habit` and calls the generator for the player's local today.
-6. [ ] **Refactor `ActivityService.log`, add the per-day cap** (story 4): a plain-values method
-   the habit code can call, and a check of the local day's total for the activity type.
+6. [ ] **Refactor `ActivityService.log`:** a plain-values method the habit code can call.
 7. [ ] **One-tap completion:** `POST /api/habits/{instanceId}/complete` and
    `GET /api/habits?period=today`. The tap logs an ordinary activity with the habit's type and
    threshold; it does not set the status by itself.
@@ -78,8 +81,9 @@ rebalance the packs without rewriting existing players' habits.
    ended and generates today; a `DailyResetJob` with `@Scheduled` calls it for every user.
 10. [ ] **Tests for story 3:** a clock you can move; two players in two timezones around
     midnight; the job run twice gives one set of instances and one aura event.
-11. [ ] **Your own habits:** `POST /api/me/habits` (title, activity type, threshold),
-    `GET /api/me/habits`, `PATCH /api/me/habits/{id}` (switch on or off).
+11. [ ] **Your own habits and the per-day cap:** `POST /api/me/habits` (title, activity type,
+    threshold), `GET /api/me/habits`, `PATCH /api/me/habits/{id}` (switch on or off), and the
+    check of the local day's total that stops a player-made threshold from minting XP.
 12. [ ] **Streak:** the gaps-and-islands query, the streak in `GET /api/me/status` together with
     today's habits and the aura total; streak milestones in the daily close.
 13. [ ] **Overkill:** an activity at twice a habit's threshold or more earns aura.
@@ -89,7 +93,6 @@ rebalance the packs without rewriting existing players' habits.
 
 - a new player has `OPEN` habits for their local today right after registering (test)
 - one tap completes a habit and the XP shows in the status; a second tap changes nothing (test)
-- logging past the per-day cap is a 400 and leaves no trace (test)
 - the clock tests around midnight in two timezones pass, including the second run of the job
 - CI is green
 
@@ -124,8 +127,8 @@ title or threshold, weekly habits and one-time quests are stretch goals.
 
 | Table | Columns and constraints |
 | --- | --- |
-| `starter_habit` | `class_code` -> `player_class`, `title`, `activity_type_code` -> `activity_type`, `threshold numeric CHECK (threshold > 0)`; `PRIMARY KEY (class_code, title)` |
-| `habit` | `id` identity, `user_id` -> `app_user`, `title varchar(100)`, `activity_type_code` -> `activity_type`, `threshold numeric CHECK (threshold > 0)`, `frequency varchar(8) NOT NULL DEFAULT 'DAILY' CHECK (frequency = 'DAILY')`, `active boolean NOT NULL DEFAULT true`, `created_at timestamptz` |
+| `starter_habit` | `class_code` -> `player_class`, `title`, `description`, `activity_type_code` -> `activity_type`, `threshold numeric NOT NULL DEFAULT 1 CHECK (threshold > 0)`; `PRIMARY KEY (class_code, title)` |
+| `habit` | `id` identity, `user_id` -> `app_user`, `title`, `description`, `activity_type_code` -> `activity_type`, `threshold numeric NOT NULL DEFAULT 1 CHECK (threshold > 0)`, `frequency varchar(8) NOT NULL DEFAULT 'DAILY' CHECK (frequency = 'DAILY')`, `active boolean NOT NULL DEFAULT true`, `created_at timestamptz` |
 | `habit_instance` | `id` identity, `habit_id` -> `habit`, `user_id` -> `app_user`, `period_start date`, `status CHECK (status IN ('OPEN', 'DONE', 'FAILED'))`, `completed_at timestamptz` (null until done); `UNIQUE (habit_id, period_start)` |
 
 Why these keys:
@@ -221,7 +224,7 @@ day it is and the method is trivial to test.
 `try`/`catch` around `saveAndFlush` can stay as it is. The duplicate username still throws, and
 an exception leaving a `@Transactional` method rolls everything back.
 
-## Step 6 in detail: the refactor and the per-day cap
+## Step 6 in detail: the refactor
 
 ### Split `log` in two
 
@@ -231,43 +234,7 @@ service imports it from `ActivityController`, the wrong direction). Split it:
 - `log(long userId, ActivityRequest request)` stays for the controller and delegates;
 - a second method takes plain values: `userId`, `activityTypeCode`, `amount`,
   `clientRequestId`, and a nullable `habitInstanceId`. `HabitService` calls this one, and steps
-  8 and 13 add to it.
-
-### The per-day cap
-
-Why it is needed now: the tap logs the habit's threshold as the amount, and from step 11 the
-player chooses the threshold. Without a daily limit, a habit "run 500 km" tapped once a day mints
-5,000 VIT a day from the sofa. A per-day cap closes that for taps and manual activities alike,
-and it is the "per day" half of story 4 that PLAN.md has promised since the start.
-
-In the plain-values method, after the repeat check and the per-activity cap, before the insert:
-
-1. The player's local day as instants: `start = today.atStartOfDay(zone).toInstant()`, `end` the
-   same for `today.plusDays(1)`. The service needs the player's timezone for that, as it does
-   for the match in step 8; load the user once at the top.
-2. What is already logged today:
-   ```sql
-   SELECT COALESCE(SUM(amount), 0)
-   FROM activity
-   WHERE user_id = :userId AND activity_type_code = :type
-     AND created_at >= :start AND created_at < :end
-   ```
-3. If that plus the new amount is above the day cap for the unit: 400, with a message in the
-   same style as the per-activity one ("At most 50 km per day").
-
-Order matters: the repeat check stays **first**. A retry of an activity that was accepted must
-return the original even if the day is full by now.
-
-**The race, for the interview.** Two requests at the same moment can both read the same sum and
-both pass, so the cap can be overshot once. The fix is one line at the start of the method:
-`SELECT id FROM app_user WHERE id = :userId FOR UPDATE`. It locks the player's row until the
-transaction ends, so one player's activities are logged one at a time, while other players are
-not slowed down. Whether to add it now or just explain it is your call; a test for it needs
-threads, like day 2's step 9.
-
-**Habit thresholds.** A habit whose threshold is above the day cap could never be completed.
-Step 11 rejects such a habit with a 400; the starter packs must respect it too (a test that
-checks every `starter_habit` row against the caps is cheap).
+  8, 11 and 13 add to it.
 
 ## Steps 7 and 8 in detail: completing a habit
 
@@ -315,7 +282,8 @@ WHERE h.id = i.habit_id
    story 1 and can never log a second activity.
 6. Read the instance again and return it; step 8 has made it `DONE`.
 
-If the day cap is already used up by manual activities, the tap gets the cap's 400. That is
+Once the day cap exists (step 11): if it is already used up by manual activities, the tap gets
+the cap's 400. That is
 correct: the player has already done more than the habit asks, and the match completed the
 habit at the time if the amounts were large enough.
 
@@ -421,16 +389,16 @@ After the job at 23:30, assert:
 - A tap completes the habit and the XP shows in the status; a second tap returns 200 and adds
   no XP; another player's instance is a 404.
 - A manual activity at the threshold completes the matching habit; one below it does not.
-- The day cap: two activities that together pass it, the second is a 400; with the clock moved
+- The day cap (step 11): two activities that together pass it, the second is a 400; with the clock moved
   past the player's local midnight, the same activity is accepted again.
 - A perfect day: complete every habit, move the clock past local midnight, run the job, assert
   one `PERFECT_DAY` event; run it again, still one.
 
-## Step 11 in detail: your own habits
+## Step 11 in detail: your own habits and the per-day cap
 
 - `POST /api/me/habits`: body `title` (`@NotBlank @Size(max = 100)`), `activityTypeCode`,
   `threshold` (`@Positive`). Unknown type: 400. A threshold above the type's day cap: 400 (see
-  step 6). Save the `Habit`, then call `generateFor(userId, today)` in the same transaction, so
+  below). Save the `Habit`, then call `generateFor(userId, today)` in the same transaction, so
   the new habit is on today's list straight away. 201 with the habit.
 - `GET /api/me/habits`: all the player's habits, active or not.
 - `PATCH /api/me/habits/{id}` with `{"active": false}`: not found or another player's: 404.
@@ -438,6 +406,42 @@ After the job at 23:30, assert:
   perfect day; the simplest answer is that it still counts today and is gone from tomorrow).
 
 `frequency` is not in the request: v1 knows only `DAILY`, and the column default fills it in.
+`threshold` may be left out for a yes/no habit; the column default makes it 1.
+
+### The per-day cap
+
+Why it comes with step 11: the tap logs the habit's threshold as the amount, and from this step
+the player chooses the threshold. Until then every threshold is a seeded value. Without a daily
+limit, a habit "run 500 km" tapped once a day mints 5,000 VIT a day from the sofa. A per-day cap closes that for taps and manual activities alike,
+and it is the "per day" half of story 4 that PLAN.md has promised since the start.
+
+In the plain-values method, after the repeat check and the per-activity cap, before the insert:
+
+1. The player's local day as instants: `start = today.atStartOfDay(zone).toInstant()`, `end` the
+   same for `today.plusDays(1)`. The timezone is already loaded for the match in step 8.
+2. What is already logged today:
+   ```sql
+   SELECT COALESCE(SUM(amount), 0)
+   FROM activity
+   WHERE user_id = :userId AND activity_type_code = :type
+     AND created_at >= :start AND created_at < :end
+   ```
+3. If that plus the new amount is above the day cap for the unit: 400, with a message in the
+   same style as the per-activity one ("At most 50 km per day").
+
+Order matters: the repeat check stays **first**. A retry of an activity that was accepted must
+return the original even if the day is full by now.
+
+**The race, for the interview.** Two requests at the same moment can both read the same sum and
+both pass, so the cap can be overshot once. The fix is one line at the start of the method:
+`SELECT id FROM app_user WHERE id = :userId FOR UPDATE`. It locks the player's row until the
+transaction ends, so one player's activities are logged one at a time, while other players are
+not slowed down. Whether to add it now or just explain it is your call; a test for it needs
+threads, like day 2's step 9.
+
+**Habit thresholds.** A habit whose threshold is above the day cap could never be completed.
+`POST /api/me/habits` rejects such a habit with a 400; the starter packs must respect it too (a
+test that checks every `starter_habit` row against the caps is cheap).
 
 ## Step 12 in detail: the streak (gaps and islands)
 
