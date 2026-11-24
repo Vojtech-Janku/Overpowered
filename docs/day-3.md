@@ -5,23 +5,44 @@ the server closes each local day by itself: aura for a perfect day, aura lost fo
 This is story 3 (timezone-correct daily reset) and the zero-setup half of the pitch.
 You write it; Claude reviews and explains. The overall plan is in [PLAN.md](PLAN.md).
 
-Day 3 is the biggest day of the week. Steps 1 to 9 are the core; steps 10 and 11 are first on
-the cut list and can move to the buffer day.
+Day 3 is the biggest day of the week. Steps 1 to 10 are the core; steps 11 to 13 can move to the
+buffer day.
+
+## The model in one paragraph
+
+Every player owns their own list of habits (`habit`). Nobody shares a habit row with anyone
+else. The class starter packs (`starter_habit`) are seed data that is **copied** into `habit` at
+registration, which is what makes setup zero. Creating your own habit later is one more row in
+`habit`. Each day the generator gives every active habit one `habit_instance` for the player's
+local date, and that instance is what gets checked off, failed and counted in streaks.
+
+| Table | What it is | Who writes it |
+| --- | --- | --- |
+| `starter_habit` | the class packs: class, title, activity type, threshold | seeded in V4 |
+| `habit` | one player's habit: title, activity type, threshold, frequency, active | registration (copy of the pack), later the player |
+| `habit_instance` | one habit on one local day: `OPEN`, `DONE` or `FAILED` | the generator, the match, the daily close |
+
+Why copy and not reference a shared template: the data is per player. A player can rename a
+starter habit or change its threshold without touching anyone else, and a later migration can
+rebalance the packs without rewriting existing players' habits.
 
 ## Decide first
 
 - [ ] **Starter packs:** three to five daily habits per class (Fighter, Sorcerer, Bard). Each
   habit is a title, an activity type and a threshold: the amount one tap logs ("run 2 km").
-  The types so far are `RUN`, `CAPOEIRA`, `CELLO`, `STUDY`, `PUSHUPS` (V1 + V1.1); V4 can add more. A habit
-  may be in several packs.
+  The types so far are `RUN`, `CAPOEIRA`, `CELLO`, `STUDY`, `PUSHUPS` (V1 + V1.1); V4 can add
+  more. The same habit may appear in several packs (it is simply one row per class).
 - [ ] **Class taglines:** one line per class, or leave them for the day-6 tone pass.
-- [ ] **Template key:** `code` (recommended) or a generated `id`. Templates are a fixed list
-  seeded in a migration, so by your own day-2 rule they get a `code`, and the
-  `class_starter_habit` rows stay readable (`('FIGHTER', 'RUN_2KM')`). The rest of this file
-  assumes `code`.
+- [ ] **Per-day caps** (story 4): the most of one activity type a player can log in one local
+  day, per unit. Placeholder idea: 50 km, 480 min, 500 reps. They should be **at or below** the
+  per-activity caps from day 2 (500 km, 600 min, 1000 reps), or the per-activity cap never
+  matters; consider lowering those in the same change.
+- [ ] **A `'times'` unit** for yes/no habits ("meditate": amount 1, threshold 1), now or later.
+  If now: V4 widens the unit check again, and `'times'` needs both caps in `ActivityService`.
 - [ ] **What completes a habit:** one activity at or above the threshold (recommended for v1),
   or the day's total for that type. The total is fairer (1 km + 1 km completes "run 2 km") but
-  needs a sum over the local day's activities.
+  needs a sum over the local day's activities. Step 6 builds that sum anyway, so it is cheaper
+  than it looks.
 - [ ] **What a streak counts:** days with at least one habit checked off (recommended; it is the
   opposite of "missed day"), or perfect days only.
 - [ ] **Aura numbers:** perfect day, missed day, overkill, each streak milestone. Placeholders
@@ -30,55 +51,62 @@ the cut list and can move to the buffer day.
 
 ## Steps
 
-1. [ ] **Merge day 2, branch for day 3.** Open the pull request for `day2_classes_xp`, get CI
+1. [x] **Merge day 2, branch for day 3.** Open the pull request for `day2_classes_xp`, get CI
    green, merge to `main`, then branch `day3_habits` off `main`. Day 2's step 9 (the race)
    stays open and can be its own small branch later. After the merge V3 is frozen: everything
    below goes in V4.
-2. [ ] **V4 migration** (details below): `habit_template`, `class_starter_habit`, `user_habit`,
-   `habit_instance`, the seed rows, `activity.habit_instance_id`, `xp_event.period_start` with
-   its partial unique index, and a wider `source` check.
-3. [ ] **Entities and repositories** in a new package `habit`: `HabitInstance` (JPA), plus the
-   new `habitInstanceId` field on `Activity`. The other tables are read or written with
-   `JdbcClient` only, so they need no entity.
+2. [ ] **V4 migration** (details below): `starter_habit` with the seed rows, `habit`,
+   `habit_instance`, `activity.habit_instance_id`, `xp_event.period_start` with its partial
+   unique index, and a wider `source` check.
+3. [ ] **Entities and repositories** in a new package `habit`: `Habit` and `HabitInstance`
+   (JPA), plus the new `habitInstanceId` field on `Activity`. `starter_habit` is only ever
+   copied with one SQL statement, so it needs no entity.
 4. [ ] **The generator:** `HabitService.generateFor(userId, today)` inserts one `OPEN` instance
-   per active `user_habit` row, and does nothing when they already exist.
+   per active habit, and does nothing when they already exist.
 5. [ ] **Registration gives habits:** `RegistrationService.register` becomes `@Transactional`,
-   copies the class pack into `user_habit` and calls the generator for the player's local today.
-6. [ ] **One-tap completion:** `POST /api/habits/{instanceId}/complete` and
-   `GET /api/habits?period=today`. The tap logs an ordinary activity with the template's type
-   and threshold; it does not set the status by itself.
-7. [ ] **Completion on activity insert:** inside `ActivityService.log`, after the XP is written,
+   copies the class pack into `habit` and calls the generator for the player's local today.
+6. [ ] **Refactor `ActivityService.log`, add the per-day cap** (story 4): a plain-values method
+   the habit code can call, and a check of the local day's total for the activity type.
+7. [ ] **One-tap completion:** `POST /api/habits/{instanceId}/complete` and
+   `GET /api/habits?period=today`. The tap logs an ordinary activity with the habit's type and
+   threshold; it does not set the status by itself.
+8. [ ] **Completion on activity insert:** inside `ActivityService.log`, after the XP is written,
    every `OPEN` instance of today with the same activity type and a threshold at or below the
-   amount becomes `DONE`. This is the one place a habit is ever completed; the tap from step 6
+   amount becomes `DONE`. This is the one place a habit is ever completed; the tap from step 7
    goes through it too.
-8. [ ] **The daily reset** (story 3): `HabitService.rollOver(userId)` closes the days that
+9. [ ] **The daily reset** (story 3): `HabitService.rollOver(userId)` closes the days that
    ended and generates today; a `DailyResetJob` with `@Scheduled` calls it for every user.
-9. [ ] **Tests for story 3:** a clock you can move; two players in two timezones around
-   midnight; the job run twice gives one set of instances and one aura event.
-10. [ ] **Streak:** the gaps-and-islands query, the streak in `GET /api/me/status` together with
+10. [ ] **Tests for story 3:** a clock you can move; two players in two timezones around
+    midnight; the job run twice gives one set of instances and one aura event.
+11. [ ] **Your own habits:** `POST /api/me/habits` (title, activity type, threshold),
+    `GET /api/me/habits`, `PATCH /api/me/habits/{id}` (switch on or off).
+12. [ ] **Streak:** the gaps-and-islands query, the streak in `GET /api/me/status` together with
     today's habits and the aura total; streak milestones in the daily close.
-11. [ ] **Overkill:** an activity at twice a habit's threshold or more earns aura.
-12. [ ] **Wrap up:** `./gradlew build`, push, CI green, update the `Status` line in `PLAN.md`.
+13. [ ] **Overkill:** an activity at twice a habit's threshold or more earns aura.
+14. [ ] **Wrap up:** `./gradlew build`, push, CI green, update the `Status` line in `PLAN.md`.
 
 ## Done when
 
 - a new player has `OPEN` habits for their local today right after registering (test)
 - one tap completes a habit and the XP shows in the status; a second tap changes nothing (test)
+- logging past the per-day cap is a 400 and leaves no trace (test)
 - the clock tests around midnight in two timezones pass, including the second run of the job
 - CI is green
 
 ## Not today
 
-Guilds and raids (day 5). Any frontend beyond what you need to try the endpoints (day 6).
-Switching habits on and off and the catalogue (`/api/me/habits`, `/api/habit-templates`):
-`user_habit.active` exists from today, the endpoints come with the frontend. Weekly habits and
-one-time quests are stretch goals.
+Guilds and raids (day 5). Any frontend beyond what you need to try the endpoints (day 6): the
+"create a habit" form belongs to day 6, the endpoint behind it is step 11. Editing a habit's
+title or threshold, weekly habits and one-time quests are stretch goals.
 
 ## Rules worth remembering
 
 - **A day is a `LocalDate` in the player's timezone**, never a UTC date:
   `LocalDate.now(clock.withZone(user.getTimezone()))`. At 23:30 UTC it is already tomorrow in
   Prague and still the afternoon in New York.
+- **The other way round:** the start of a local day as an `Instant` is
+  `today.atStartOfDay(zone).toInstant()`. Use it for "everything logged today"; do not add
+  24 hours, because a day with a daylight-saving switch has 23 or 25.
 - **Idempotent means the database refuses the duplicate**, not that the code checks first. A
   `UNIQUE` key plus `INSERT ... ON CONFLICT DO NOTHING` makes a second run a no-op even when two
   runs overlap.
@@ -89,15 +117,29 @@ one-time quests are stretch goals.
 - **`JdbcClient` and `Instant`:** the Postgres driver does not accept an `Instant` parameter.
   Pass `Timestamp.from(instant)` or `instant.atOffset(ZoneOffset.UTC)`. A `LocalDate` works as
   it is.
+- **A habit is switched off, never deleted.** Its instances are the player's history and the
+  streak is computed from them.
 
 ## Step 2 in detail: V4
 
 | Table | Columns and constraints |
 | --- | --- |
-| `habit_template` | `code` PK, `title`, `activity_type_code` -> `activity_type`, `threshold numeric CHECK (threshold > 0)`, `frequency CHECK (frequency = 'DAILY')` |
-| `class_starter_habit` | `class_code` -> `player_class`, `template_code` -> `habit_template`; `PRIMARY KEY (class_code, template_code)` |
-| `user_habit` | `user_id`, `template_code`, `active boolean NOT NULL DEFAULT true`; `PRIMARY KEY (user_id, template_code)` |
-| `habit_instance` | `id`, `user_id`, `template_code`, `period_start date`, `status CHECK (status IN ('OPEN', 'DONE', 'FAILED'))`, `completed_at timestamptz` (null until done); `UNIQUE (user_id, template_code, period_start)` |
+| `starter_habit` | `class_code` -> `player_class`, `title`, `activity_type_code` -> `activity_type`, `threshold numeric CHECK (threshold > 0)`; `PRIMARY KEY (class_code, title)` |
+| `habit` | `id` identity, `user_id` -> `app_user`, `title varchar(100)`, `activity_type_code` -> `activity_type`, `threshold numeric CHECK (threshold > 0)`, `frequency varchar(8) NOT NULL DEFAULT 'DAILY' CHECK (frequency = 'DAILY')`, `active boolean NOT NULL DEFAULT true`, `created_at timestamptz` |
+| `habit_instance` | `id` identity, `habit_id` -> `habit`, `user_id` -> `app_user`, `period_start date`, `status CHECK (status IN ('OPEN', 'DONE', 'FAILED'))`, `completed_at timestamptz` (null until done); `UNIQUE (habit_id, period_start)` |
+
+Why these keys:
+
+- `starter_habit` has no `id` and no `code`: its rows are only ever copied, never referenced, so
+  no other table needs a single-column key to point at. `(class_code, title)` stops a pack from
+  listing the same habit twice.
+- `habit` gets a generated `id`: its rows are created at runtime (your day-2 rule).
+- `habit_instance.user_id` repeats `habit.user_id` on purpose. The daily close, the streak and
+  the "today" list all filter by player and day, and with the column there they need no join.
+  The unique key does not need it: a habit belongs to one player, so `(habit_id, period_start)`
+  is already one row per player, habit and day.
+- `frequency` is in the table although only `DAILY` is allowed: weekly habits later become a
+  wider check, not a new column.
 
 Changes to existing tables:
 
@@ -122,13 +164,12 @@ Changes to existing tables:
   `HABIT` can go: a habit's XP is the XP of the activity that completed it, so no event ever
   has that source.
 
-There is no `reward` column on `habit_template`, although PLAN.md lists one. The reward is the
-activity's XP, derived from `activity_type_stat` as on day 2, so a second number would be a
-second source of truth.
+There is no `reward` column on `habit`. The reward is the activity's XP, derived from
+`activity_type_stat` as on day 2, so a second number would be a second source of truth.
 
-Players who registered before V4 have no `user_habit` rows. Locally `docker compose down -v` is
-enough. If you want the migration to be correct for existing data anyway, end it with an
-`INSERT INTO user_habit ... SELECT` that joins `app_user` to `class_starter_habit`.
+Players who registered before V4 have no habits. Locally `docker compose down -v` is enough. If
+you want the migration to be correct for existing data anyway, end it with an
+`INSERT INTO habit ... SELECT` that joins `app_user` to `starter_habit` on the class.
 
 ## Step 3 in detail: files
 
@@ -136,65 +177,121 @@ Package `io.github.vojtechjanku.overpowered.habit`.
 
 | File | Job |
 | --- | --- |
+| `Habit.java` | entity for `habit`; the one entity a player changes (step 11), so it gets a `setActive` |
 | `HabitInstance.java` | entity for `habit_instance`; `periodStart` is a `LocalDate`, `status` a `String` or an `enum` with `@Enumerated(EnumType.STRING)` |
-| `HabitInstanceRepository.java` | `JpaRepository`; `findByUserIdAndPeriodStart` for the list |
+| `HabitRepository.java`, `HabitInstanceRepository.java` | `JpaRepository` interfaces |
 | `HabitService.java` | generator, tap, roll-over, streak |
-| `HabitController.java` | the two endpoints |
+| `HabitController.java` | the endpoints |
 | `DailyResetJob.java` | `@Scheduled`, loops over the users |
 | `config/SchedulingConfig.java` | `@EnableScheduling`, switchable off for tests |
+
+`habitId` and `userId` stay plain `Long`s, as on day 2, not `@ManyToOne` objects.
 
 Hibernate runs with `ddl-auto=validate`, which checks only the columns an entity maps. A new
 column without a field (`xp_event.period_start`) is fine; a field without a column is not.
 
 ## Steps 4 and 5 in detail: the generator and registration
 
-**Generator.** One statement: `INSERT INTO habit_instance ... SELECT ... FROM user_habit WHERE
-user_id = :userId AND active`, with `:today` as `period_start`, `'OPEN'` as the status and
-`ON CONFLICT DO NOTHING` at the end. The method takes `today` as a parameter and does not read
-the clock, so the caller decides which day it is and the method is trivial to test.
+**Generator.** One statement:
+
+```sql
+INSERT INTO habit_instance (habit_id, user_id, period_start, status)
+SELECT id, user_id, :today, 'OPEN'
+FROM habit
+WHERE user_id = :userId AND active
+ON CONFLICT DO NOTHING
+```
+
+The method takes `today` as a parameter and does not read the clock, so the caller decides which
+day it is and the method is trivial to test.
 
 **Registration.** In this order, in one transaction:
 
 1. save the user (as now);
-2. copy the pack: `INSERT INTO user_habit (user_id, template_code) SELECT :userId, template_code
-   FROM class_starter_habit WHERE class_code = :classCode`;
+2. copy the pack:
+   ```sql
+   INSERT INTO habit (user_id, title, activity_type_code, threshold, created_at)
+   SELECT :userId, title, activity_type_code, threshold, :now
+   FROM starter_habit
+   WHERE class_code = :classCode
+   ```
 3. `generateFor(user.getId(), LocalDate.now(clock.withZone(timezone)))`.
 
 `register` needs `@Transactional` now: a player without habits must not exist. The
 `try`/`catch` around `saveAndFlush` can stay as it is. The duplicate username still throws, and
 an exception leaving a `@Transactional` method rolls everything back.
 
-## Steps 6 and 7 in detail: completing a habit
+## Step 6 in detail: the refactor and the per-day cap
+
+### Split `log` in two
+
+`ActivityService.log` takes an `ActivityRequest` today, which belongs to the controller (the
+service imports it from `ActivityController`, the wrong direction). Split it:
+
+- `log(long userId, ActivityRequest request)` stays for the controller and delegates;
+- a second method takes plain values: `userId`, `activityTypeCode`, `amount`,
+  `clientRequestId`, and a nullable `habitInstanceId`. `HabitService` calls this one, and steps
+  8 and 13 add to it.
+
+### The per-day cap
+
+Why it is needed now: the tap logs the habit's threshold as the amount, and from step 11 the
+player chooses the threshold. Without a daily limit, a habit "run 500 km" tapped once a day mints
+5,000 VIT a day from the sofa. A per-day cap closes that for taps and manual activities alike,
+and it is the "per day" half of story 4 that PLAN.md has promised since the start.
+
+In the plain-values method, after the repeat check and the per-activity cap, before the insert:
+
+1. The player's local day as instants: `start = today.atStartOfDay(zone).toInstant()`, `end` the
+   same for `today.plusDays(1)`. The service needs the player's timezone for that, as it does
+   for the match in step 8; load the user once at the top.
+2. What is already logged today:
+   ```sql
+   SELECT COALESCE(SUM(amount), 0)
+   FROM activity
+   WHERE user_id = :userId AND activity_type_code = :type
+     AND created_at >= :start AND created_at < :end
+   ```
+3. If that plus the new amount is above the day cap for the unit: 400, with a message in the
+   same style as the per-activity one ("At most 50 km per day").
+
+Order matters: the repeat check stays **first**. A retry of an activity that was accepted must
+return the original even if the day is full by now.
+
+**The race, for the interview.** Two requests at the same moment can both read the same sum and
+both pass, so the cap can be overshot once. The fix is one line at the start of the method:
+`SELECT id FROM app_user WHERE id = :userId FOR UPDATE`. It locks the player's row until the
+transaction ends, so one player's activities are logged one at a time, while other players are
+not slowed down. Whether to add it now or just explain it is your call; a test for it needs
+threads, like day 2's step 9.
+
+**Habit thresholds.** A habit whose threshold is above the day cap could never be completed.
+Step 11 rejects such a habit with a 400; the starter packs must respect it too (a test that
+checks every `starter_habit` row against the caps is cheap).
+
+## Steps 7 and 8 in detail: completing a habit
 
 There is one way a habit becomes `DONE`: an activity that matches it. The tap is a shortcut that
 creates such an activity. That keeps story 4 honest (no endpoint sets a status or grants XP) and
 gives you one code path to test.
 
-### Refactor `ActivityService.log` first
-
-It takes an `ActivityRequest` today, which belongs to the controller. Split it:
-
-- `log(long userId, ActivityRequest request)` stays for the controller and delegates;
-- a second method takes plain values: `userId`, `activityTypeCode`, `amount`,
-  `clientRequestId`, and a nullable `habitInstanceId`. `HabitService` calls this one.
-
-### The match (step 7), at the end of the plain-values method
+### The match (step 8), at the end of the plain-values method
 
 After the XP events are saved:
 
 ```sql
 UPDATE habit_instance i
 SET status = 'DONE', completed_at = :now
-FROM habit_template t
-WHERE t.code = i.template_code
+FROM habit h
+WHERE h.id = i.habit_id
   AND i.user_id = :userId
   AND i.period_start = :today
   AND i.status = 'OPEN'
-  AND t.activity_type_code = :typeCode
-  AND t.threshold <= :amount
+  AND h.activity_type_code = :typeCode
+  AND h.threshold <= :amount
 ```
 
-- `:today` is the player's local date, so the service needs the player's timezone here.
+- `:today` is the player's local date.
 - `AND i.status = 'OPEN'` is the important line: the check and the change are one statement, so
   two requests cannot both complete the same instance. It is the same idea as the raid update
   in story 2.
@@ -203,20 +300,24 @@ WHERE t.code = i.template_code
 - A repeated `clientRequestId` returns early, before this point, so a retry never touches the
   habits again.
 
-### The tap (step 6): `HabitService.complete(userId, instanceId)`
+### The tap (step 7): `HabitService.complete(userId, instanceId)`
 
 1. Load the instance. Not found, or it belongs to someone else: 404. Use the same answer for
    both, so the API does not reveal which ids exist.
 2. Already `DONE`: return it with 200. A double tap is not an error.
 3. `FAILED`, or `period_start` is not the player's local today: 409. Yesterday cannot be fixed
    afterwards.
-4. Look up the template's activity type and threshold.
+4. Load the habit for its activity type and threshold.
 5. Call the plain-values `log` with the threshold as the amount, the instance id, and a
    `clientRequestId` **derived from the instance**:
    `UUID.nameUUIDFromBytes(("habit-instance:" + id).getBytes(StandardCharsets.UTF_8))`.
    The same instance always gives the same UUID, so a second tap is a repeat in the sense of
    story 1 and can never log a second activity.
-6. Read the instance again and return it; step 7 has made it `DONE`.
+6. Read the instance again and return it; step 8 has made it `DONE`.
+
+If the day cap is already used up by manual activities, the tap gets the cap's 400. That is
+correct: the player has already done more than the habit asks, and the match completed the
+habit at the time if the amounts were large enough.
 
 Two taps at the very same moment are day 2's step 9 again: both pass the repeat check and the
 loser hits the `UNIQUE` key. Once step 9 is in, the tap needs the same catch.
@@ -225,11 +326,11 @@ loser hits the `UNIQUE` key. Once step 9 is in, the tap needs the same catch.
 
 - `POST /api/habits/{instanceId}/complete`: no body. 200 with the instance.
 - `GET /api/habits?period=today`: the player's instances for their local today with the
-  template's title, type and threshold. One join through `JdbcClient` into a response record is
+  habit's title, type and threshold. One join through `JdbcClient` into a response record is
   simpler than entity relations. Give `period` a default (`defaultValue = "today"`), so a
   request without it is not a 400.
 
-## Step 8 in detail: the daily reset
+## Step 9 in detail: the daily reset
 
 ### `HabitService.rollOver(long userId)`, `@Transactional`
 
@@ -285,7 +386,7 @@ fires in the background halfway through a test.
 One thing to know for the interview: with two instances of the app, both would run the job. The
 database keys make that harmless; ShedLock (in the stretch list) would make it run once.
 
-## Step 9 in detail: the clock tests
+## Step 10 in detail: the clock tests
 
 ### A clock you can move
 
@@ -320,10 +421,25 @@ After the job at 23:30, assert:
 - A tap completes the habit and the XP shows in the status; a second tap returns 200 and adds
   no XP; another player's instance is a 404.
 - A manual activity at the threshold completes the matching habit; one below it does not.
+- The day cap: two activities that together pass it, the second is a 400; with the clock moved
+  past the player's local midnight, the same activity is accepted again.
 - A perfect day: complete every habit, move the clock past local midnight, run the job, assert
   one `PERFECT_DAY` event; run it again, still one.
 
-## Step 10 in detail: the streak (gaps and islands)
+## Step 11 in detail: your own habits
+
+- `POST /api/me/habits`: body `title` (`@NotBlank @Size(max = 100)`), `activityTypeCode`,
+  `threshold` (`@Positive`). Unknown type: 400. A threshold above the type's day cap: 400 (see
+  step 6). Save the `Habit`, then call `generateFor(userId, today)` in the same transaction, so
+  the new habit is on today's list straight away. 201 with the habit.
+- `GET /api/me/habits`: all the player's habits, active or not.
+- `PATCH /api/me/habits/{id}` with `{"active": false}`: not found or another player's: 404.
+  Switching off leaves today's `OPEN` instance alone (decide whether it should count against a
+  perfect day; the simplest answer is that it still counts today and is gone from tomorrow).
+
+`frequency` is not in the request: v1 knows only `DAILY`, and the column default fills it in.
+
+## Step 12 in detail: the streak (gaps and islands)
 
 The current streak is the number of consecutive days, ending today or yesterday, on which the
 player completed at least one habit. Today counts once it has a completion, but an unfinished
@@ -371,10 +487,10 @@ yesterday has a completion and the streak ending yesterday is exactly 3, 7, 14 o
 `AURA` event with source `STREAK` and `period_start = yesterday`, again with
 `ON CONFLICT DO NOTHING`.
 
-## Step 11 in detail: overkill (cut first if short on time)
+## Step 13 in detail: overkill (cut first if short on time)
 
 In the plain-values `log`, after the match: if the activity completed at least one instance
 whose threshold is at most half the amount, save one `AURA` event with source `OVERKILL` and
-the activity's id. Add `RETURNING t.threshold` to the match statement to learn what was
+the activity's id. Add `RETURNING h.threshold` to the match statement to learn what was
 completed. No new key is needed: `UNIQUE (activity_id, stat)` already allows only one `AURA`
 row per activity, because no activity type maps to AURA.
