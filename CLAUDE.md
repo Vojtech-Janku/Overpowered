@@ -17,5 +17,6 @@
 - Stack: Java 25, Spring Boot 4.1 (Framework 7, Security 7, Hibernate 7), Gradle 9 Kotlin DSL,
   Flyway, PostgreSQL 18, Testcontainers 2. Boot 4 names: `spring-boot-starter-webmvc`,
   `spring-boot-starter-flyway`, `*-test` starters, `org.testcontainers.postgresql.PostgreSQLContainer`.
-- Schema changes go in a new `V<n>__*.sql` migration. Never edit a migration that has been pushed.
+- Schema changes go in a new `V<n>__*.sql` migration. Never edit a migration that has been merged to
+  `main`; one that exists only on a feature branch may still change.
 - Run `./gradlew build` before every push; it needs a running Docker daemon for Testcontainers.
