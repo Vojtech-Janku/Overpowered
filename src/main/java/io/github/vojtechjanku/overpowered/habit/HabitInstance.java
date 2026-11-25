@@ -61,5 +61,5 @@ public class HabitInstance {
         this.completedAt = completedAt;
     }
 
-    public HabitInstance() { }
+    protected HabitInstance() { }
 }

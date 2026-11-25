@@ -34,6 +34,9 @@ public class Activity {
     @Column 
     private Instant createdAt;
 
+    @Column 
+    private Long habitInstanceId;
+
     public Long getId() {
         return id;
     }
@@ -56,6 +59,10 @@ public class Activity {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Long getHabitInstanceId() {
+        return habitInstanceId;
     }
 
     public Activity(Long userId, String activityTypeCode, BigDecimal amount, UUID clientRequestId,

@@ -90,5 +90,5 @@ public class Habit {
         this.createdAt = createdAt;
     }
 
-    public Habit() { }
+    protected Habit() { }
 }
