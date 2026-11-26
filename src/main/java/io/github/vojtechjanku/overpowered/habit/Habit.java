@@ -78,6 +78,10 @@ public class Habit {
         return createdAt;
     }
 
+    public void setActive(boolean isActive) {
+        this.active = isActive;
+    }
+
     public Habit(Long userId, String title, String description, String activityTypeCode, BigDecimal threshold,
             String frequency, Boolean active, Instant createdAt) {
         this.userId = userId;
