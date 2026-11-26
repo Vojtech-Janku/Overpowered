@@ -1,7 +1,7 @@
 package io.github.vojtechjanku.overpowered.habit;
 
-import java.sql.Date;
 import java.time.Instant;
+import java.time.LocalDate;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -25,7 +25,7 @@ public class HabitInstance {
     private Long userId;
 
     @Column 
-    private Date periodStart;
+    private LocalDate periodStart;
 
     @Column 
     private String status;
@@ -41,7 +41,7 @@ public class HabitInstance {
         return userId;
     }
 
-    public Date getPeriodStart() {
+    public LocalDate getPeriodStart() {
         return periodStart;
     }
 
@@ -53,7 +53,7 @@ public class HabitInstance {
         return completedAt;
     }
 
-    public HabitInstance(Long habitId, Long userId, Date periodStart, String status, Instant completedAt) {
+    public HabitInstance(Long habitId, Long userId, LocalDate periodStart, String status, Instant completedAt) {
         this.habitId = habitId;
         this.userId = userId;
         this.periodStart = periodStart;
