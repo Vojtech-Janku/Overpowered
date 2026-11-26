@@ -3,8 +3,10 @@ package io.github.vojtechjanku.overpowered.habit;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Service;
 
@@ -18,11 +20,14 @@ public class HabitService {
 
     private final HabitRepository habits;
     private final HabitInstanceRepository habitInstances;
+    private final JdbcClient jdbc;
     private final Clock clock;
 
-	public HabitService(HabitRepository habits, HabitInstanceRepository habitInstances, Clock clock) {
+	public HabitService(HabitRepository habits, HabitInstanceRepository habitInstances,
+                        JdbcClient jdbc, Clock clock) {
         this.habits = habits;
         this.habitInstances = habitInstances;
+        this.jdbc = jdbc;
         this.clock = clock;
     }
 
@@ -37,6 +42,19 @@ public class HabitService {
         // TODO Auto-generated method stub
 		throw new UnsupportedOperationException("Unimplemented method 'tap'");
 	}
+
+    public void generateFor(Long userId, LocalDate today) {
+        jdbc.sql("""
+                INSERT INTO habit_instance (habit_id, user_id, period_start, status)
+                SELECT id, user_id, :today, 'OPEN'
+                FROM habit
+                WHERE user_id = :userId AND active
+                ON CONFLICT DO NOTHING
+                """)
+                .param("userId", userId)
+                .param("today", today)
+                .update();
+    }
 
 	public HabitResponse tap(Long instanceId) {
 		// TODO Auto-generated method stub
