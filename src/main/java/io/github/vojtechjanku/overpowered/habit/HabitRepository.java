@@ -6,4 +6,4 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface HabitRepository extends JpaRepository<Habit, Long> {
 
-    List<Habit> findByUserId(Long userId); }
+    List<Habit> findByUserIdAndActiveTrue(Long userId); }
