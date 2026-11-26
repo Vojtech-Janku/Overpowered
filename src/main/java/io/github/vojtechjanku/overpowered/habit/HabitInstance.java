@@ -33,6 +33,10 @@ public class HabitInstance {
     @Column 
     private Instant completedAt;
 
+    public Long getId() {
+        return id;
+    }
+
     public Long getHabitId() {
         return habitId;
     }

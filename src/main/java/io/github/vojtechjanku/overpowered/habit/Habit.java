@@ -37,7 +37,7 @@ public class Habit {
     private String frequency;
 
     @Column 
-    private Boolean active;
+    private boolean active;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -70,7 +70,7 @@ public class Habit {
         return frequency;
     }
 
-    public Boolean getActive() {
+    public boolean getActive() {
         return active;
     }
 
@@ -83,7 +83,7 @@ public class Habit {
     }
 
     public Habit(Long userId, String title, String description, String activityTypeCode, BigDecimal threshold,
-            String frequency, Boolean active, Instant createdAt) {
+            String frequency, boolean active, Instant createdAt) {
         this.userId = userId;
         this.title = title;
         this.description = description;
