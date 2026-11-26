@@ -10,14 +10,11 @@ import jakarta.validation.constraints.Positive;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Optional;
-
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 
 
 @RestController 
@@ -34,8 +31,8 @@ public class HabitController {
     }
 
     @GetMapping("/api/me/habits")
-    public List<HabitResponse> getActive(Long userId) {
-        return habits.findByUserIdAndActiveTrue(userId).stream().map(HabitResponse::of).toList();
+    public List<HabitResponse> getActive(@AuthenticationPrincipal AppUserPrincipal me) {
+        return habits.findByUserIdAndActiveTrue(me.id()).stream().map(HabitResponse::of).toList();
     }
 
     @PostMapping("/api/me/habits")
