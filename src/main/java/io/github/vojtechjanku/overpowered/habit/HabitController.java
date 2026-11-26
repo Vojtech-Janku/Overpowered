@@ -45,8 +45,7 @@ public class HabitController {
         return result;
     }
 
-    @PostMapping("/api/me/habits") 
-    @PatchMapping("/{id}")
+    @PatchMapping("/api/me/habits/{id}")
     public HabitResponse setActive(Long habitId, boolean isActive, @AuthenticationPrincipal AppUserPrincipal me) {
         var result = service.setActive(habitId, isActive, me);
         return result;
