@@ -2,48 +2,62 @@ package io.github.vojtechjanku.overpowered.habit;
 
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 
-
-@RequestMapping("/api/habits")
 @RestController 
 public class HabitController {
 
     private final HabitRepository habits;
+    private final HabitInstanceRepository habitInstances;
     private final HabitService service;
-
-    public HabitController(HabitRepository habits, HabitService service) {
+    
+    public HabitController(HabitRepository habits, HabitInstanceRepository habitInstances, HabitService service) {
         this.habits = habits;
+        this.habitInstances = habitInstances;
         this.service = service;
     }
 
-    @GetMapping
+    @GetMapping("/api/me/habits")
     public List<HabitResponse> getActive(Long userId) {
-        return habits.findByUserId(userId).stream().filter(h -> h.getActive()).map(HabitResponse::of).toList();
+        return habits.findByUserIdAndActiveTrue(userId).stream().map(HabitResponse::of).toList();
     }
 
-    @PostMapping
+    @PostMapping("/api/me/habits")
     public HabitResponse createHabit(@Valid @RequestBody HabitRequest request, 
-                                Long userId) {
-        var result = service.create(request, userId);
+                                @AuthenticationPrincipal AppUserPrincipal me) {
+        var result = service.create(request, me);
         return result;
     }
 
-    @PostMapping
-    public void setActive(Long habitId, boolean isActive) {
-        Optional<Habit> habit = habits.findById(habitId);
-        if (habit.isPresent()) habit.get().setActive(isActive);
+    @PostMapping("/api/me/habits") 
+    @PatchMapping("/{id}")
+    public HabitResponse setActive(Long habitId, boolean isActive, @AuthenticationPrincipal AppUserPrincipal me) {
+        var result = service.setActive(habitId, isActive, me);
+        return result;
     }
+
+    @PostMapping("/api/habits/{instanceId}/complete")
+    public HabitResponse tap(Long instanceId) {
+        var result = service.tap( instanceId );
+        return result;
+    }
+    
     
     record HabitResponse(Long Id, Long userId, String title, String activityTypeCode, BigDecimal threshold,
             String frequency, Boolean active) {
@@ -54,7 +68,8 @@ public class HabitController {
         }
     }
 
-    record HabitRequest() {}
+    record HabitRequest(@NotBlank String title, String description, 
+                @NotBlank String activityTypeCode, @NotNull @Positive BigDecimal threshold) {}
 
     
 }
