@@ -1,6 +1,6 @@
 # Day 3 -> habits, the daily reset, aura, streaks
 
-Goal: a new player has today's habits the moment they register, checks one off with one tap, and
+Goal: a new player has today's habits one tap after registering, checks one off with one tap, and
 the server closes each local day by itself: aura for a perfect day, aura lost for a missed one.
 This is story 3 (timezone-correct daily reset) and the zero-setup half of the pitch.
 You write it; Claude reviews and explains. The overall plan is in [PLAN.md](PLAN.md).
@@ -12,15 +12,16 @@ buffer day, in that order. Difficulty tiers instead of `amount × xp_per_unit` w
 ## The model in one paragraph
 
 Every player owns their own list of habits (`habit`). Nobody shares a habit row with anyone
-else. The class starter packs (`starter_habit`) are seed data that is **copied** into `habit` at
-registration, which is what makes setup zero. Creating your own habit later is one more row in
+else. The class starter packs (`starter_habit`) are seed data that is **copied** into `habit` when
+the player picks them right after registering (the whole pack is pre-ticked, which is what
+keeps setup at zero). Creating your own habit later is one more row in
 `habit`. Each day the generator gives every active habit one `habit_instance` for the player's
 local date, and that instance is what gets checked off, failed and counted in streaks.
 
 | Table | What it is | Who writes it |
 | --- | --- | --- |
 | `starter_habit` | the class packs: class, title, activity type, threshold | seeded in V4 |
-| `habit` | one player's habit: title, activity type, threshold, frequency, active | registration (copy of the pack), later the player |
+| `habit` | one player's habit: title, activity type, threshold, frequency, active | the starter pick (copy of the pack), later the player |
 | `habit_instance` | one habit on one local day: `OPEN`, `DONE` or `FAILED` | the generator, the match, the daily close |
 
 Why copy and not reference a shared template: the data is per player. A player can rename a
@@ -59,16 +60,17 @@ rebalance the packs without rewriting existing players' habits.
    green, merge to `main`, then branch `day3_habits` off `main`. Day 2's step 9 (the race)
    stays open and can be its own small branch later. After the merge V3 is frozen: everything
    below goes in V4.
-2. [ ] **V4 migration** (details below): `starter_habit` with the seed rows, `habit`,
+2. [x] **V4 migration** (details below): `starter_habit` with the seed rows, `habit`,
    `habit_instance`, `activity.habit_instance_id`, `xp_event.period_start` with its partial
    unique index, and a wider `source` check.
-3. [ ] **Entities and repositories** in a new package `habit`: `Habit` and `HabitInstance`
+3. [x] **Entities and repositories** in a new package `habit`: `Habit` and `HabitInstance`
    (JPA), plus the new `habitInstanceId` field on `Activity`. `starter_habit` is only ever
    copied with one SQL statement, so it needs no entity.
-4. [ ] **The generator:** `HabitService.generateFor(userId, today)` inserts one `OPEN` instance
+4. [x] **The generator:** `HabitService.generateFor(userId, today)` inserts one `OPEN` instance
    per active habit, and does nothing when they already exist.
-5. [ ] **Registration gives habits:** `RegistrationService.register` becomes `@Transactional`,
-   copies the class pack into `habit` and calls the generator for the player's local today.
+5. [x] **Picking starter habits:** registration stays as it is. `GET /api/me/starter-habits`
+   shows the pack of the player's class; `POST /api/me/starter-habits` copies the chosen ones
+   into `habit` and calls the generator for the player's local today.
 6. [ ] **Refactor `ActivityService.log`:** a plain-values method the habit code can call.
 7. [ ] **One-tap completion:** `POST /api/habits/{instanceId}/complete` and
    `GET /api/habits?period=today`. The tap logs an ordinary activity with the habit's type and
@@ -91,7 +93,7 @@ rebalance the packs without rewriting existing players' habits.
 
 ## Done when
 
-- a new player has `OPEN` habits for their local today right after registering (test)
+- a new player has `OPEN` habits for their local today right after picking starter habits (test)
 - one tap completes a habit and the XP shows in the status; a second tap changes nothing (test)
 - the clock tests around midnight in two timezones pass, including the second run of the job
 - CI is green
@@ -193,7 +195,7 @@ Package `io.github.vojtechjanku.overpowered.habit`.
 Hibernate runs with `ddl-auto=validate`, which checks only the columns an entity maps. A new
 column without a field (`xp_event.period_start`) is fine; a field without a column is not.
 
-## Steps 4 and 5 in detail: the generator and registration
+## Steps 4 and 5 in detail: the generator and the starter habits
 
 **Generator.** One statement:
 
@@ -208,21 +210,34 @@ ON CONFLICT DO NOTHING
 The method takes `today` as a parameter and does not read the clock, so the caller decides which
 day it is and the method is trivial to test.
 
-**Registration.** In this order, in one transaction:
+**Starter habits.** Registration does not change: a new player starts with no habits and
+picks them on the next screen. The client shows the pack with every habit ticked, so a player
+who just presses "Start" gets the whole pack (zero setup), and unticking or adding their own
+(step 11) is optional.
 
-1. save the user (as now);
-2. copy the pack:
-   ```sql
-   INSERT INTO habit (user_id, title, activity_type_code, threshold, created_at)
-   SELECT :userId, title, activity_type_code, threshold, :now
-   FROM starter_habit
-   WHERE class_code = :classCode
-   ```
-3. `generateFor(user.getId(), LocalDate.now(clock.withZone(timezone)))`.
+- `GET /api/me/starter-habits`: the pack of the player's class (title, description, activity
+  type, threshold).
+- `POST /api/me/starter-habits` with `{"titles": ["...", "..."]}` (`@NotEmpty`), in one
+  transaction:
+  1. load the player (`AppUserPrincipal` carries only the id) for the class and the timezone;
+  2. copy the chosen rows:
+     ```sql
+     INSERT INTO habit (user_id, title, description, activity_type_code, threshold, created_at)
+     SELECT :userId, title, description, activity_type_code, threshold, :now
+     FROM starter_habit
+     WHERE class_code = :classCode AND title IN (:titles)
+     ON CONFLICT DO NOTHING
+     ```
+     `JdbcClient` expands a `List` for `IN (:titles)`;
+  3. `generateFor(userId, LocalDate.now(clock.withZone(timezone)))`.
 
-`register` needs `@Transactional` now: a player without habits must not exist. The
-`try`/`catch` around `saveAndFlush` can stay as it is. The duplicate username still throws, and
-an exception leaving a `@Transactional` method rolls everything back.
+  A title that is not in the pack: 400. Check it before the insert (count the matching
+  `starter_habit` rows), because with `ON CONFLICT` a smaller `.update()` count can also mean
+  "already added". 200 with the player's habits.
+- Only the player's own class is offered: that keeps the class choice meaningful.
+- Duplicates: add `UNIQUE (user_id, title)` to `habit` in V4 (still allowed, V4 is not on
+  `main`). Without it a second pick doubles the habit and its XP. It also applies to the
+  player's own habits in step 11: a taken title there is a 409.
 
 ## Step 6 in detail: the refactor
 

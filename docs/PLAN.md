@@ -42,8 +42,8 @@ A real-life RPG where you are overpowered from the first minute. Real activities
 stats; stats level up; habits are waiting for you every day. Two things make it more than
 another habit app:
 
-1. **Zero setup.** Register, pick a class, and today's habits already exist. No habit to
-   define, no note to write. A habit is checked off with one tap. Tweak the habit list later, when
+1. **Zero setup.** Register, pick a class, press "Start" on the class's pre-ticked starter
+   habits, and today's habits exist. No habit to define, no note to write. A habit is checked off with one tap. Tweak the habit list later, when
    you feel like it, not before you are allowed to start.
 2. **Aura.** A stat nobody can log. It is earned by style (streaks, perfect days, overkill,
    killing blows), lost by skipping a day, and exists to be flexed on the guild leaderboard.
@@ -106,7 +106,7 @@ The pivot keeps all four and gives two of them more to do.
    instances for users whose local midnight has passed, and closes the day that ended: aura for
    a perfect day or a streak milestone, aura lost for a missed one.
    `UNIQUE (habit_id, period_start)` on instances and a unique key on period-based
-   aura events make reruns harmless. The same generator runs once at registration, which is why
+   aura events make reruns harmless. The same generator runs when a player adds habits, which is why
    a new player has habits immediately. Time comes from an injected `Clock` bean.
    Test: fixed clocks around midnight in two timezones; run the job twice, assert one set of
    habit instances and one aura event.
@@ -151,7 +151,7 @@ everything new goes in V2 and later.
 | `activity_type`, `activity_type_stat` (V1) | code PK, name, unit; XP per unit per stat. No row ever maps an activity to AURA |
 | `player_class` | code PK, name, tagline. A class is a starter pack and a flavour, not a restriction |
 | `starter_habit` | the class packs, seed data: class_code, title, activity type + threshold; `PRIMARY KEY (class_code, title)`. Only ever copied, never referenced |
-| `habit` | one player's habit: id, user_id, title, activity type + threshold (the amount one tap logs), frequency (DAILY for v1), active, created_at. Copied from the class pack at registration; the player adds their own and switches them on or off (decided 2026-11-24: per-player rows, no shared catalogue) |
+| `habit` | one player's habit: id, user_id, title, activity type + threshold (the amount one tap logs), frequency (DAILY for v1), active, created_at. Copied from the class pack when the player picks starter habits after registering (decided 2026-11-27); the player adds their own and switches them on or off (decided 2026-11-24: per-player rows, no shared catalogue) |
 | `habit_instance` | id, habit_id, user_id, period_start, status (OPEN / DONE / FAILED), completed_at; `UNIQUE (habit_id, period_start)` |
 | `activity` | id, user_id, activity_type_code, amount (in the type's unit), client_request_id (uuid), habit_instance_id (null unless logged by a habit tap, day 3), created_at; `UNIQUE (user_id, client_request_id)` |
 | `xp_event` | append-only ledger: id, user_id, stat, amount, source, activity_id, habit_instance_id, period_start, created_at; `UNIQUE (activity_id, stat)`; a partial unique index on `(user_id, source, period_start)` for period-based aura events; `CHECK (amount > 0 OR stat = 'AURA')`. `source` is a required code (`ACTIVITY`, `HABIT`, `PERFECT_DAY`, ...), not a free-text note |
@@ -177,6 +177,8 @@ by playing.
 
 - `GET /api/classes` (public, for the register page), `POST /api/auth/register` now takes a
   `classCode`; form login with session cookie + CSRF (same-origin PWA, no JWT needed)
+- `GET /api/me/starter-habits` -> the pack of the player's class; `POST /api/me/starter-habits`
+  with `{"titles": [...]}` copies the chosen ones into the player's habits
 - `GET /api/me/status` -> the status window: class, level per stat, XP to next level, aura,
   today's habits, streak, current raid
 - `POST /api/habits/{instanceId}/complete` -> the one tap: the server logs an activity with the
@@ -209,7 +211,7 @@ the buffer: catch-up first, then the cut list below in reverse.
 | --- | --- | --- |
 | 1 ✅ | Skeleton: Gradle project, compose with Postgres, Flyway V1 (users, stats, activity types), register + login, Dockerfile, CI | `docker compose up` serves a login page; CI green with one Testcontainers test |
 | 2 ([steps](day-2.md)) | Pivot chores. Activities, XP ledger, levels, `GET /api/me/status`, server-side validation | unit tests on XP and level maths; integration test from activity to status |
-| 3 ([steps](day-3.md)) | Habits: class starter packs copied into each player's `habit` rows, generator (at registration and hourly; timezone, idempotent), one-tap completion, completion on activity insert, daily close with aura events, creating your own habit with a per-day cap, streak (gaps-and-islands SQL) | Clock-based tests around midnight in two zones pass; a new user has quests right after registering |
+| 3 ([steps](day-3.md)) | Habits: class starter packs copied into each player's `habit` rows, starter-habit pick after registering, generator (on adding habits and hourly; timezone, idempotent), one-tap completion, completion on activity insert, daily close with aura events, creating your own habit with a per-day cap, streak (gaps-and-islands SQL) | Clock-based tests around midnight in two zones pass; a new user has quests right after picking starter habits |
 | ~~4~~ | ~~Strava~~ dropped 2026-11-19. Buffer: finish whatever days 2 and 3 left open | days 2 and 3 are merged and green |
 | 5 | Guild + raid: create/join, weekly raid, atomic damage, killing blow (+aura), weekly resolution job, aura leaderboard | concurrency test passes |
 | 6 | Frontend: class pick, status window, habits with one-tap check-off, habit on/off, raid HP bar, leaderboard; a tone pass over all copy; installable PWA | the 60-second Playwright test passes, plus one more |
