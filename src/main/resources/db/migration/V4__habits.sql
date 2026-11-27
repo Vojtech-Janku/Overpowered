@@ -9,7 +9,8 @@ CREATE TABLE habit (
     threshold numeric NOT NULL CHECK (threshold > 0) DEFAULT 1,
     frequency varchar(8) NOT NULL CHECK (frequency in ('DAILY')) DEFAULT 'DAILY',
     active boolean NOT NULL DEFAULT true,
-    created_at timestamptz NOT NULL
+    created_at timestamptz NOT NULL,
+    UNIQUE (user_id, title)
 );
 
 CREATE TABLE starter_habit (
