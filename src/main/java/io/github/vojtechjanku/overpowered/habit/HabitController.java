@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.RestController;
 import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+
 
 
 @RestController 
@@ -53,6 +55,18 @@ public class HabitController {
         var result = service.tap( instanceId );
         return result;
     }
+
+    @GetMapping("/api/me/starter-habits")
+    public List<StarterHabitResponse> getStarterHabits(@AuthenticationPrincipal AppUserPrincipal me) {
+        return service.starterHabitsFor(me.id());
+    }
+    
+    @PostMapping("/api/me/starter-habits")
+    public List<HabitResponse> setStarterHabits(@Valid @RequestBody StarterHabitsRequest request,
+                                                @AuthenticationPrincipal AppUserPrincipal me) {
+        service.addStarterHabits(me.id(), request.titles());
+        return habits.findByUserIdAndActiveTrue(me.id()).stream().map(HabitResponse::of).toList();
+    }
     
     
     record HabitResponse(Long Id, Long userId, String title, String activityTypeCode, BigDecimal threshold,
@@ -67,5 +81,8 @@ public class HabitController {
     record HabitRequest(@NotBlank String title, String description, 
                 @NotBlank String activityTypeCode, @NotNull @Positive BigDecimal threshold) {}
 
-    
+    record StarterHabitResponse(String title, String description, 
+                                String activityTypeCode, BigDecimal threshold) {}
+
+    record StarterHabitsRequest(@NotEmpty List<String> titles) {}
 }
