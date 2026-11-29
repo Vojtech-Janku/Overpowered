@@ -16,8 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import io.github.vojtechjanku.overpowered.activity.ActivityService.LogResult;
-import io.github.vojtechjanku.overpowered.activity.ActivityService.StatMapping;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 
 @Service 
