@@ -72,15 +72,19 @@ public class ActivityService {
     }
 
     // The per-day half of story 4: the player's local day, as a half-open range of instants.
-    // TODO(you): two requests at the same moment can both read the same sum and both pass.
-    //   Lock the player's row first: SELECT id FROM app_user WHERE id = :userId FOR UPDATE
     private void checkDayCap(long userId, String activityTypeCode, BigDecimal amount, String unit,
                              LocalDate today, ZoneId zone) {
+        // Locks the player's row until the transaction ends, so one player's logs run one at a time.
+        jdbc.sql("SELECT id FROM app_user WHERE id = :userId FOR UPDATE")
+            .param("userId", userId)
+            .query(Long.class)
+            .single();
         BigDecimal logged = jdbc.sql("""
             SELECT COALESCE(SUM(amount), 0)
             FROM activity
-            WHERE user_id = :userId AND activity_type_code = :type
-              AND created_at >= :start AND created_at < :end
+            WHERE user_id = :userId
+            AND activity_type_code = :type
+            AND created_at >= :start AND created_at < :end
             """)
             .param("userId", userId)
             .param("type", activityTypeCode)
