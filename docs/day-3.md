@@ -83,7 +83,7 @@ rebalance the packs without rewriting existing players' habits.
    ended and generates today; a `DailyResetJob` with `@Scheduled` calls it for every user.
 10. [ ] **Tests for story 3:** a clock you can move; two players in two timezones around
     midnight; the job run twice gives one set of instances and one aura event.
-11. [ ] **Your own habits and the per-day cap:** `POST /api/me/habits` (title, activity type,
+11. [x] **Your own habits and the per-day cap:** `POST /api/me/habits` (title, activity type,
     threshold), `GET /api/me/habits`, `PATCH /api/me/habits/{id}` (switch on or off), and the
     check of the local day's total that stops a player-made threshold from minting XP.
 12. [ ] **Streak:** the gaps-and-islands query, the streak in `GET /api/me/status` together with

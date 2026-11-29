@@ -74,7 +74,8 @@ public class HabitService {
         try {
             saved = habits.saveAndFlush(habit);
         } catch( DataIntegrityViolationException e ) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "A habit with the same title already exists");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, 
+                "You already have a habit called '%s'".formatted(request.title()));
         }
 
         LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));

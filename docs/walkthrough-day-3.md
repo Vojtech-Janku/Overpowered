@@ -1,8 +1,8 @@
-# Day 3 walkthrough -> habits (steps 2 to 5)
+# Day 3 walkthrough -> habits (steps 2 to 9)
 
 Read this with the code open. Every "why" here is a question an interviewer could ask. This
-covers the schema, the entities, the generator and the starter-habit pick; later steps get
-added as they are done.
+covers the schema, the entities, the generator, the starter-habit pick, completing a habit and
+the daily reset; later steps get added as they are done.
 
 ## 1. The model: three tables
 
@@ -127,9 +127,9 @@ ticked; pressing "Start" picks them all (zero setup), unticking or adding your o
   job, and the same endpoint works later ("add more suggestions"). A player with no habits is a
   normal state now.
 - **`POST`** in one `@Transactional` method, `addStarterHabits(userId, titles)`:
-  1. `checkTitlesInPack`: count the picked titles that exist in the player's pack; fewer than the
-     distinct titles sent (`new HashSet<>(titles).size()`, so a repeated title isn't miscounted)
-     → 400;
+  1. `checkTitlesInPack`: select the picked titles that exist in the player's pack, and any
+     title not among them → 400 that names the unknown ones (`"Not a starter habit of your
+     class: [Teleport]"`). Comparing titles instead of counts also handles a title sent twice;
   2. `INSERT INTO habit ... SELECT ... FROM starter_habit JOIN app_user ... WHERE usr.id =
      :userId AND sh.title IN (:titles) ON CONFLICT DO NOTHING`: one statement copies exactly the
      picks of the player's own class, and skips habits they already have;
@@ -165,18 +165,206 @@ ticked; pressing "Start" picks them all (zero setup), unticking or adding your o
   detached entity, so `setActive` on it is never written. Put it in a `@Transactional` service
   method (dirty checking writes it on commit).
 
-## 7. Tests: `HabitFlowIntegrationTest` (7 tests)
+## 7. The refactor: `ActivityService.log` with plain values (step 6)
+
+- **`log(userId, activityTypeCode, amount, clientRequestId, habitInstanceId)`** replaced the
+  version that took the controller's `ActivityRequest`. The controller unpacks its request
+  record; the tap in `HabitService` calls the same method with the habit's values.
+- **Why:** dependencies point one way, controller → service → repository. A service that imports
+  a controller's record (or, worse, injects a controller) depends on the web layer, and can't be
+  reused by code that has no HTTP request, like the tap or the scheduled job. The IDE's
+  auto-import once added an `ActivityController` field to `HabitService`; it compiled, and was
+  still wrong.
+- **`Activity.habitInstanceId`** (nullable, `activity.habit_instance_id` in V4) records which
+  instance a tap logged the activity for. It is a trace for the history, not how completion
+  works: completion is the match in section 8.
+
+## 8. Completing a habit: the match and the tap (steps 7 and 8)
+
+There is one way a habit becomes `DONE`: an activity that matches it. The tap is a shortcut that
+logs such an activity. No endpoint sets a status or grants XP directly, and there is one code
+path to test.
+
+**The match**, `completeMatchingHabits`, at the end of `log`:
+
+```sql
+UPDATE habit_instance i
+SET status = 'DONE', completed_at = :now
+FROM habit h
+WHERE h.id = i.habit_id
+  AND i.user_id = :userId AND i.period_start = :today AND i.status = 'OPEN'
+  AND h.activity_type_code = :typeCode AND h.threshold <= :amount
+```
+
+- **`AND i.status = 'OPEN'` makes it race-free.** The check and the change are one statement, so
+  two requests can't both complete the same instance, and `completed_at` is set once.
+- `UPDATE ... FROM` is Postgres's join in an update. One activity may complete several habits
+  ("run 2 km" and "run 5 km" with one 6 km run).
+- It runs inside `log`'s transaction, after the XP is saved, so the activity, its XP and the
+  completion commit or roll back together. A repeated `clientRequestId` returns before it.
+
+**The tap**, `HabitService.complete(userId, instanceId)`:
+
+1. Load the instance; not found **or someone else's** → the same 404, so the API doesn't reveal
+   which ids exist.
+2. `DONE` → return it with 200; a double tap is not an error.
+3. `FAILED`, or not the player's local today → 409; yesterday can't be fixed afterwards.
+4. Call `log` with the habit's type, its threshold as the amount, and a `clientRequestId`
+   **derived from the instance**:
+   `UUID.nameUUIDFromBytes(("habit-instance:" + id).getBytes(UTF_8))`. Same instance, same UUID,
+   so a second tap is a repeat in the story-1 sense and can never log a second activity. A random
+   UUID from the client would let a client that retries with a new UUID log twice.
+5. Read the status again and return it.
+
+- **Why read the status again with `JdbcClient`:** the `HabitInstance` entity was loaded by JPA
+  in step 1 and sits in the persistence context. The match changed the row with SQL, behind
+  Hibernate's back, so the entity still says `OPEN`. Returning `instance.getStatus()` would
+  return a stale value. Either re-read with SQL (done here) or `entityManager.refresh(instance)`.
+- **One transaction for the whole tap:** `complete` is `@Transactional`, and `log`'s
+  `@Transactional` has the default propagation `REQUIRED`, so it joins the outer transaction
+  instead of starting its own.
+- **`GET /api/habits`**: today's instances joined with their habit, mapped by `JdbcClient` into
+  `TodayHabitResponse`. Simpler than entity relations for a read-only list.
+- **A Spring lesson:** `@RequestParam(defaultValue = ...)` on a method doesn't compile; it
+  belongs on a parameter. The `period` parameter was dropped instead, because today is the only
+  period.
+
+## 9. The daily reset: `HabitService.rollOver(userId)` (step 9)
+
+With `today` the player's local date and `yesterday = today.minusDays(1)`, in one transaction:
+
+1. **Fail what was left open:** `UPDATE habit_instance SET status = 'FAILED' WHERE user_id =
+   :userId AND status = 'OPEN' AND period_start < :today`. `<`, not `= :yesterday`, so instances
+   left over from an outage are closed too.
+2. **Judge yesterday** with one query:
+   `SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'DONE') AS done ...`,
+   mapped into `record DayResult(int total, int done)`.
+   - `total > 0` and `done == total` → perfect day, `+PERFECT_DAY_AURA`, source `PERFECT_DAY`;
+   - `total > 0` and `done == 0` → missed day, `MISSED_DAY_AURA` (negative), source `MISSED_DAY`;
+   - no instances (a new player) or a partial day → nothing.
+3. **Generate today:** `generateFor(userId, today)`.
+
+- **The order: close the day, judge it, open the next.** Yesterday's `FAILED` rows count in
+  `total`, so a day with nothing done is a missed day, not an empty one.
+- **The aura event has no `activity_id`.** Its cause is a day, not an activity. V4's
+  `xp_event_cause_check` requires one of the two; `period_start = :yesterday` is the cause.
+- **`ON CONFLICT DO NOTHING` plus the partial unique index `(user_id, source, period_start)`**
+  make a second run a no-op: one perfect day per player per day, however often the job runs.
+  Every statement in `rollOver` is idempotent; that, not "the job runs once", is the guarantee.
+- **`.query(Integer.class)` maps exactly one column.** Two columns into it throws `Incorrect
+  column count: expected 1, actual 2`; more than one column needs a record.
+- **The aura amounts are constants** (`private static final int`, not `Integer`: a constant
+  needs no object). Their values are still a placeholder decision.
+- **Review lessons:** the first version compiled and was wrong three ways: an `:yesterday` with
+  no `.param` (fails at runtime, only when the branch runs), two `if` branches with the same
+  condition (a missed day paid the perfect-day reward), and a copy-pasted `source`. A passing
+  build only proves it compiles; the step 10 clock tests are what prove `rollOver`.
+- **Known limit (README):** aura is judged for yesterday only; after an outage of more than a
+  day, the days in between are failed but get no aura event.
+
+## 10. Spring: beans, scheduling, proxies, logging
+
+**`@Component`, and how the job gets created**
+
+- At startup, `@SpringBootApplication` **scans** its package and everything below it for classes
+  annotated `@Component`. Spring calls each one's constructor once (singleton by default) and
+  **injects** the constructor's parameters from other beans: `DailyResetJob` gets the same
+  `HabitService` instance the controller uses.
+- `@Service`, `@Repository`, `@Controller`/`@RestController` and `@Configuration` are all
+  `@Component` with a role. `@Repository` also translates database exceptions; `@Service` is
+  only a label. The job is none of those, so plain `@Component`.
+- Forget the annotation and there's no error: the class just never becomes an object.
+
+**How `@Scheduled` runs**
+
+1. `@EnableScheduling` (on `SchedulingConfig`) registers `ScheduledAnnotationBeanPostProcessor`.
+2. A bean post-processor sees every bean right after it's created; this one finds methods with
+   `@Scheduled` and registers them with a `TaskScheduler`, a thread pool Boot auto-configures
+   with **one thread** by default. A run that takes too long delays the next one; runs never
+   overlap on one instance.
+3. Spring cron has **six fields**, seconds first: `0 */15 * * * *` is second 0 of every 15th
+   minute. Unix cron has five. It fires at :00, :15, :30, :45, not at startup.
+
+- **Every 15 minutes, not hourly:** some timezones are offset by 30 or 45 minutes (India, Nepal),
+  so their midnight isn't on a full UTC hour.
+- **All users every time**, not only those whose midnight passed: the work is idempotent, so the
+  simple loop is correct; filtering by timezone is an optimisation this user count doesn't need.
+- **The on/off switch:** `@ConditionalOnProperty(name = "overpowered.scheduling.enabled",
+  matchIfMissing = true)`. With the property `false` the config class isn't loaded, so there is
+  no post-processor and nothing fires; missing means on. Tests turn it off and call the job's
+  method directly, so nothing runs in the background mid-test. Set it with
+  `@SpringBootTest(properties = ...)`, not a `src/test/resources/application.yaml`: a test file
+  with the same name hides the main one entirely.
+- **Two app instances would both run the job.** The database keys make that harmless; ShedLock
+  (stretch list) would make it run once.
+
+**Why `@Transactional` on `rollOver` works: the proxy**
+
+- What Spring injects as `habitService` is a **proxy** around your object. A call through it
+  starts a transaction, runs the method, and commits, or rolls back on a runtime exception.
+- The job calls `rollOver` once per user through the proxy, so each user gets their own
+  transaction. One broken user rolls back alone; the `catch` logs it and the loop goes on.
+- **Self-invocation trap:** a call on `this` inside the bean skips the proxy, so its
+  `@Transactional` is ignored. That's why the job is a separate bean and not a method on
+  `HabitService`.
+
+**Logging: SLF4J**
+
+- `private static final Logger log = LoggerFactory.getLogger(DailyResetJob.class);` from
+  `org.slf4j`. SLF4J (Simple Logging Facade for Java) is the API; Logback is the implementation
+  behind it, both brought by `spring-boot-starter-logging` with every Boot starter. You code
+  against the facade, so the backend can change without touching classes (the JDBC-interfaces
+  idea). When the IDE offers several `Logger`s, pick `org.slf4j.Logger`.
+- `log.error("Daily reset failed for user {}", id, e)`: `{}` placeholders are filled only if the
+  level is on (no string building for nothing), and an exception as the last argument prints its
+  stack trace.
+- **Never an empty `catch`** in a job: a broken `rollOver` would fail silently every 15 minutes.
+
+## 11. SQL in the services
+
+- **SQL as text blocks with `JdbcClient` is normal Spring.** It's used here where JPA is a poor
+  fit: set-based statements like `INSERT ... SELECT ... ON CONFLICT`, a bulk `UPDATE ... FROM`,
+  `COUNT(*) FILTER`. JPA is good at load an entity, change it, save it (`Habit`, `Activity`);
+  JPQL has no `ON CONFLICT`. Using both in one project is common.
+- **Where it lives is the fair question.** The textbook split: services hold the rules (what is
+  a perfect day), repositories hold the data access (the SQL). Alternatives: `@Query(nativeQuery
+  = true)` on a Spring Data interface, a `@Repository` class wrapping `JdbcClient`, or jOOQ for
+  type-checked SQL. For a project this size, SQL in the service is defensible; moving it into a
+  `HabitJdbcRepository` is a clean wrap-up refactor.
+- Always named parameters (`:userId` + `.param`), never string concatenation: SQL injection.
+
+## 12. Tests: `HabitFlowIntegrationTest` (16 tests)
+
+**Starter pick (7):**
 
 - The pack of the player's class, and only the picked titles are copied.
 - A pick gives active habits and `OPEN` instances for today.
 - **Picking again changes nothing** (the unique key plus `ON CONFLICT`).
 - A title from another class's pack, or an invented one, is a 400 that saves nothing.
 - An empty list is a 400 (`@NotEmpty`), and both endpoints need a login.
-- **The tests count rows in the database, not just the response.** The JSON says what the API
-  claims; the counts say what was saved. That matters most for "changes nothing" and "saves
-  nothing".
+
+**Today's list and the tap (9):**
+
+- Today's list shows the picked habits as `OPEN`.
+- A tap completes the habit and pays its XP (a poem: 10 INT and 5 CHA).
+- **A second tap changes nothing:** still `DONE`, one activity, the XP once (the derived UUID).
+- **An activity logged by hand completes the habit too**, and one of another type doesn't: the
+  proof that completion is the match, not the tap.
+- Another player's instance and an unknown id are both 404; the other player's stays `OPEN`.
+- An instance from another day is a 409 and logs nothing (the test moves `period_start` back a
+  day with SQL, as if the daily reset hadn't run).
+- Both endpoints need a login.
+
+**How the tests are built:**
+
+- **They count rows in the database, not just the response.** The JSON says what the API claims;
+  the counts say what was saved. That matters most for "changes nothing" and "saves nothing".
+- Every test registers its own player (`newPlayer()`), because all test classes share one
+  database; tests never depend on each other's rows.
 - `GET /api/me` doesn't return the id, so the test stores the username in the test session and
   looks the id up with `JdbcClient`. Only the test reads that attribute.
+- **Check a test can fail:** comment out the call to `completeMatchingHabits` and three tests
+  must go red. A test that stays green then proves nothing.
 
 **Debugging lesson:** when 21 of 33 tests fail at once, it is one startup error, not 21 bugs.
 The Gradle console hides the cause; the reports have it:
@@ -187,9 +375,13 @@ grep -rhE "Caused by:|ERROR:" build/test-results/test/*.xml | sort | uniq -c | s
 
 ## Still open
 
-- `HabitController`: `setActive` and `tap` take unannotated parameters (need `@PathVariable` and
-  a body record), `tap` has no `me`, the services don't check ownership yet (steps 7 and 11).
-- `HabitService.create` ignores `request.threshold()` and doesn't validate the activity type.
+- `HabitController.setActive` takes unannotated parameters (needs `@PathVariable` and a body
+  record) and doesn't check ownership yet (step 11).
+- `HabitService.create` ignores `request.threshold()` and doesn't validate the activity type
+  (step 11).
+- The aura amounts are placeholders, and whether aura can go below zero is undecided.
+- Two taps at the same moment are day 2's race: both pass the repeat check and the loser hits
+  the `UNIQUE` key.
 - `HabitResponse(Long Id, ...)` gives the JSON field `"Id"`; rename it to `id`.
 - Day 2's race (step 9) is still open.
 
@@ -206,6 +398,13 @@ grep -rhE "Caused by:|ERROR:" build/test-results/test/*.xml | sort | uniq -c | s
 8. In `addStarterHabits`, why is checking first fine, when it wasn't in the generator?
 9. Why `orElseThrow()` without an argument for the user, but with a 404 for a habit id?
 10. When may you edit a migration, and what happens to a database that already ran it?
+11. Why doesn't the tap set `DONE` itself?
+12. Why is the tap's `clientRequestId` derived from the instance id?
+13. Why does `complete` read the status again after `log`, instead of returning the entity's?
+14. What makes the daily reset safe to run every 15 minutes, or on two servers?
+15. How does a `@Scheduled` method get called at all?
+16. Why is `DailyResetJob` a separate bean instead of a method on `HabitService`?
+17. Why so much plain SQL next to JPA?
 
 ## Answers
 
@@ -281,3 +480,53 @@ feature branch only CI (fresh database each run) and your own local database hav
 local reset is enough. After the merge, other environments have it, and a fix is a new
 migration (`V1.1` corrected `V1` that way).
 *Point at:* CLAUDE.md, `V1.1__units_activity_types.sql`.
+
+**11. Why doesn't the tap set `DONE`?**
+So there is one way to complete a habit: an activity that matches it. The tap logs an activity
+with the habit's type and threshold, and the match in `log` completes it. A manual activity
+completes the habit the same way, no endpoint can set a status or grant XP directly, and there
+is one code path to test.
+*Point at:* `completeMatchingHabits`, `aMatchingActivityLoggedByHandCompletesTheHabitToo`.
+
+**12. Why a derived `clientRequestId`?**
+It makes the tap idempotent with day 2's machinery. The same instance always gives the same
+UUID, so a second tap is a repeat: `log` finds the existing activity and returns early, with no
+second activity and no second XP. A UUID from the client would trust the client to reuse it.
+*Point at:* `UUID.nameUUIDFromBytes` in `complete`, `aSecondTapChangesNothing`.
+
+**13. Why re-read the status?**
+The instance was loaded by JPA before `log` ran, and the match changed the row with plain SQL.
+Hibernate doesn't know, so the entity in the persistence context still says `OPEN`. Re-reading
+with `JdbcClient` (or `entityManager.refresh`) returns the database's truth.
+*Point at:* `getInstanceStatus`, `aTapCompletesTheHabitAndPaysItsXp`.
+
+**14. What makes the daily reset safe to repeat?**
+Every statement is idempotent: failing `OPEN` rows of past days does nothing the second time, the
+aura insert hits the partial unique index and `ON CONFLICT DO NOTHING` skips it, and the
+generator skips existing instances. So a second run, a run every 15 minutes, or two servers
+running it at once, all end in the same rows. The guarantee is in the database, not in "the job
+runs once".
+*Point at:* `rollOver`, `xp_event_period_uq`, the step 10 test that runs the job twice.
+
+**15. How does a `@Scheduled` method get called?**
+`@Component` puts the job into the application context. `@EnableScheduling` registers a bean
+post-processor that finds `@Scheduled` methods on every bean and hands them to a
+`TaskScheduler`, which fires them by the cron expression. Without `@EnableScheduling` the
+annotation does nothing, silently; the property switch on `SchedulingConfig` uses that to turn
+the job off in tests.
+*Point at:* `SchedulingConfig`, `DailyResetJob`.
+
+**16. Why a separate bean for the job?**
+`@Transactional` works through a proxy, and only calls from outside the bean go through it.
+From the job, each `rollOver` call is an outside call, so each user gets their own transaction:
+one failing user rolls back alone and the loop carries on. As a method on `HabitService`, the
+calls would be on `this`, skip the proxy, and run without a transaction per user.
+*Point at:* `DailyResetJob.resetUsers`, the `try`/`catch` per user.
+
+**17. Why plain SQL next to JPA?**
+Each where it fits. JPA for loading and saving one entity; `JdbcClient` for set-based statements
+JPA can't express or would do row by row: `INSERT ... SELECT ... ON CONFLICT`, a conditional
+bulk `UPDATE`, `COUNT(*) FILTER`. One statement is also atomic, which is what makes the
+generator, the match and the reset race-free. The SQL could move into a repository class to
+keep services to the rules.
+*Point at:* `generateFor`, `completeMatchingHabits`, `rollOver`.
