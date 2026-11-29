@@ -48,8 +48,8 @@ rebalance the packs without rewriting existing players' habits.
 - [ ] **What completes a habit:** one activity at or above the threshold (recommended for v1),
   or the day's total for that type. The total is fairer (1 km + 1 km completes "run 2 km") but
   needs a sum over the local day's activities (the same sum the day cap in step 11 uses).
-- [ ] **What a streak counts:** days with at least one habit checked off (recommended; it is the
-  opposite of "missed day"), or perfect days only.
+- [x] **What a streak counts:** decided 2026-11-29: **each habit has its own streak**, the
+  consecutive days that habit was done.
 - [ ] **Aura numbers:** perfect day, missed day, overkill, each streak milestone. Placeholders
   are fine. Also: can total aura go below zero? `LevelCurve.of` treats a negative total as 0
   today, so decide whether the status shows aura as a level or as a raw number.
@@ -86,8 +86,9 @@ rebalance the packs without rewriting existing players' habits.
 11. [x] **Your own habits and the per-day cap:** `POST /api/me/habits` (title, activity type,
     threshold), `GET /api/me/habits`, `PATCH /api/me/habits/{id}` (switch on or off), and the
     check of the local day's total that stops a player-made threshold from minting XP.
-12. [ ] **Streak:** the gaps-and-islands query, the streak in `GET /api/me/status` together with
-    today's habits and the aura total; streak milestones in the daily close.
+12. [x] **Streak, per habit:** the gaps-and-islands query partitioned by habit, the streak on
+    every item of `GET /api/habits`, and today's habits in `GET /api/me/status`; streak
+    milestones in the daily close (optional).
 13. [ ] **Overkill:** an activity at twice a habit's threshold or more earns aura.
 14. [ ] **Wrap up:** `./gradlew build`, push, CI green, update the `Status` line in `PLAN.md`.
 
@@ -460,9 +461,11 @@ test that checks every `starter_habit` row against the caps is cheap).
 
 ## Step 12 in detail: the streak (gaps and islands)
 
-The current streak is the number of consecutive days, ending today or yesterday, on which the
-player completed at least one habit. Today counts once it has a completion, but an unfinished
-today does not break the streak.
+Each habit has its own streak: the number of consecutive days, ending today or yesterday, on
+which that habit was `DONE`. Today counts once it is done, but an unfinished today does not
+break the streak. The query below is the single-streak version; the code
+(`HabitService.STREAKS`) adds `PARTITION BY habit_id` to the row number and groups by
+`habit_id, island`, so every habit gets its own islands in one query.
 
 The trick: number the days in order, and subtract that number from the date. Inside a run of
 consecutive days both grow by one per row, so the difference is constant. A gap changes it.
@@ -501,10 +504,14 @@ ago). No HTTP is needed for that.
 **Status.** `GET /api/me/status` grows by the streak, today's habits (reuse the query behind
 `GET /api/habits`) and the aura total as you decided to show it.
 
-**Milestones (cut first if short on time).** In `rollOver`, after judging yesterday: if
-yesterday has a completion and the streak ending yesterday is exactly 3, 7, 14 or 30, insert an
-`AURA` event with source `STREAK` and `period_start = yesterday`, again with
-`ON CONFLICT DO NOTHING`.
+**Milestones (cut first if short on time).** In `rollOver`, after judging yesterday: for each
+habit whose streak ending yesterday is exactly 3, 7, 14 or 30, insert an `AURA` event with
+source `STREAK` and `period_start = yesterday`, again with `ON CONFLICT DO NOTHING`. With
+per-habit streaks this needs a schema change first: the unique index
+`(user_id, source, period_start)` allows one `STREAK` event per player per day, so two habits
+reaching a milestone on the same day would collide and the second would be skipped silently.
+Either add a nullable `xp_event.habit_id` and put it in the index (V4 is not on `main` yet, so
+it may still change), or pay one event per day for the longest milestone reached.
 
 ## Step 13 in detail: overkill (cut first if short on time)
 
