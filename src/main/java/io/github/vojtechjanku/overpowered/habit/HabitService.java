@@ -19,7 +19,6 @@ import org.springframework.web.server.ResponseStatusException;
 import io.github.vojtechjanku.overpowered.activity.ActivityService;
 import io.github.vojtechjanku.overpowered.habit.HabitController.HabitRequest;
 import io.github.vojtechjanku.overpowered.habit.HabitController.StarterHabitResponse;
-import io.github.vojtechjanku.overpowered.habit.HabitController.TodayHabitResponse;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 
 @Service 
@@ -151,27 +150,15 @@ public class HabitService {
         return habit;
     }
 
-    private String getInstanceStatus(Long instanceId) {
-        return jdbc.sql("""
-            SELECT i.status
-            FROM habit_instance i 
-            WHERE i.id = :instanceId
-            """)
-        .param("instanceId", instanceId)
-        .query(String.class)
-        .single();
-    } 
-
     @Transactional 
-    public TodayHabitResponse complete(Long userId, Long instanceId) {
+    public TodayHabit complete(Long userId, Long instanceId) {
         HabitInstance instance = habitInstances.findById(instanceId).filter(i -> i.getUserId().equals(userId))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit today"));
 		Habit habit = habits.findById(instance.getHabitId()).orElseThrow();
         LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
 
         if ( instance.getStatus().equals("DONE") ) {
-            return new TodayHabitResponse(instanceId, habit.getTitle(), 
-                habit.getActivityTypeCode(), habit.getThreshold(), instance.getStatus());
+            return view(userId, instanceId, today);
         } else if (instance.getStatus().equals("FAILED")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, 
                 "Habit instance is already marked as FAILED");
@@ -183,24 +170,56 @@ public class HabitService {
             ("habit-instance:" + instanceId).getBytes(StandardCharsets.UTF_8)
         );            
         activityService.log(userId, habit.getActivityTypeCode(), habit.getThreshold(), requestId, instanceId);
-        return new TodayHabitResponse(instanceId, habit.getTitle(), habit.getActivityTypeCode(), 
-                                        habit.getThreshold(), getInstanceStatus(instanceId));
+        // Read back with SQL: the match changed the row behind JPA's back, so `instance` is stale.
+        return view(userId, instanceId, today);
 	}
 
-    public List<TodayHabitResponse> todayInstances(Long userId) {
+    /**
+     * Each habit's current streak: consecutive DONE days ending today or yesterday (gaps and
+     * islands). Within a run of days, day - row number is constant; a gap changes it, so grouping
+     * by it gives one row per run. Only the run that reaches yesterday or today is current; an
+     * unfinished today doesn't break it.
+     */
+    private static final String STREAKS = """
+            WITH done AS (
+                SELECT habit_id, period_start AS day,
+                       period_start - (ROW_NUMBER() OVER (PARTITION BY habit_id ORDER BY period_start))::int AS island
+                FROM habit_instance
+                WHERE user_id = :userId AND status = 'DONE'
+            ), streaks AS (
+                SELECT habit_id, COUNT(*) AS length
+                FROM done
+                GROUP BY habit_id, island
+                HAVING MAX(day) >= :yesterday
+            )
+            """;
+
+    /** One instance as the client sees it: the habit's fields, the status and the streak. */
+    private static final String VIEW = STREAKS + """
+            SELECT i.id AS instance_id, h.title, h.activity_type_code, h.threshold, i.status,
+                   COALESCE(s.length, 0) AS streak
+            FROM habit_instance i
+            JOIN habit h ON h.id = i.habit_id
+            LEFT JOIN streaks s ON s.habit_id = i.habit_id
+            """;
+
+    public List<TodayHabit> todayInstances(Long userId) {
         LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
-        var todayInstances = jdbc.sql("""
-            SELECT i.id AS instance_id, h.title, h.activity_type_code, h.threshold, i.status
-            FROM habit_instance i 
-            JOIN habit h ON h.id = i.habit_id 
-            WHERE i.user_id = :userId AND i.period_start = :today
-            ORDER BY h.title
-            """)
-        .param("userId", userId)
-        .param("today", today)
-        .query(TodayHabitResponse.class)
-        .list();
-        return todayInstances;
+        return jdbc.sql(VIEW + "WHERE i.user_id = :userId AND i.period_start = :today ORDER BY h.title")
+                .param("userId", userId)
+                .param("today", today)
+                .param("yesterday", today.minusDays(1))
+                .query(TodayHabit.class)
+                .list();
+    }
+
+    private TodayHabit view(Long userId, Long instanceId, LocalDate today) {
+        return jdbc.sql(VIEW + "WHERE i.user_id = :userId AND i.id = :instanceId")
+                .param("userId", userId)
+                .param("instanceId", instanceId)
+                .param("yesterday", today.minusDays(1))
+                .query(TodayHabit.class)
+                .single();
     }
 
     private void awardAura(Long userId, Integer amount, String source, 
