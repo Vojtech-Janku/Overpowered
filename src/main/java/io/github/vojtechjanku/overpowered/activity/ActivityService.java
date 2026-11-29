@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,9 @@ public class ActivityService {
         "min", new BigDecimal("600"),
         "reps", new BigDecimal("100"),
         "times", new BigDecimal("1000"));
+    public static final Map<String, BigDecimal> DAY_CAPS = Map.of(
+        "km", new BigDecimal("50"), "min", new BigDecimal("480"),
+        "reps", new BigDecimal("500"), "times", new BigDecimal("5"));
 
     public ActivityService(ActivityRepository activities, XpEventRepository xpEvents, AppUserRepository users,
                             JdbcClient jdbc, Clock clock) {
@@ -46,8 +50,8 @@ public class ActivityService {
     public record LogResult(Activity activity, boolean created) { }
     public record StatMapping(String unit, String statCode, int xpPerUnit) { }
 
-    private void completeMatchingHabits(long userId, String activityTypeCode, BigDecimal amount, Instant now) {
-        LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
+    private void completeMatchingHabits(long userId, String activityTypeCode, BigDecimal amount, Instant now, LocalDate today) {
+        
         jdbc.sql("""
             UPDATE habit_instance i
             SET status = 'DONE', completed_at = :now
@@ -67,6 +71,30 @@ public class ActivityService {
         .update();
     }
 
+    // The per-day half of story 4: the player's local day, as a half-open range of instants.
+    // TODO(you): two requests at the same moment can both read the same sum and both pass.
+    //   Lock the player's row first: SELECT id FROM app_user WHERE id = :userId FOR UPDATE
+    private void checkDayCap(long userId, String activityTypeCode, BigDecimal amount, String unit,
+                             LocalDate today, ZoneId zone) {
+        BigDecimal logged = jdbc.sql("""
+            SELECT COALESCE(SUM(amount), 0)
+            FROM activity
+            WHERE user_id = :userId AND activity_type_code = :type
+              AND created_at >= :start AND created_at < :end
+            """)
+            .param("userId", userId)
+            .param("type", activityTypeCode)
+            .param("start", today.atStartOfDay(zone).toOffsetDateTime())
+            .param("end", today.plusDays(1).atStartOfDay(zone).toOffsetDateTime())
+            .query(BigDecimal.class)
+            .single();
+        BigDecimal cap = DAY_CAPS.get(unit);
+        if (logged.add(amount).compareTo(cap) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "At most %s %s per day".formatted(cap, unit));
+        }
+    }
+
     // Logs an activity and pays its XP. Called by ActivityController and HabitService (the tap)    
     @Transactional
     public LogResult log(long userId, String activityTypeCode, BigDecimal amount,
@@ -75,6 +103,9 @@ public class ActivityService {
         if (existing.isPresent()) {
             return new LogResult(existing.get(), false);
         }
+
+        ZoneId zone = users.findById(userId).orElseThrow().getTimezone();
+        LocalDate today = LocalDate.now(clock.withZone(zone));
 
         List<StatMapping> mapping = jdbc.sql("""
         SELECT t.unit, s.stat_code, s.xp_per_unit
@@ -93,6 +124,7 @@ public class ActivityService {
         if (amount.compareTo(CAPS.get(unit)) > 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At most %s %s per activity".formatted(CAPS.get(unit), unit));
         }
+        checkDayCap(userId, activityTypeCode, amount, unit, today, zone);
         
         Instant now = clock.instant();
         Activity activity = new Activity(userId, activityTypeCode, amount, clientRequestId, now, habitInstanceId);
@@ -109,7 +141,7 @@ public class ActivityService {
                 );
             }
         }
-        completeMatchingHabits(userId, activityTypeCode, amount, now);
+        completeMatchingHabits(userId, activityTypeCode, amount, now, today);
         return new LogResult(saved, true);
     }
 }
