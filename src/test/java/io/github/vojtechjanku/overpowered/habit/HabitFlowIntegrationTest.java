@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.UUID;
 
+import com.jayway.jsonpath.JsonPath;
 import io.github.vojtechjanku.overpowered.TestcontainersConfiguration;
 
 import org.junit.jupiter.api.Test;
@@ -115,7 +116,141 @@ class HabitFlowIntegrationTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    // --- Today's list and the tap (steps 7 and 8) ---------------------------------------------
+
+    @Test
+    void todaysListShowsThePickedHabitsAsOpen() throws Exception {
+        var player = newPlayer();
+        pick(player, "Write a poem", "Draw something").andExpect(status().isOk());
+
+        mvc.perform(get("/api/habits").session(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].status", containsInAnyOrder("OPEN", "OPEN")));
+    }
+
+    @Test
+    void aTapCompletesTheHabitAndPaysItsXp() throws Exception {
+        var player = newPlayer();
+        long instanceId = pickPoemAndGetInstanceId(player);
+
+        tap(player, instanceId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.instanceId").value(instanceId))
+                .andExpect(jsonPath("$.status").value("DONE"));
+
+        // V4: a poem gives 10 INT and 5 CHA per time, and the tap logs the threshold (1).
+        mvc.perform(get("/api/me/status").session(player))
+                .andExpect(jsonPath("$.stats[?(@.code == 'INT')].totalXp").value(10))
+                .andExpect(jsonPath("$.stats[?(@.code == 'CHA')].totalXp").value(5));
+    }
+
+    @Test
+    void aSecondTapChangesNothing() throws Exception {
+        var player = newPlayer();
+        long instanceId = pickPoemAndGetInstanceId(player);
+
+        tap(player, instanceId).andExpect(status().isOk());
+        tap(player, instanceId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DONE"));
+
+        mvc.perform(get("/api/activities").session(player))
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/me/status").session(player))
+                .andExpect(jsonPath("$.stats[?(@.code == 'INT')].totalXp").value(10));
+    }
+
+    @Test
+    void aMatchingActivityLoggedByHandCompletesTheHabitToo() throws Exception {
+        var player = newPlayer();
+        long instanceId = pickPoemAndGetInstanceId(player);
+
+        // No tap: the ordinary activity endpoint, the same type and enough of it.
+        mvc.perform(post("/api/activities").session(player).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"activityTypeCode": "WRITE_A_POEM", "amount": 1, "clientRequestId": "%s"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isCreated());
+
+        assertThat(statusOf(instanceId)).isEqualTo("DONE");
+    }
+
+    @Test
+    void anActivityOfAnotherTypeLeavesTheHabitOpen() throws Exception {
+        var player = newPlayer();
+        long instanceId = pickPoemAndGetInstanceId(player);
+
+        mvc.perform(post("/api/activities").session(player).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"activityTypeCode": "RUN", "amount": 5, "clientRequestId": "%s"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isCreated());
+
+        assertThat(statusOf(instanceId)).isEqualTo("OPEN");
+    }
+
+    @Test
+    void anotherPlayersInstanceIsNotFound() throws Exception {
+        long instanceId = pickPoemAndGetInstanceId(newPlayer());
+        var someoneElse = newPlayer();
+
+        tap(someoneElse, instanceId).andExpect(status().isNotFound());
+
+        assertThat(statusOf(instanceId)).isEqualTo("OPEN");
+    }
+
+    @Test
+    void anUnknownInstanceIsNotFound() throws Exception {
+        tap(newPlayer(), Long.MAX_VALUE).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anInstanceFromAnotherDayCannotBeTapped() throws Exception {
+        var player = newPlayer();
+        long instanceId = pickPoemAndGetInstanceId(player);
+        // Move the instance to yesterday, as if the daily close had not run yet.
+        jdbc.sql("UPDATE habit_instance SET period_start = period_start - 1 WHERE id = :id")
+                .param("id", instanceId)
+                .update();
+
+        tap(player, instanceId).andExpect(status().isConflict());
+
+        mvc.perform(get("/api/activities").session(player))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void todaysListAndTheTapNeedALogin() throws Exception {
+        mvc.perform(get("/api/habits")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/habits/1/complete").with(csrf())).andExpect(status().isUnauthorized());
+    }
+
     // --- Helpers ------------------------------------------------------------------------------
+
+    /** Picks "Write a poem" and returns the id of today's instance of it. */
+    private long pickPoemAndGetInstanceId(MockHttpSession player) throws Exception {
+        pick(player, "Write a poem").andExpect(status().isOk());
+        var today = mvc.perform(get("/api/habits").session(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andReturn();
+        Number id = JsonPath.read(today.getResponse().getContentAsString(), "$[0].instanceId");
+        return id.longValue();
+    }
+
+    private ResultActions tap(MockHttpSession player, long instanceId) throws Exception {
+        return mvc.perform(post("/api/habits/{id}/complete", instanceId).session(player).with(csrf()));
+    }
+
+    private String statusOf(long instanceId) {
+        return jdbc.sql("SELECT status FROM habit_instance WHERE id = :id")
+                .param("id", instanceId)
+                .query(String.class)
+                .single();
+    }
 
     /** Registers a fresh Bard and returns a logged-in session for them. */
     private MockHttpSession newPlayer() throws Exception {
