@@ -81,7 +81,7 @@ rebalance the packs without rewriting existing players' habits.
    goes through it too.
 9. [x] **The daily reset** (story 3): `HabitService.rollOver(userId)` closes the days that
    ended and generates today; a `DailyResetJob` with `@Scheduled` calls it for every user.
-10. [ ] **Tests for story 3:** a clock you can move; two players in two timezones around
+10. [x] **Tests for story 3:** a clock you can move; two players in two timezones around
     midnight; the job run twice gives one set of instances and one aura event.
 11. [x] **Your own habits and the per-day cap:** `POST /api/me/habits` (title, activity type,
     threshold), `GET /api/me/habits`, `PATCH /api/me/habits/{id}` (switch on or off), and the
@@ -90,7 +90,7 @@ rebalance the packs without rewriting existing players' habits.
     every item of `GET /api/habits`, and today's habits in `GET /api/me/status`; streak
     milestones in the daily close (optional).
 13. [x] **Overkill:** an activity at twice a habit's threshold or more earns aura.
-14. [ ] **Wrap up:** `./gradlew build`, push, CI green, update the `Status` line in `PLAN.md`.
+14. [x] **Wrap up:** `./gradlew build`, push, CI green, update the `Status` line in `PLAN.md`.
 
 ## Done when
 

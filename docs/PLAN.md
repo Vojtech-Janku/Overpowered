@@ -1,8 +1,9 @@
 # Overpowered -> portfolio project plan
 
 Status: day 1 done (2026-11-11); day 2 done (2026-11-23) except step 9 of [day-2.md](day-2.md)
-(the concurrent-retry race and its test), left for later; day 3 is planned in
-[day-3.md](day-3.md). **Pivoted on 2026-11-14** from "The System" to Overpowered; the
+(the concurrent-retry race and its test), left for later; day 3 done (2026-11-29), see
+[day-3.md](day-3.md): per-habit streaks, streak milestones not built (they need a key change,
+noted in step 12). **Pivoted on 2026-11-14** from "The System" to Overpowered; the
 code is renamed, the GitHub repository is not yet (see `Pivot chores`). Once the project is
 built, add it to `Projects` in the owner's profile, not before.
 

@@ -1,4 +1,4 @@
-# Day 3 walkthrough -> habits (steps 2 to 9)
+# Day 3 walkthrough -> habits (steps 2 to 13)
 
 Read this with the code open. Every "why" here is a question an interviewer could ask. This
 covers the schema, the entities, the generator, the starter-habit pick, completing a habit and
@@ -332,6 +332,69 @@ With `today` the player's local date and `yesterday = today.minusDays(1)`, in on
   type-checked SQL. For a project this size, SQL in the service is defensible; moving it into a
   `HabitJdbcRepository` is a clean wrap-up refactor.
 - Always named parameters (`:userId` + `.param`), never string concatenation: SQL injection.
+
+## 12a. Your own habits and the day cap (step 11)
+
+- **`POST /api/me/habits`**: an unknown type or a threshold above the type's day cap is a 400
+  (such a habit could never be completed, and a tap a day would mint XP up to any amount). A
+  missing threshold means 1, set in Java: the entity writes every column, so the column default
+  never applies.
+- **A duplicate title is a 409**: `UNIQUE (user_id, title)` fails, Spring translates the
+  database error into `DataIntegrityViolationException`, the service catches it around
+  `saveAndFlush`. The flush matters: it runs the insert inside the `try`. A plain `save` could
+  delay it to the commit, after the `catch`.
+- **`PATCH`** loads the habit, filters by owner (404 for both "not yours" and "doesn't exist"),
+  and sets the field; dirty checking writes it on commit, no `save`.
+- **The day cap**: the player's local day as a half-open range of instants,
+  `[today.atStartOfDay(zone), today.plusDays(1).atStartOfDay(zone))`, and a `SUM` over it. The
+  repeat check stays first, so a retry on a full day still returns the original.
+- **The race and the lock**: two requests can both read the same sum and both pass. `SELECT id
+  FROM app_user WHERE id = :userId FOR UPDATE` first locks the player's row until the
+  transaction ends, so one player's logs run one at a time and others never wait. Why that row:
+  locking today's activities doesn't stop new inserts (phantoms), and the first activity of the
+  day has no rows to lock. `FOR UPDATE` can't go on the `SUM` itself: an aggregate has no rows
+  to lock.
+
+## 12b. Per-habit streaks (step 12)
+
+- **Gaps and islands**: within a run of consecutive days, `day - ROW_NUMBER()` is constant; a
+  gap changes it. `PARTITION BY habit_id` restarts the numbering per habit, and
+  `GROUP BY habit_id, island` gives each habit its runs. `HAVING MAX(day) >= :yesterday` keeps
+  the live one: an open today doesn't break it, a done today adds one.
+- **One `VIEW` query** joins the streaks to the instances, for today's list, the tap and the
+  status, so they can't disagree.
+- **`TodayHabit` is a public record of its own**, so `progression.StatusService` can use it, and
+  `HabitService` no longer imports a controller's record. Status → habit → activity has no
+  cycle; a cycle in constructor injection stops Spring at startup.
+- **Milestones were not built.** The index `(user_id, source, period_start)` allows one `STREAK`
+  event per player per day, so a second habit's milestone would be skipped silently by
+  `ON CONFLICT`. The fix adds `habit_id` to the key with `NULLS NOT DISTINCT` (Postgres 15+):
+  without it, the `NULL` `habit_id` of every perfect-day event would make them never conflict,
+  and the daily close would lose its idempotency.
+
+## 12c. Overkill (step 13)
+
+- The match ends in `RETURNING h.threshold`: the thresholds of exactly the rows this `UPDATE`
+  changed, in the same statement, so no second query and no race. A statement that returns rows
+  is read with `.query(...).list()`, not `.update()`. `RETURNING` is Postgres, not standard SQL.
+- Overkill if any completed threshold × 2 ≤ the amount: one `AURA` event, source `OVERKILL`,
+  with the activity's id. `UNIQUE (activity_id, stat)` keeps it to one per activity; no activity
+  type pays AURA itself, so the key is free. A tap logs exactly the threshold and never overkills.
+- `compareTo`, not `equals`, for `BigDecimal`: `equals` also compares the scale (`6.0` vs `6`).
+
+## 12d. The clock tests (step 10)
+
+- **`MutableClock`** (test sources): `Clock.fixed` can't move, the tests need "before" and
+  "after" midnight in one test. Registered as `@Bean @Primary` under another bean name: Boot
+  refuses to override a bean of the same name, and `@Primary` wins the injection.
+- **Its own context**: a different bean set means another cached Spring context, and with it
+  another Postgres container. A few seconds, and the tests can't leak a moved clock into others.
+- **Scheduling off** with `@SpringBootTest(properties = "overpowered.scheduling.enabled=false")`;
+  the test calls `job.resetUsers()` itself.
+- **Story 3**: at 23:30 UTC Prague is past midnight and New York isn't. Prague's day is closed
+  (two `FAILED`, one `MISSED_DAY` of −5, two `OPEN` for Nov 24); New York is untouched. Run the
+  job again: the same rows. A perfect day pays +10 once; a partly done day pays nothing; the
+  day cap starts again at the player's local midnight; a player in Auckland gets Nov 24.
 
 ## 12. Tests: `HabitFlowIntegrationTest` (16 tests)
 
