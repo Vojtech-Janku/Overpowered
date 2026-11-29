@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +36,9 @@ public class HabitService {
     private final JdbcClient jdbc;
     private final Clock clock;
 
+    private static final int PERFECT_DAY_AURA = 10;
+    private static final int MISSED_DAY_AURA = -5;
+
 	public HabitService(HabitRepository habits, HabitInstanceRepository habitInstances, 
                         AppUserRepository users, ActivityService activityService, JdbcClient jdbc, Clock clock) {
         this.habits = habits;
@@ -44,6 +48,8 @@ public class HabitService {
         this.jdbc = jdbc;
         this.clock = clock;
     }
+
+    record DayResult(int total, int done) { }
 
     public HabitResponse create(HabitRequest request, @AuthenticationPrincipal AppUserPrincipal me) {
         BigDecimal threshold = new BigDecimal(1);
@@ -175,6 +181,58 @@ public class HabitService {
         .query(TodayHabitResponse.class)
         .list();
         return todayInstances;
+    }
+
+    private void awardAura(Long userId, Integer amount, String source, 
+                    LocalDate yesterday, OffsetDateTime now) {
+        jdbc.sql("""
+            INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
+            VALUES (:userId, 'AURA', :amount, :source, :yesterday, :now)
+            ON CONFLICT DO NOTHING
+        """)
+        .param("userId", userId)
+        .param("amount", amount)
+        .param("source", source)
+        .param("yesterday", yesterday)
+        .param("now", now)
+        .update();
+    }
+
+    @Transactional 
+    public void rollOver(Long userId) {
+        LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
+        LocalDate yesterday = today.minusDays(1);
+        OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
+
+        jdbc.sql("""
+            UPDATE habit_instance 
+            SET status = 'FAILED' 
+            WHERE user_id = :userId 
+            AND status = 'OPEN'
+            AND period_start < :today
+        """)
+        .param("userId", userId)
+        .param("today", today)
+        .update();
+
+        DayResult result = jdbc.sql("""
+            SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'DONE') AS done 
+            FROM habit_instance 
+            WHERE user_id = :userId 
+            AND period_start = :yesterday
+        """)
+        .param("userId", userId)
+        .param("yesterday", yesterday)
+        .query(DayResult.class)
+        .single();
+
+        if (result.total() > 0 && result.done() == result.total()) {
+            awardAura(userId, PERFECT_DAY_AURA, "PERFECT_DAY", yesterday, now);
+        } else if (result.total() > 0 && result.done() == 0) {
+            awardAura(userId, MISSED_DAY_AURA, "PERFECT_DAY", yesterday, now);
+        }
+
+        generateFor(userId, today);
     }
 
 }
