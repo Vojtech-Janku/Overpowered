@@ -214,17 +214,18 @@ WHERE h.id = i.habit_id
    `UUID.nameUUIDFromBytes(("habit-instance:" + id).getBytes(UTF_8))`. Same instance, same UUID,
    so a second tap is a repeat in the story-1 sense and can never log a second activity. A random
    UUID from the client would let a client that retries with a new UUID log twice.
-5. Read the status again and return it.
+5. Read the instance again with SQL (`view(...)`, with its streak since step 12) and return it.
 
 - **Why read the status again with `JdbcClient`:** the `HabitInstance` entity was loaded by JPA
   in step 1 and sits in the persistence context. The match changed the row with SQL, behind
   Hibernate's back, so the entity still says `OPEN`. Returning `instance.getStatus()` would
-  return a stale value. Either re-read with SQL (done here) or `entityManager.refresh(instance)`.
+  return a stale value. Either re-read with SQL (`view(...)` does) or
+  `entityManager.refresh(instance)`.
 - **One transaction for the whole tap:** `complete` is `@Transactional`, and `log`'s
   `@Transactional` has the default propagation `REQUIRED`, so it joins the outer transaction
   instead of starting its own.
 - **`GET /api/habits`**: today's instances joined with their habit, mapped by `JdbcClient` into
-  `TodayHabitResponse`. Simpler than entity relations for a read-only list.
+  the `TodayHabit` record. Simpler than entity relations for a read-only list.
 - **A Spring lesson:** `@RequestParam(defaultValue = ...)` on a method doesn't compile; it
   belongs on a parameter. The `period` parameter was dropped instead, because today is the only
   period.
@@ -333,7 +334,7 @@ With `today` the player's local date and `yesterday = today.minusDays(1)`, in on
   `HabitJdbcRepository` is a clean wrap-up refactor.
 - Always named parameters (`:userId` + `.param`), never string concatenation: SQL injection.
 
-## 12a. Your own habits and the day cap (step 11)
+## 12. Your own habits and the day cap (step 11)
 
 - **`POST /api/me/habits`**: an unknown type or a threshold above the type's day cap is a 400
   (such a habit could never be completed, and a tap a day would mint XP up to any amount). A
@@ -355,7 +356,7 @@ With `today` the player's local date and `yesterday = today.minusDays(1)`, in on
   day has no rows to lock. `FOR UPDATE` can't go on the `SUM` itself: an aggregate has no rows
   to lock.
 
-## 12b. Per-habit streaks (step 12)
+## 13. Per-habit streaks (step 12)
 
 - **Gaps and islands**: within a run of consecutive days, `day - ROW_NUMBER()` is constant; a
   gap changes it. `PARTITION BY habit_id` restarts the numbering per habit, and
@@ -372,7 +373,7 @@ With `today` the player's local date and `yesterday = today.minusDays(1)`, in on
   without it, the `NULL` `habit_id` of every perfect-day event would make them never conflict,
   and the daily close would lose its idempotency.
 
-## 12c. Overkill (step 13)
+## 14. Overkill (step 13)
 
 - The match ends in `RETURNING h.threshold`: the thresholds of exactly the rows this `UPDATE`
   changed, in the same statement, so no second query and no race. A statement that returns rows
@@ -382,7 +383,12 @@ With `today` the player's local date and `yesterday = today.minusDays(1)`, in on
   type pays AURA itself, so the key is free. A tap logs exactly the threshold and never overkills.
 - `compareTo`, not `equals`, for `BigDecimal`: `equals` also compares the scale (`6.0` vs `6`).
 
-## 12. Tests: `HabitFlowIntegrationTest` (16 tests)
+## 15. Tests
+
+Day 3 adds 41 tests in four classes, plus 3 in `ActivityFlowIntegrationTest`. The step 10 clock
+tests are left as practice (one solution in commit `d3876e3`).
+
+### `HabitFlowIntegrationTest` (16)
 
 **Starter pick (7):**
 
@@ -404,8 +410,42 @@ With `today` the player's local date and `yesterday = today.minusDays(1)`, in on
   day with SQL, as if the daily reset hadn't run).
 - Both endpoints need a login.
 
-**How the tests are built:**
+### `OwnHabitsIntegrationTest` (11), and the day cap in `ActivityFlowIntegrationTest` (3)
 
+- A new habit is a 201 and is on today's list; a missing threshold means 1.
+- An unknown type, a threshold above the day cap (51 km), a blank or too long title, or a zero
+  threshold: 400, nothing saved. 50 km is accepted: the boundary is tested from both sides.
+- A duplicate title is a 409 with one habit saved.
+- Switched-off habits are still listed; switching off keeps today's instance and the generator
+  skips the habit on a later day; switching on brings it back.
+- Another player's habit and an unknown id are both 404, and the habit stays unchanged.
+- The day cap counts the whole day (30 + 21 km fails, 30 + 20 passes, the rejected one leaves no
+  activity and no XP), it is per type, and a retry on a full day still returns the original.
+- `amountExactlyAtTheCapIsAccepted` from day 2 logged 500 km, which the 50 km day cap now
+  rejects; it logs 100 push-ups now (the per-activity cap, under the day cap). A new rule can
+  break an old test without either being wrong: adjust the test so it still tests its own rule.
+
+### `StreakIntegrationTest` (8)
+
+- No completions: 0. Three days ending yesterday with today open: 3. Today done: +1, in both the
+  tap's response and the list. A gap: only the run after it. A run that ended before yesterday:
+  0. Two habits: two streaks. Another player's days don't count. The status shows the same list.
+- **The past is written straight into `habit_instance` with SQL**, relative to today. No clock
+  has to move, and each case is three lines.
+
+### `OverkillIntegrationTest` (6)
+
+- 2× the threshold earns aura; 5.99 km on a 3 km habit completes it but earns none (the boundary).
+- One activity overkilling two habits pays once.
+- A habit already done earlier the same day can't be overkilled later (only rows the `UPDATE`
+  changed are returned).
+- No habit, no aura; a tap never overkills.
+
+### How the tests are built
+
+- **Red first:** for the steps you finished yourself, the test was written before the code and
+  failed for the right reason (`expected 3 but was 0`, a 500 instead of a 409). A test you never
+  saw fail might not test anything.
 - **They count rows in the database, not just the response.** The JSON says what the API claims;
   the counts say what was saved. That matters most for "changes nothing" and "saves nothing".
 - Every test registers its own player (`newPlayer()`), because all test classes share one
@@ -415,6 +455,10 @@ With `today` the player's local date and `yesterday = today.minusDays(1)`, in on
 - **Check a test can fail:** comment out the call to `completeMatchingHabits` and three tests
   must go red. A test that stays green then proves nothing.
 
+- **They test through HTTP** (`MockMvc`) with a real Postgres: the security filter, validation,
+  JSON, the transaction and the SQL are all in the path. Slower than unit tests, but a mock of
+  `JdbcClient` couldn't tell whether the SQL is right, which is where most of day 3's bugs were.
+
 **Debugging lesson:** when 21 of 33 tests fail at once, it is one startup error, not 21 bugs.
 The Gradle console hides the cause; the reports have it:
 
@@ -422,17 +466,58 @@ The Gradle console hides the cause; the reports have it:
 grep -rhE "Caused by:|ERROR:" build/test-results/test/*.xml | sort | uniq -c | sort -rn | head
 ```
 
+## 16. Across the day: status codes, rollback, indexes
+
+**Which status code, and why**
+
+| Code | When | Examples |
+| --- | --- | --- |
+| 400 | the request itself is wrong, retrying it won't help | unknown type, over a cap, blank title, empty pick |
+| 401 | no session | every `/api/**` endpoint without a login |
+| 404 | the thing doesn't exist **for you** | someone else's habit or instance, an unknown id |
+| 409 | the request is fine but clashes with the current state | duplicate title, tapping yesterday's or a `FAILED` instance |
+| 200 vs 201 | 201 when something new was created, 200 for a repeat | a retried activity, a second tap |
+
+Someone else's id is a 404, not a 403: a 403 would confirm that the id exists.
+
+**A rejected request leaves no trace**
+
+- `ResponseStatusException` is a `RuntimeException`, and `@Transactional` rolls back on runtime
+  exceptions. So a 400 thrown after something was written undoes the write. Checked exceptions
+  do **not** roll back by default (`rollbackFor` changes that), a classic interview question.
+- **You can't catch a database error and carry on in the same transaction in Postgres.** After a
+  failed statement, every next one fails with `current transaction is aborted`. In `create`, the
+  `catch` throws a 409 at once, so that is fine; continuing after it (calling `generateFor`)
+  would not be. That is why the generator uses `ON CONFLICT` instead of catching duplicates.
+
+**Indexes: what the queries use**
+
+- Covered by a unique key's index: the repeat check `(user_id, client_request_id)`, one instance
+  per habit and day `(habit_id, period_start)`, the aura idempotency `(user_id, source,
+  period_start)`.
+- **Not covered:** today's list, the match, the daily close and the streak all filter
+  `habit_instance` by `user_id` (and `period_start`); the day cap filters `activity` by
+  `user_id, activity_type_code, created_at`. Postgres can use the `activity` unique key for the
+  `user_id` part only, and nothing for `habit_instance.user_id`. With a few players it doesn't
+  matter; for real data the answer is a migration with
+  `CREATE INDEX ON habit_instance (user_id, period_start)` and
+  `CREATE INDEX ON activity (user_id, activity_type_code, created_at)`. Knowing this, and
+  checking it with `EXPLAIN`, is what an interviewer looks for.
+
 ## Still open
 
-- `HabitController.setActive` takes unannotated parameters (needs `@PathVariable` and a body
-  record) and doesn't check ownership yet (step 11).
-- `HabitService.create` ignores `request.threshold()` and doesn't validate the activity type
-  (step 11).
-- The aura amounts are placeholders, and whether aura can go below zero is undecided.
+- **Step 10, the clock tests** (practice; the plan's step 10 section says what to build).
+- **Streak milestones** need `habit_id` in the `xp_event` key first (section 13).
+- The aura amounts (+10, −5, +3) are placeholders, and whether aura can go below zero is
+  undecided.
+- The day caps are below the per-activity caps for km, min and times, so only the reps
+  per-activity cap can ever be hit. Harmless; worth one sentence if asked.
+- No test checks the seeded starter habits against the day caps.
+- The missing indexes (section 16).
 - Two taps at the same moment are day 2's race: both pass the repeat check and the loser hits
-  the `UNIQUE` key.
-- `HabitResponse(Long Id, ...)` gives the JSON field `"Id"`; rename it to `id`.
-- Day 2's race (step 9) is still open.
+  the `UNIQUE` key. Day 2's step 9 is still open.
+- `HabitService` still imports `StarterHabitResponse` from the controller (the direction issue
+  from section 7); moving it next to `TodayHabit` would finish that.
 
 ## Questions to be able to answer
 
@@ -454,6 +539,13 @@ grep -rhE "Caused by:|ERROR:" build/test-results/test/*.xml | sort | uniq -c | s
 15. How does a `@Scheduled` method get called at all?
 16. Why is `DailyResetJob` a separate bean instead of a method on `HabitService`?
 17. Why so much plain SQL next to JPA?
+18. Why is the day cap checked after the repeat check, and why lock the `app_user` row?
+19. How do you turn a duplicate key into a 409, and why `saveAndFlush` there?
+20. Explain the streak query. What does `day - ROW_NUMBER()` do?
+21. Why weren't per-habit streak milestones built, and what is the `NULL` trap in the fix?
+22. How does the match tell `log` which habits it completed?
+23. Does a rejected activity leave anything in the database? What if the exception were checked?
+24. Which of your queries would get slow first, and what would you do?
 
 ## Answers
 
@@ -547,7 +639,7 @@ second activity and no second XP. A UUID from the client would trust the client 
 The instance was loaded by JPA before `log` ran, and the match changed the row with plain SQL.
 Hibernate doesn't know, so the entity in the persistence context still says `OPEN`. Re-reading
 with `JdbcClient` (or `entityManager.refresh`) returns the database's truth.
-*Point at:* `getInstanceStatus`, `aTapCompletesTheHabitAndPaysItsXp`.
+*Point at:* `view(...)` in `HabitService`, `aTapCompletesTheHabitAndPaysItsXp`.
 
 **14. What makes the daily reset safe to repeat?**
 Every statement is idempotent: failing `OPEN` rows of past days does nothing the second time, the
@@ -579,3 +671,52 @@ bulk `UPDATE`, `COUNT(*) FILTER`. One statement is also atomic, which is what ma
 generator, the match and the reset race-free. The SQL could move into a repository class to
 keep services to the rules.
 *Point at:* `generateFor`, `completeMatchingHabits`, `rollOver`.
+
+**18. The day cap's order and the lock?**
+The repeat check first, because a retry of an accepted activity must return the original even if
+the day is full by now; otherwise a client retrying after a timeout would get a 400 for something
+that was saved. The lock: two parallel requests can read the same sum and both pass.
+`SELECT ... FROM app_user ... FOR UPDATE` makes the second wait until the first commits. The
+player's row, because it always exists, one per player; locking today's activities wouldn't stop
+new inserts, and the first activity of the day has none to lock.
+*Point at:* `checkDayCap`, `aRetryOnAFullDayStillReturnsTheOriginal`.
+
+**19. Duplicate key to 409?**
+The unique key `(user_id, title)` decides, not a check first (which would race). Spring
+translates the Postgres error into `DataIntegrityViolationException`; catch it and throw a 409.
+`saveAndFlush`, because a plain `save` may hold the insert until commit, outside the `try`.
+*Point at:* `HabitService.create`, `aDuplicateTitleIsAConflict`.
+
+**20. The streak query?**
+Number each habit's done days in order (`ROW_NUMBER() OVER (PARTITION BY habit_id ORDER BY day)`)
+and subtract the number from the date. In a run of consecutive days both go up by one, so the
+result stays the same; a gap makes it jump. Group by it and each group is one run; `HAVING
+MAX(day) >= yesterday` keeps the one still alive. One query for all habits, no loop in Java.
+*Point at:* `HabitService.STREAKS`, `aGapStartsTheStreakAgain`.
+
+**21. Why no milestones?**
+The idempotency key `(user_id, source, period_start)` allows one `STREAK` event per player per
+day, so a second habit's milestone would be skipped by `ON CONFLICT` without an error. The fix
+puts `habit_id` in the key, but `NULL`s are distinct in a unique index, so every perfect-day row
+(no habit) would stop conflicting and the close would pay twice. `NULLS NOT DISTINCT` (Postgres
+15+) fixes that.
+*Point at:* `xp_event_period_uq` in V4, step 12 in `day-3.md`.
+
+**22. How does `log` know what was completed?**
+`UPDATE ... RETURNING h.threshold` returns a row for each instance the statement actually changed,
+so `log` gets exactly the completed habits, atomically. A second `SELECT` afterwards could not
+tell "completed now" from "completed earlier today", and would be another query.
+*Point at:* `completeMatchingHabits`, `aHabitAlreadyDoneTodayCannotBeOverkilledLater`.
+
+**23. Does a rejected activity leave anything?**
+No: the 400 is a `ResponseStatusException`, a runtime exception, so the `@Transactional` method
+rolls back everything it wrote. A checked exception would commit by default, unless
+`rollbackFor` says otherwise. The tests check the database, not just the status code.
+*Point at:* `amountOverTheCapIsRejectedAndLeavesNoTrace`, `theDayCapCountsEverythingLoggedToday`.
+
+**24. What gets slow first?**
+The queries on `habit_instance` by `user_id`: today's list on every app open, and the streak,
+which reads every done day of the player. No index starts with `user_id` there. Check with
+`EXPLAIN ANALYZE`, then add `(user_id, period_start)` in a new migration. The day cap's sum on
+`activity` would want `(user_id, activity_type_code, created_at)`.
+*Point at:* section 16.
