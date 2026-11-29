@@ -2,17 +2,15 @@ package io.github.vojtechjanku.overpowered.habit;
 
 import org.springframework.web.bind.annotation.RestController;
 
-import io.github.vojtechjanku.overpowered.activity.ActivityService;
 import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.LocalDate;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,7 +18,8 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 
 
 
@@ -36,16 +35,17 @@ public class HabitController {
         this.service = service;
     }
 
+    /** All the player's habits, switched off ones included. */
     @GetMapping("/api/me/habits")
-    public List<HabitResponse> getActive(@AuthenticationPrincipal AppUserPrincipal me) {
-        return habits.findByUserIdAndActiveTrue(me.id()).stream().map(HabitResponse::of).toList();
+    public List<HabitResponse> getAll(@AuthenticationPrincipal AppUserPrincipal me) {
+        return habits.findByUserIdOrderByTitle(me.id()).stream().map(HabitResponse::of).toList();
     }
 
     @PostMapping("/api/me/habits")
-    public HabitResponse createHabit(@Valid @RequestBody HabitRequest request, 
-                                @AuthenticationPrincipal AppUserPrincipal me) {
-        var result = service.create(request, me);
-        return result;
+    @ResponseStatus(HttpStatus.CREATED)
+    public HabitResponse createHabit(@Valid @RequestBody HabitRequest request,
+                                     @AuthenticationPrincipal AppUserPrincipal me) {
+        return HabitResponse.of(service.create(me.id(), request));
     }
 
     /////////
@@ -64,9 +64,9 @@ public class HabitController {
     //////////////
 
     @PatchMapping("/api/me/habits/{id}")
-    public HabitResponse setActive(Long habitId, boolean isActive, @AuthenticationPrincipal AppUserPrincipal me) {
-        var result = service.setActive(habitId, isActive, me);
-        return result;
+    public HabitResponse setActive(@PathVariable Long id, @Valid @RequestBody HabitPatch body,
+                                   @AuthenticationPrincipal AppUserPrincipal me) {
+        return HabitResponse.of(service.setActive(me.id(), id, body.active()));
     }
 
     ///////////////
@@ -84,7 +84,7 @@ public class HabitController {
     }
     
     
-    record HabitResponse(Long Id, Long userId, String title, String activityTypeCode, BigDecimal threshold,
+    record HabitResponse(Long id, Long userId, String title, String activityTypeCode, BigDecimal threshold,
             String frequency, Boolean active) {
 
         static HabitResponse of(Habit habit) {
@@ -93,8 +93,11 @@ public class HabitController {
         }
     }
 
-    record HabitRequest(@NotBlank String title, String description, 
-                @NotBlank String activityTypeCode, @NotNull @Positive BigDecimal threshold) {}
+    /** {@code threshold} may be left out for a yes/no habit; it then means 1. */
+    record HabitRequest(@NotBlank @Size(max = 64) String title, @Size(max = 256) String description,
+                        @NotBlank String activityTypeCode, @Positive BigDecimal threshold) {}
+
+    record HabitPatch(@NotNull Boolean active) {}
 
     record StarterHabitResponse(String title, String description, 
                                 String activityTypeCode, BigDecimal threshold) {}

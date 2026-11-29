@@ -3,27 +3,23 @@ package io.github.vojtechjanku.overpowered.habit;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import io.github.vojtechjanku.overpowered.activity.ActivityService;
 import io.github.vojtechjanku.overpowered.habit.HabitController.HabitRequest;
-import io.github.vojtechjanku.overpowered.habit.HabitController.HabitResponse;
 import io.github.vojtechjanku.overpowered.habit.HabitController.StarterHabitResponse;
 import io.github.vojtechjanku.overpowered.habit.HabitController.TodayHabitResponse;
-import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 
 @Service 
@@ -51,17 +47,40 @@ public class HabitService {
 
     record DayResult(int total, int done) { }
 
-    public HabitResponse create(HabitRequest request, @AuthenticationPrincipal AppUserPrincipal me) {
-        BigDecimal threshold = new BigDecimal(1);
-        String frequency = "DAILY";
-        Instant now = clock.instant();
-		var habit = new Habit(me.id(), request.title(), request.description(), request.activityTypeCode(),
-                            threshold, frequency, true, now);
-        var saved = habits.saveAndFlush(habit); 
+    /**
+     * A player's own habit. The type must exist, and the threshold must fit the type's day cap,
+     * or the habit could never be completed (and one tap a day would mint XP up to any amount).
+     */
+    @Transactional
+    public Habit create(Long userId, HabitRequest request) {
+        String unit = jdbc.sql("SELECT unit FROM activity_type WHERE code = :code")
+                .param("code", request.activityTypeCode())
+                .query(String.class)
+                .optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Unknown activity type '%s'".formatted(request.activityTypeCode())));
 
-        // TODO Auto-generated method stub
-		throw new UnsupportedOperationException("Unimplemented method 'tap'");
-	}
+        // The column default doesn't apply: the entity writes every column, null included.
+        BigDecimal threshold = request.threshold() == null ? BigDecimal.ONE : request.threshold();
+        BigDecimal dayCap = ActivityService.DAY_CAPS.get(unit);
+        if (threshold.compareTo(dayCap) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A habit can ask for at most %s %s a day".formatted(dayCap, unit));
+        }
+
+        var habit = new Habit(userId, request.title(), request.description(), request.activityTypeCode(),
+                threshold, "DAILY", true, clock.instant());
+        Habit saved;
+        try {
+            saved = habits.saveAndFlush(habit);
+        } catch( DataIntegrityViolationException e ) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A habit with the same title already exists");
+        }
+
+        LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
+        generateFor(userId, today);
+        return saved;
+    }
 
     public void generateFor(Long userId, LocalDate today) {
         jdbc.sql("""
@@ -122,13 +141,13 @@ public class HabitService {
         generateFor(userId, today);
     }
 
-    @Transactional 
-    public HabitResponse setActive(Long habitId, boolean isActive, AppUserPrincipal me) {
-        Optional<Habit> habit = habits.findById(habitId);
-        if (habit.isPresent()) habit.get().setActive(isActive);
-        
-        // TODO Auto-generated method stub
-		throw new UnsupportedOperationException("Unimplemented method 'tap'");
+    /** Switching off keeps today's instance; the generator skips the habit from tomorrow. */
+    @Transactional
+    public Habit setActive(Long userId, Long habitId, boolean active) {
+        Habit habit = habits.findById(habitId).filter(h -> h.getUserId().equals(userId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit"));
+        habit.setActive(active); // dirty checking writes it on commit, no save needed
+        return habit;
     }
 
     private String getInstanceStatus(Long instanceId) {
@@ -229,7 +248,7 @@ public class HabitService {
         if (result.total() > 0 && result.done() == result.total()) {
             awardAura(userId, PERFECT_DAY_AURA, "PERFECT_DAY", yesterday, now);
         } else if (result.total() > 0 && result.done() == 0) {
-            awardAura(userId, MISSED_DAY_AURA, "PERFECT_DAY", yesterday, now);
+            awardAura(userId, MISSED_DAY_AURA, "MISSED_DAY", yesterday, now);
         }
 
         generateFor(userId, today);
