@@ -51,13 +51,13 @@ public class HabitController {
     /////////
 
     @GetMapping("/api/habits")
-    public List<TodayHabitResponse> todayInstances(@AuthenticationPrincipal AppUserPrincipal me) {
+    public List<TodayHabit> todayInstances(@AuthenticationPrincipal AppUserPrincipal me) {
         var result = service.todayInstances(me.id());
         return result;
     }
 
     @PostMapping("/api/habits/{instanceId}/complete") 
-    public TodayHabitResponse tap(@PathVariable Long instanceId, @AuthenticationPrincipal AppUserPrincipal me) {
+    public TodayHabit tap(@PathVariable Long instanceId, @AuthenticationPrincipal AppUserPrincipal me) {
         return service.complete( me.id(), instanceId );
     }
 
@@ -103,7 +103,5 @@ public class HabitController {
                                 String activityTypeCode, BigDecimal threshold) {}
 
     record StarterHabitsRequest(@NotEmpty List<String> titles) {}
-
-    record TodayHabitResponse(Long instanceId, String title, String activityTypeCode, BigDecimal threshold, String status) {}
 
 }
