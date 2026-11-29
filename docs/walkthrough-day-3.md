@@ -382,20 +382,6 @@ With `today` the player's local date and `yesterday = today.minusDays(1)`, in on
   type pays AURA itself, so the key is free. A tap logs exactly the threshold and never overkills.
 - `compareTo`, not `equals`, for `BigDecimal`: `equals` also compares the scale (`6.0` vs `6`).
 
-## 12d. The clock tests (step 10)
-
-- **`MutableClock`** (test sources): `Clock.fixed` can't move, the tests need "before" and
-  "after" midnight in one test. Registered as `@Bean @Primary` under another bean name: Boot
-  refuses to override a bean of the same name, and `@Primary` wins the injection.
-- **Its own context**: a different bean set means another cached Spring context, and with it
-  another Postgres container. A few seconds, and the tests can't leak a moved clock into others.
-- **Scheduling off** with `@SpringBootTest(properties = "overpowered.scheduling.enabled=false")`;
-  the test calls `job.resetUsers()` itself.
-- **Story 3**: at 23:30 UTC Prague is past midnight and New York isn't. Prague's day is closed
-  (two `FAILED`, one `MISSED_DAY` of −5, two `OPEN` for Nov 24); New York is untouched. Run the
-  job again: the same rows. A perfect day pays +10 once; a partly done day pays nothing; the
-  day cap starts again at the player's local midnight; a player in Auckland gets Nov 24.
-
 ## 12. Tests: `HabitFlowIntegrationTest` (16 tests)
 
 **Starter pick (7):**
