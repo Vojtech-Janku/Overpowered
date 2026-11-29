@@ -125,23 +125,40 @@ public class HabitService {
 		throw new UnsupportedOperationException("Unimplemented method 'tap'");
     }
 
+    private String getInstanceStatus(Long instanceId) {
+        return jdbc.sql("""
+            SELECT i.status
+            FROM habit_instance i 
+            WHERE i.id = :instanceId
+            """)
+        .param("instanceId", instanceId)
+        .query(String.class)
+        .single();
+    } 
+
     @Transactional 
     public TodayHabitResponse complete(Long userId, Long instanceId) {
         HabitInstance instance = habitInstances.findById(instanceId).filter(i -> i.getUserId().equals(userId))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit today"));
 		Habit habit = habits.findById(instance.getHabitId()).orElseThrow();
+        LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
 
         if ( instance.getStatus().equals("DONE") ) {
             return new TodayHabitResponse(instanceId, habit.getTitle(), 
                 habit.getActivityTypeCode(), habit.getThreshold(), instance.getStatus());
         } else if (instance.getStatus().equals("FAILED")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, 
-                "Activity instance is already marked as FAILED");
+                "Habit instance is already marked as FAILED");
+        } else if (instance.getStatus().equals("OPEN") && !instance.getPeriodStart().equals(today)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance is not for today");
         }
 
-        UUID requestId = UUID.nameUUIDFromBytes(("habit-instance:" + instanceId).getBytes(StandardCharsets.UTF_8));            
+        UUID requestId = UUID.nameUUIDFromBytes(
+            ("habit-instance:" + instanceId).getBytes(StandardCharsets.UTF_8)
+        );            
         activityService.log(userId, habit.getActivityTypeCode(), habit.getThreshold(), requestId, instanceId);
-        return new TodayHabitResponse(instanceId, habit.getTitle(), habit.getActivityTypeCode(), habit.getThreshold(), "DONE");
+        return new TodayHabitResponse(instanceId, habit.getTitle(), habit.getActivityTypeCode(), 
+                                        habit.getThreshold(), getInstanceStatus(instanceId));
 	}
 
     public List<TodayHabitResponse> todayInstances(Long userId) {
