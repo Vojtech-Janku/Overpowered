@@ -2,6 +2,7 @@ package io.github.vojtechjanku.overpowered.habit;
 
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.vojtechjanku.overpowered.activity.ActivityService;
 import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -10,12 +11,17 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+
 
 
 
@@ -23,12 +29,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 public class HabitController {
 
     private final HabitRepository habits;
-    private final HabitInstanceRepository habitInstances;
     private final HabitService service;
     
-    public HabitController(HabitRepository habits, HabitInstanceRepository habitInstances, HabitService service) {
+    public HabitController(HabitRepository habits, HabitService service) {
         this.habits = habits;
-        this.habitInstances = habitInstances;
         this.service = service;
     }
 
@@ -44,17 +48,28 @@ public class HabitController {
         return result;
     }
 
+    /////////
+
+    @GetMapping("/api/habits")
+    public List<TodayHabitResponse> todayInstances(@AuthenticationPrincipal AppUserPrincipal me) {
+        var result = service.todayInstances(me.id());
+        return result;
+    }
+
+    @PostMapping("/api/habits/{instanceId}/complete") 
+    public TodayHabitResponse tap(@PathVariable Long instanceId, @AuthenticationPrincipal AppUserPrincipal me) {
+        return service.complete( me.id(), instanceId );
+    }
+
+    //////////////
+
     @PatchMapping("/api/me/habits/{id}")
     public HabitResponse setActive(Long habitId, boolean isActive, @AuthenticationPrincipal AppUserPrincipal me) {
         var result = service.setActive(habitId, isActive, me);
         return result;
     }
 
-    @PostMapping("/api/habits/{instanceId}/complete")
-    public HabitResponse tap(Long instanceId) {
-        var result = service.tap( instanceId );
-        return result;
-    }
+    ///////////////
 
     @GetMapping("/api/me/starter-habits")
     public List<StarterHabitResponse> getStarterHabits(@AuthenticationPrincipal AppUserPrincipal me) {
@@ -85,4 +100,7 @@ public class HabitController {
                                 String activityTypeCode, BigDecimal threshold) {}
 
     record StarterHabitsRequest(@NotEmpty List<String> titles) {}
+
+    record TodayHabitResponse(Long instanceId, String title, String activityTypeCode, BigDecimal threshold, String status) {}
+
 }

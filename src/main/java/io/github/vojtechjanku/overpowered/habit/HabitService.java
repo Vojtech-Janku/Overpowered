@@ -1,12 +1,14 @@
 package io.github.vojtechjanku.overpowered.habit;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -15,9 +17,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import io.github.vojtechjanku.overpowered.activity.ActivityService;
 import io.github.vojtechjanku.overpowered.habit.HabitController.HabitRequest;
 import io.github.vojtechjanku.overpowered.habit.HabitController.HabitResponse;
 import io.github.vojtechjanku.overpowered.habit.HabitController.StarterHabitResponse;
+import io.github.vojtechjanku.overpowered.habit.HabitController.TodayHabitResponse;
 import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 
@@ -27,14 +31,16 @@ public class HabitService {
     private final HabitRepository habits;
     private final HabitInstanceRepository habitInstances;
     private final AppUserRepository users;
+    private final ActivityService activityService;
     private final JdbcClient jdbc;
     private final Clock clock;
 
 	public HabitService(HabitRepository habits, HabitInstanceRepository habitInstances, 
-                        AppUserRepository users, JdbcClient jdbc, Clock clock) {
+                        AppUserRepository users, ActivityService activityService, JdbcClient jdbc, Clock clock) {
         this.habits = habits;
         this.habitInstances = habitInstances;
         this.users = users;
+        this.activityService = activityService;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -110,11 +116,6 @@ public class HabitService {
         generateFor(userId, today);
     }
 
-	public HabitResponse tap(Long instanceId) {
-		// TODO Auto-generated method stub
-		throw new UnsupportedOperationException("Unimplemented method 'tap'");
-	}
-
     @Transactional 
     public HabitResponse setActive(Long habitId, boolean isActive, AppUserPrincipal me) {
         Optional<Habit> habit = habits.findById(habitId);
@@ -122,6 +123,41 @@ public class HabitService {
         
         // TODO Auto-generated method stub
 		throw new UnsupportedOperationException("Unimplemented method 'tap'");
+    }
+
+    @Transactional 
+    public TodayHabitResponse complete(Long userId, Long instanceId) {
+        HabitInstance instance = habitInstances.findById(instanceId).filter(i -> i.getUserId().equals(userId))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit today"));
+		Habit habit = habits.findById(instance.getHabitId()).orElseThrow();
+
+        if ( instance.getStatus().equals("DONE") ) {
+            return new TodayHabitResponse(instanceId, habit.getTitle(), 
+                habit.getActivityTypeCode(), habit.getThreshold(), instance.getStatus());
+        } else if (instance.getStatus().equals("FAILED")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, 
+                "Activity instance is already marked as FAILED");
+        }
+
+        UUID requestId = UUID.nameUUIDFromBytes(("habit-instance:" + instanceId).getBytes(StandardCharsets.UTF_8));            
+        activityService.log(userId, habit.getActivityTypeCode(), habit.getThreshold(), requestId, instanceId);
+        return new TodayHabitResponse(instanceId, habit.getTitle(), habit.getActivityTypeCode(), habit.getThreshold(), "DONE");
+	}
+
+    public List<TodayHabitResponse> todayInstances(Long userId) {
+        LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
+        var todayInstances = jdbc.sql("""
+            SELECT i.id AS instance_id, h.title, h.activity_type_code, h.threshold, i.status
+            FROM habit_instance i 
+            JOIN habit h ON h.id = i.habit_id 
+            WHERE i.user_id = :userId AND i.period_start = :today
+            ORDER BY h.title
+            """)
+        .param("userId", userId)
+        .param("today", today)
+        .query(TodayHabitResponse.class)
+        .list();
+        return todayInstances;
     }
 
 }

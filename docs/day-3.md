@@ -71,7 +71,7 @@ rebalance the packs without rewriting existing players' habits.
 5. [x] **Picking starter habits:** registration stays as it is. `GET /api/me/starter-habits`
    shows the pack of the player's class; `POST /api/me/starter-habits` copies the chosen ones
    into `habit` and calls the generator for the player's local today.
-6. [ ] **Refactor `ActivityService.log`:** a plain-values method the habit code can call.
+6. [x] **Refactor `ActivityService.log`:** a plain-values method the habit code can call.
 7. [ ] **One-tap completion:** `POST /api/habits/{instanceId}/complete` and
    `GET /api/habits?period=today`. The tap logs an ordinary activity with the habit's type and
    threshold; it does not set the status by itself.
