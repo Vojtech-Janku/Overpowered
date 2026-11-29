@@ -139,7 +139,9 @@ class ActivityFlowIntegrationTest {
 
     @Test
     void amountExactlyAtTheCapIsAccepted() throws Exception {
-        logActivity(newPlayer(), "RUN", "500", UUID.randomUUID()).andExpect(status().isCreated());
+        // Push-ups, not a run: 500 km is over the 50 km day cap. 100 reps is the per-activity cap
+        // and under the 500-rep day cap, so only the per-activity rule is tested here.
+        logActivity(newPlayer(), "PUSHUPS", "100", UUID.randomUUID()).andExpect(status().isCreated());
     }
 
     @Test
@@ -161,6 +163,43 @@ class ActivityFlowIntegrationTest {
                                 {"activityTypeCode": "RUN", "amount": 5}
                                 """))
                 .andExpect(status().isBadRequest());
+    }
+
+    // --- The day cap (day 3, step 11) ----------------------------------------------------------
+
+    @Test
+    void theDayCapCountsEverythingLoggedToday() throws Exception {
+        var player = newPlayer();
+
+        logActivity(player, "RUN", "30", UUID.randomUUID()).andExpect(status().isCreated());
+        logActivity(player, "RUN", "21", UUID.randomUUID())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("At most 50 km per day"));
+        logActivity(player, "RUN", "20", UUID.randomUUID()).andExpect(status().isCreated());
+
+        // 50 km, the full day: 500 VIT, and the rejected 21 km left no trace.
+        mvc.perform(get("/api/activities").session(player))
+                .andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/me/status").session(player))
+                .andExpect(jsonPath("$.stats[?(@.code == 'VIT')].totalXp").value(500));
+    }
+
+    @Test
+    void theDayCapIsPerActivityType() throws Exception {
+        var player = newPlayer();
+
+        logActivity(player, "RUN", "50", UUID.randomUUID()).andExpect(status().isCreated());
+        logActivity(player, "STUDY", "45", UUID.randomUUID()).andExpect(status().isCreated());
+    }
+
+    @Test
+    void aRetryOnAFullDayStillReturnsTheOriginal() throws Exception {
+        var player = newPlayer();
+        var requestId = UUID.randomUUID();
+
+        logActivity(player, "RUN", "50", requestId).andExpect(status().isCreated());
+        // The repeat check comes before the cap: a retry of an accepted activity is not "too much".
+        logActivity(player, "RUN", "50", requestId).andExpect(status().isOk());
     }
 
     // --- Listing and access -----------------------------------------------------------------
