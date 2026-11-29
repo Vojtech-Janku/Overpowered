@@ -34,6 +34,8 @@ public class ActivityService {
         "min", new BigDecimal("600"),
         "reps", new BigDecimal("100"),
         "times", new BigDecimal("1000"));
+    private static final BigDecimal OVERKILL_FACTOR = new BigDecimal("2");
+    private static final int OVERKILL_AURA = 3;
     public static final Map<String, BigDecimal> DAY_CAPS = Map.of(
         "km", new BigDecimal("50"), "min", new BigDecimal("480"),
         "reps", new BigDecimal("500"), "times", new BigDecimal("5"));
@@ -47,28 +49,50 @@ public class ActivityService {
         this.clock = clock;
     }
 
+    /**
+     * Overkill: the activity completed a habit with at least twice its threshold. One event per
+     * activity however many habits it overkilled; UNIQUE (activity_id, stat) holds that, because
+     * no activity type pays AURA itself. A tap logs exactly the threshold, so it never overkills.
+     */
+    private void payOverkill(long userId, BigDecimal amount, List<BigDecimal> completedThresholds,
+                             Long activityId, Instant now) {
+        boolean overkill = completedThresholds.stream()
+                .anyMatch(threshold -> amount.compareTo(threshold.multiply(OVERKILL_FACTOR)) >= 0);
+        if (overkill) {
+            xpEvents.save(new XpEvent(userId, "AURA", OVERKILL_AURA, "OVERKILL", activityId, now));
+        }
+    }
+
     public record LogResult(Activity activity, boolean created) { }
     public record StatMapping(String unit, String statCode, int xpPerUnit) { }
 
-    private void completeMatchingHabits(long userId, String activityTypeCode, BigDecimal amount, Instant now, LocalDate today) {
-        
-        jdbc.sql("""
+    /**
+     * Completes today's open instances this activity matches, and returns the thresholds of the
+     * habits it completed (empty if none), so log() can tell an overkill.
+     * RETURNING gives exactly the rows this UPDATE changed, in the same statement.
+     */
+    private List<BigDecimal> completeMatchingHabits(long userId, String activityTypeCode, BigDecimal amount,
+                                                    Instant now, LocalDate today) {
+        List<BigDecimal> thresholds = jdbc.sql("""
             UPDATE habit_instance i
             SET status = 'DONE', completed_at = :now
             FROM habit h
-            WHERE h.id = i.habit_id
+            WHERE h.id = i.habit_id          
             AND i.user_id = :userId
             AND i.period_start = :today
             AND i.status = 'OPEN'
             AND h.activity_type_code = :typeCode
             AND h.threshold <= :amount
+            RETURNING h.threshold 
         """)
         .param("userId", userId)
         .param("now", now.atOffset(ZoneOffset.UTC))
         .param("today", today)
         .param("typeCode", activityTypeCode)
         .param("amount", amount)
-        .update();
+        .query(BigDecimal.class)
+        .list();
+        return thresholds;
     }
 
     // The per-day half of story 4: the player's local day, as a half-open range of instants.
@@ -145,7 +169,8 @@ public class ActivityService {
                 );
             }
         }
-        completeMatchingHabits(userId, activityTypeCode, amount, now, today);
+        List<BigDecimal> completed = completeMatchingHabits(userId, activityTypeCode, amount, now, today);
+        payOverkill(userId, amount, completed, saved.getId(), now);
         return new LogResult(saved, true);
     }
 }

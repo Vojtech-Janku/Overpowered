@@ -89,7 +89,7 @@ rebalance the packs without rewriting existing players' habits.
 12. [x] **Streak, per habit:** the gaps-and-islands query partitioned by habit, the streak on
     every item of `GET /api/habits`, and today's habits in `GET /api/me/status`; streak
     milestones in the daily close (optional).
-13. [ ] **Overkill:** an activity at twice a habit's threshold or more earns aura.
+13. [x] **Overkill:** an activity at twice a habit's threshold or more earns aura.
 14. [ ] **Wrap up:** `./gradlew build`, push, CI green, update the `Status` line in `PLAN.md`.
 
 ## Done when
