@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -14,6 +16,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import io.github.vojtechjanku.overpowered.activity.ActivityService.LogResult;
+import io.github.vojtechjanku.overpowered.activity.ActivityService.StatMapping;
+import io.github.vojtechjanku.overpowered.user.AppUserRepository;
+
 @Service 
 public class ActivityService {
 
@@ -21,6 +27,7 @@ public class ActivityService {
 
     private final ActivityRepository activities;
     private final XpEventRepository xpEvents;
+    private final AppUserRepository users;
     private final JdbcClient jdbc;
     private final Clock clock;
     private static final Map<String, BigDecimal> CAPS = Map.of(
@@ -29,16 +36,38 @@ public class ActivityService {
         "reps", new BigDecimal("100"),
         "times", new BigDecimal("1000"));
 
-    public ActivityService(ActivityRepository activities, XpEventRepository xpEvents, 
+    public ActivityService(ActivityRepository activities, XpEventRepository xpEvents, AppUserRepository users,
                             JdbcClient jdbc, Clock clock) {
         this.activities = activities;
         this.xpEvents = xpEvents;
+        this.users = users;
         this.jdbc =jdbc;
         this.clock = clock;
     }
 
     public record LogResult(Activity activity, boolean created) { }
     public record StatMapping(String unit, String statCode, int xpPerUnit) { }
+
+    private void completeMatchingHabits(long userId, String activityTypeCode, BigDecimal amount, Instant now) {
+        LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
+        jdbc.sql("""
+            UPDATE habit_instance i
+            SET status = 'DONE', completed_at = :now
+            FROM habit h
+            WHERE h.id = i.habit_id
+            AND i.user_id = :userId
+            AND i.period_start = :today
+            AND i.status = 'OPEN'
+            AND h.activity_type_code = :typeCode
+            AND h.threshold <= :amount
+        """)
+        .param("userId", userId)
+        .param("now", now.atOffset(ZoneOffset.UTC))
+        .param("today", today)
+        .param("typeCode", activityTypeCode)
+        .param("amount", amount)
+        .update();
+    }
 
     // Logs an activity and pays its XP. Called by ActivityController and HabitService (the tap)    
     @Transactional
@@ -70,7 +99,7 @@ public class ActivityService {
         Instant now = clock.instant();
         Activity activity = new Activity(userId, activityTypeCode, amount, clientRequestId, now, habitInstanceId);
         Activity saved = activities.saveAndFlush(activity);
-
+        
         for (StatMapping m : mapping) {
             int xp = amount
                     .multiply(BigDecimal.valueOf(m.xpPerUnit()))
@@ -82,6 +111,7 @@ public class ActivityService {
                 );
             }
         }
+        completeMatchingHabits(userId, activityTypeCode, amount, now);
         return new LogResult(saved, true);
     }
 }
