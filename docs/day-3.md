@@ -72,14 +72,14 @@ rebalance the packs without rewriting existing players' habits.
    shows the pack of the player's class; `POST /api/me/starter-habits` copies the chosen ones
    into `habit` and calls the generator for the player's local today.
 6. [x] **Refactor `ActivityService.log`:** a plain-values method the habit code can call.
-7. [ ] **One-tap completion:** `POST /api/habits/{instanceId}/complete` and
+7. [x] **One-tap completion:** `POST /api/habits/{instanceId}/complete` and
    `GET /api/habits?period=today`. The tap logs an ordinary activity with the habit's type and
    threshold; it does not set the status by itself.
-8. [ ] **Completion on activity insert:** inside `ActivityService.log`, after the XP is written,
+8. [x] **Completion on activity insert:** inside `ActivityService.log`, after the XP is written,
    every `OPEN` instance of today with the same activity type and a threshold at or below the
    amount becomes `DONE`. This is the one place a habit is ever completed; the tap from step 7
    goes through it too.
-9. [ ] **The daily reset** (story 3): `HabitService.rollOver(userId)` closes the days that
+9. [x] **The daily reset** (story 3): `HabitService.rollOver(userId)` closes the days that
    ended and generates today; a `DailyResetJob` with `@Scheduled` calls it for every user.
 10. [ ] **Tests for story 3:** a clock you can move; two players in two timezones around
     midnight; the job run twice gives one set of instances and one aura event.
