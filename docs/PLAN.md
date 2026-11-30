@@ -1,8 +1,9 @@
 # Overpowered -> portfolio project plan
 
 Status: day 1 done (2026-11-11); day 2 done (2026-11-23) except step 9 of [day-2.md](day-2.md)
-(the concurrent-retry race and its test), left for later; day 3 is planned in
-[day-3.md](day-3.md). **Pivoted on 2026-11-14** from "The System" to Overpowered; the
+(the concurrent-retry race and its test), left for later; day 3 done (2026-11-29) except step 10 of
+[day-3.md](day-3.md) (the clock tests, left as practice; one solution is in commit `d3876e3`): per-habit streaks, streak milestones not built (they need a key change,
+noted in step 12). **Pivoted on 2026-11-14** from "The System" to Overpowered; the
 code is renamed, the GitHub repository is not yet (see `Pivot chores`). Once the project is
 built, add it to `Projects` in the owner's profile, not before.
 
@@ -42,8 +43,8 @@ A real-life RPG where you are overpowered from the first minute. Real activities
 stats; stats level up; habits are waiting for you every day. Two things make it more than
 another habit app:
 
-1. **Zero setup.** Register, pick a class, and today's habits already exist. No habit to
-   define, no note to write. A habit is checked off with one tap. Tweak the habit list later, when
+1. **Zero setup.** Register, pick a class, press "Start" on the class's pre-ticked starter
+   habits, and today's habits exist. No habit to define, no note to write. A habit is checked off with one tap. Tweak the habit list later, when
    you feel like it, not before you are allowed to start.
 2. **Aura.** A stat nobody can log. It is earned by style (streaks, perfect days, overkill,
    killing blows), lost by skipping a day, and exists to be flexed on the guild leaderboard.
@@ -56,10 +57,10 @@ typing nothing but a username and a password.** One Playwright test asserts exac
 
 | Term | Meaning | Example | In the schema |
 | --- | --- | --- | --- |
-| **Habit** | a recurring goal: daily in v1, weekly later | "run 2 km every day" | `habit_template`, `user_habit`, `habit_instance` |
+| **Habit** | a recurring goal: daily in v1, weekly later | "run 2 km every day" | `starter_habit`, `habit`, `habit_instance` |
 | **Quest** | a one-time goal | "run your first 10 km" | not in v1 (stretch) |
 | **Activity** | a record of something the player did, in real-world units | "ran 5.3 km at 07:40" | `activity` |
-| **XP event** | what the player earned, per stat, and why | "+50 CON, source ACTIVITY" | `xp_event` |
+| **XP event** | what the player earned, per stat, and why | "+50 VIT, source ACTIVITY" | `xp_event` |
 
 Habits and quests are goals; an activity is the evidence. One activity can count towards several
 goals at once. Penalty quests (dropped at the pivot) keep their old name in the history above.
@@ -105,8 +106,8 @@ The pivot keeps all four and gives two of them more to do.
 3. **Timezone-correct daily reset.** A "day" is the user's local day. An hourly job creates habit
    instances for users whose local midnight has passed, and closes the day that ended: aura for
    a perfect day or a streak milestone, aura lost for a missed one.
-   `UNIQUE (user_id, template_id, period_start)` on instances and a unique key on period-based
-   aura events make reruns harmless. The same generator runs once at registration, which is why
+   `UNIQUE (habit_id, period_start)` on instances and a unique key on period-based
+   aura events make reruns harmless. The same generator runs when a player adds habits, which is why
    a new player has habits immediately. Time comes from an injected `Clock` bean.
    Test: fixed clocks around midnight in two timezones; run the job twice, assert one set of
    habit instances and one aura event.
@@ -147,13 +148,12 @@ everything new goes in V2 and later.
 | Table | Key columns and constraints |
 | --- | --- |
 | `app_user` (V1) | id, username UNIQUE, password_hash (BCrypt), display_name, timezone (IANA), created_at; **add** class_code -> `player_class` |
-| `stat` (V1) | code PK (STR, AGI, VIT, INT, ART), name; **add** the row `AURA` |
+| `stat` (V1, V1.1) | code PK (STR, VIT, INT, DEX, CHA; V1.1 replaced AGI and ART), name; **add** the row `AURA` |
 | `activity_type`, `activity_type_stat` (V1) | code PK, name, unit; XP per unit per stat. No row ever maps an activity to AURA |
 | `player_class` | code PK, name, tagline. A class is a starter pack and a flavour, not a restriction |
-| `habit_template` | id, title, frequency (DAILY for v1), activity type + threshold (the amount one tap logs), reward |
-| `class_starter_habit` | class_code, template_id; `PRIMARY KEY (class_code, template_id)` |
-| `user_habit` | user_id, template_id, active; `PRIMARY KEY (user_id, template_id)`. Copied from the class pack at registration; this is what the player tweaks later |
-| `habit_instance` | id, user_id, template_id, period_start, status (OPEN / DONE / FAILED), completed_at; `UNIQUE (user_id, template_id, period_start)` |
+| `starter_habit` | the class packs, seed data: class_code, title, activity type + threshold; `PRIMARY KEY (class_code, title)`. Only ever copied, never referenced |
+| `habit` | one player's habit: id, user_id, title, activity type + threshold (the amount one tap logs), frequency (DAILY for v1), active, created_at. Copied from the class pack when the player picks starter habits after registering (decided 2026-11-27); the player adds their own and switches them on or off (decided 2026-11-24: per-player rows, no shared catalogue) |
+| `habit_instance` | id, habit_id, user_id, period_start, status (OPEN / DONE / FAILED), completed_at; `UNIQUE (habit_id, period_start)` |
 | `activity` | id, user_id, activity_type_code, amount (in the type's unit), client_request_id (uuid), habit_instance_id (null unless logged by a habit tap, day 3), created_at; `UNIQUE (user_id, client_request_id)` |
 | `xp_event` | append-only ledger: id, user_id, stat, amount, source, activity_id, habit_instance_id, period_start, created_at; `UNIQUE (activity_id, stat)`; a partial unique index on `(user_id, source, period_start)` for period-based aura events; `CHECK (amount > 0 OR stat = 'AURA')`. `source` is a required code (`ACTIVITY`, `HABIT`, `PERFECT_DAY`, ...), not a free-text note |
 | `guild`, `guild_member` | invite_code UNIQUE; one guild per user for v1 (`PRIMARY KEY (user_id)` on membership) |
@@ -178,15 +178,17 @@ by playing.
 
 - `GET /api/classes` (public, for the register page), `POST /api/auth/register` now takes a
   `classCode`; form login with session cookie + CSRF (same-origin PWA, no JWT needed)
+- `GET /api/me/starter-habits` -> the pack of the player's class; `POST /api/me/starter-habits`
+  with `{"titles": [...]}` copies the chosen ones into the player's habits
 - `GET /api/me/status` -> the status window: class, level per stat, XP to next level, aura,
   today's habits, streak, current raid
 - `POST /api/habits/{instanceId}/complete` -> the one tap: the server logs an activity with the
-  template's amount and derives the XP
+  habit's threshold as the amount and derives the XP
 - `POST /api/activities` (carries `clientRequestId`; a repeat returns the original),
   `GET /api/activities` -> for anything that is not a habit
 - `GET /api/habits?period=today`
-- `GET /api/me/habits`, `PATCH /api/me/habits/{templateId}` (switch a habit on or off),
-  `GET /api/habit-templates` (the catalogue to add from)
+- `GET /api/me/habits`, `POST /api/me/habits` (title, activity type, threshold: a new habit
+  in one form), `PATCH /api/me/habits/{id}` (switch a habit on or off)
 - `POST /api/guilds`, `POST /api/guilds/join` (invite code), `GET /api/guilds/{id}/raid`,
   `GET /api/guilds/{id}/leaderboard` (aura ranking: the flex)
 - `/actuator/health`, `/swagger-ui.html`
@@ -210,17 +212,20 @@ the buffer: catch-up first, then the cut list below in reverse.
 | --- | --- | --- |
 | 1 ✅ | Skeleton: Gradle project, compose with Postgres, Flyway V1 (users, stats, activity types), register + login, Dockerfile, CI | `docker compose up` serves a login page; CI green with one Testcontainers test |
 | 2 ([steps](day-2.md)) | Pivot chores. Activities, XP ledger, levels, `GET /api/me/status`, server-side validation | unit tests on XP and level maths; integration test from activity to status |
-| 3 ([steps](day-3.md)) | Habits: templates, class starter packs -> `user_habit`, generator (at registration and hourly; timezone, idempotent), one-tap completion, completion on activity insert, daily close with aura events, streak (gaps-and-islands SQL) | Clock-based tests around midnight in two zones pass; a new user has quests right after registering |
+| 3 ([steps](day-3.md)) | Habits: class starter packs copied into each player's `habit` rows, starter-habit pick after registering, generator (on adding habits and hourly; timezone, idempotent), one-tap completion, completion on activity insert, daily close with aura events, creating your own habit with a per-day cap, streak (gaps-and-islands SQL) | Clock-based tests around midnight in two zones pass; a new user has quests right after picking starter habits |
 | ~~4~~ | ~~Strava~~ dropped 2026-11-19. Buffer: finish whatever days 2 and 3 left open | days 2 and 3 are merged and green |
 | 5 | Guild + raid: create/join, weekly raid, atomic damage, killing blow (+aura), weekly resolution job, aura leaderboard | concurrency test passes |
 | 6 | Frontend: class pick, status window, habits with one-tap check-off, habit on/off, raid HP bar, leaderboard; a tone pass over all copy; installable PWA | the 60-second Playwright test passes, plus one more |
 | 7 | Presentation: seed-data generator, `EXPLAIN ANALYZE` story, OpenAPI, README, screenshots | the definition of done below holds |
 
-**If behind, cut in this order:** notifications, PWA install, adding habits from the catalogue
+**If behind, cut in this order:** notifications, PWA install, creating your own habits
 (keep on/off), overkill aura, streak milestones (keep perfect day and missed day). **Never cut:** the four stories' tests, the 60-second test,
 compose, CI, README.
 
-**Stretch, only after done:** weekly habits, one-time quests (see the glossary), a shareable flex card, titles earned from aura,
+**Stretch, only after done:** difficulty tiers for XP (considered 2026-11-24: a seeded
+`difficulty` table, XP = the tier's XP instead of `amount × xp_per_unit` for taps and manual
+activities, a default tier for existing habits; the XP rule lives only in `ActivityService.log`,
+so the switch is contained), weekly habits, one-time quests (see the glossary), a shareable flex card, titles earned from aura,
 notifications to the guild (Discord or Telegram webhook -> whichever the friends use), GitHub
 push -> INT, ShedLock, hosting.
 

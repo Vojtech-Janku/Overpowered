@@ -44,6 +44,11 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // Print the full cause chain of a failing test, so the CI log names the real error.
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }
 
 // Only the executable jar is needed; skip the plain one so the Dockerfile can copy *.jar.

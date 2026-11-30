@@ -36,7 +36,8 @@ public class ActivityController {
     @PostMapping
     public ResponseEntity<ActivityResponse> log(@Valid @RequestBody ActivityRequest request, 
                                                 @AuthenticationPrincipal AppUserPrincipal me) {
-        var result = service.log(me.id(), request);
+        var result = service.log(me.id(), request.activityTypeCode(), request.amount(), 
+                                request.clientRequestId(), null);
         var status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
         return ResponseEntity.status(status).body(ActivityResponse.of(result.activity()));
     }

@@ -34,6 +34,9 @@ public class Activity {
     @Column 
     private Instant createdAt;
 
+    @Column 
+    private Long habitInstanceId;
+
     public Long getId() {
         return id;
     }
@@ -58,13 +61,18 @@ public class Activity {
         return createdAt;
     }
 
+    public Long getHabitInstanceId() {
+        return habitInstanceId;
+    }
+
     public Activity(Long userId, String activityTypeCode, BigDecimal amount, UUID clientRequestId,
-            Instant createdAt) {
+            Instant createdAt, Long habitInstanceId) {
         this.userId = userId;
         this.activityTypeCode = activityTypeCode;
         this.amount = amount;
         this.clientRequestId = clientRequestId;
         this.createdAt = createdAt;
+        this.habitInstanceId = habitInstanceId;
     }
 
     protected Activity() {}
