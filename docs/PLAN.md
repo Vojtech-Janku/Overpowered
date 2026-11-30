@@ -214,7 +214,7 @@ the buffer: catch-up first, then the cut list below in reverse.
 | 2 ([steps](day-2.md)) | Pivot chores. Activities, XP ledger, levels, `GET /api/me/status`, server-side validation | unit tests on XP and level maths; integration test from activity to status |
 | 3 ([steps](day-3.md)) | Habits: class starter packs copied into each player's `habit` rows, starter-habit pick after registering, generator (on adding habits and hourly; timezone, idempotent), one-tap completion, completion on activity insert, daily close with aura events, creating your own habit with a per-day cap, streak (gaps-and-islands SQL) | Clock-based tests around midnight in two zones pass; a new user has quests right after picking starter habits |
 | ~~4~~ | ~~Strava~~ dropped 2026-11-19. Buffer: finish whatever days 2 and 3 left open | days 2 and 3 are merged and green |
-| 5 | Guild + raid: create/join, weekly raid, atomic damage, killing blow (+aura), weekly resolution job, aura leaderboard | concurrency test passes |
+| 5 ([steps](day-5.md)) | Guild + raid: create/join, weekly raid, atomic damage, killing blow (+aura), weekly resolution job, aura leaderboard | concurrency test passes |
 | 6 | Frontend: class pick, status window, habits with one-tap check-off, habit on/off, raid HP bar, leaderboard; a tone pass over all copy; installable PWA | the 60-second Playwright test passes, plus one more |
 | 7 | Presentation: seed-data generator, `EXPLAIN ANALYZE` story, OpenAPI, README, screenshots | the definition of done below holds |
 
