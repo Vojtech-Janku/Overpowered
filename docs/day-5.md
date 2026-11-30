@@ -50,10 +50,10 @@ weeks that nobody finished. Aura stays derived from `xp_event`, so the leaderboa
 
 1. [x] **Merge day 3, branch for day 5.** PR `day3_habits` → `main`, CI green, merge, then branch
    `day5_guilds` off `main`. After the merge V4 is frozen: everything below goes in V5.
-2. [ ] **V5 migration** (details below): `guild`, `guild_member`, `boss` with the seed rows,
+2. [x] **V5 migration** (details below): `guild`, `guild_member`, `boss` with the seed rows,
    `raid`, `raid_hit`, `KILLING_BLOW` in the `source` check, and the `xp_event` key widened
    to include `source`.
-3. [ ] **Entities and repositories** in a new package `guild`: `Guild`, `GuildMember` (JPA). The
+3. [x] **Entities and repositories** in a new package `guild`: `Guild`, `GuildMember` (JPA). The
    raid is read and written with `JdbcClient`, so it may stay without an entity.
 4. [ ] **Create, join, leave, show:** `POST /api/guilds` (name) → 201 with the invite code;
    `POST /api/guilds/join` (invite code); `POST /api/guilds/leave`; `GET /api/me/guild`. Already
