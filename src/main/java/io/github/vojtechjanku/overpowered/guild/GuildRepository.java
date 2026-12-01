@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface GuildRepository extends JpaRepository<Guild, Long> {
 
     Optional<Guild> findByInviteCode(String inviteCode);
+
+    boolean existsByInviteCode(String inviteCode);
 }
