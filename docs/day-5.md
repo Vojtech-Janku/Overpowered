@@ -55,10 +55,10 @@ weeks that nobody finished. Aura stays derived from `xp_event`, so the leaderboa
    to include `source`.
 3. [x] **Entities and repositories** in a new package `guild`: `Guild`, `GuildMember` (JPA). The
    raid is read and written with `JdbcClient`, so it may stay without an entity.
-4. [ ] **Create, join, leave, show:** `POST /api/guilds` (name) → 201 with the invite code;
+4. [x] **Create, join, leave, show:** `POST /api/guilds` (name) → 201 with the invite code;
    `POST /api/guilds/join` (invite code); `POST /api/guilds/leave`; `GET /api/me/guild`. Already
    in a guild: 409. Unknown code: 404.
-5. [ ] **The raid of the week:** `RaidService.currentRaid(guildId)` creates this week's raid if
+5. [x] **The raid of the week:** `RaidService.currentRaid(guildId)` creates this week's raid if
    it doesn't exist (`INSERT ... ON CONFLICT DO NOTHING`, the day-3 pattern) and returns it.
    `GET /api/guilds/{id}/raid`: a member sees boss, max HP, HP left, status and the hits;
    anyone else gets 404.
