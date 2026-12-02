@@ -116,7 +116,6 @@ class OwnHabitsIntegrationTest {
                 """.formatted("x".repeat(65))).andExpect(status().isBadRequest());
     }
 
-    /** Red until the TODO in {@code HabitService.create} is done: today the duplicate is a 500. */
     @Test
     void aDuplicateTitleIsAConflict() throws Exception {
         var player = newPlayer();

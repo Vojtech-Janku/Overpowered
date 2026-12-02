@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import io.github.vojtechjanku.overpowered.guild.RaidService;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 
 @Service 
@@ -27,6 +28,7 @@ public class ActivityService {
     private final ActivityRepository activities;
     private final XpEventRepository xpEvents;
     private final AppUserRepository users;
+    private final RaidService raids;
     private final JdbcClient jdbc;
     private final Clock clock;
     private static final Map<String, BigDecimal> CAPS = Map.of(
@@ -41,18 +43,19 @@ public class ActivityService {
         "reps", new BigDecimal("500"), "times", new BigDecimal("5"));
 
     public ActivityService(ActivityRepository activities, XpEventRepository xpEvents, AppUserRepository users,
-                            JdbcClient jdbc, Clock clock) {
+                            RaidService raids, JdbcClient jdbc, Clock clock) {
         this.activities = activities;
         this.xpEvents = xpEvents;
         this.users = users;
+        this.raids = raids;
         this.jdbc =jdbc;
         this.clock = clock;
     }
 
     /**
      * Overkill: the activity completed a habit with at least twice its threshold. One event per
-     * activity however many habits it overkilled; UNIQUE (activity_id, stat) holds that, because
-     * no activity type pays AURA itself. A tap logs exactly the threshold, so it never overkills.
+     * activity however many habits it overkilled; UNIQUE (activity_id, source, stat) holds that
+     * (widened in V5, so the same activity can also earn a KILLING_BLOW). A tap logs exactly the threshold, so it never overkills.
      */
     private void payOverkill(long userId, BigDecimal amount, List<BigDecimal> completedThresholds,
                              Long activityId, Instant now) {
@@ -157,7 +160,8 @@ public class ActivityService {
         Instant now = clock.instant();
         Activity activity = new Activity(userId, activityTypeCode, amount, clientRequestId, now, habitInstanceId);
         Activity saved = activities.saveAndFlush(activity);
-        
+
+        int damage = 0;
         for (StatMapping m : mapping) {
             int xp = amount
                     .multiply(BigDecimal.valueOf(m.xpPerUnit()))
@@ -167,10 +171,14 @@ public class ActivityService {
                 xpEvents.save(
                     new XpEvent(userId, m.statCode(), xp, "ACTIVITY", saved.getId(), now)
                 );
+                damage += xp;
             }
         }
         List<BigDecimal> completed = completeMatchingHabits(userId, activityTypeCode, amount, now, today);
         payOverkill(userId, amount, completed, saved.getId(), now);
+        // Damage is the activity's XP, never its aura. Same transaction: a failed hit rolls the
+        // activity back too. A repeated clientRequestId returned at the top, so a retry never hits.
+        raids.hitForActivity(userId, saved.getId(), damage, now);
         return new LogResult(saved, true);
     }
 }
