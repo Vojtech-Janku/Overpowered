@@ -5,6 +5,10 @@
   the GitHub repository is renamed to `Overpowered`; a local clone may still sit in a
   directory called `The-System`.
 - The build plan is `docs/PLAN.md`. Read it at the start of every session and find the current day.
+- The specification is in `spec/` (started 2026-12-02 as an experiment): what the app does, one
+  fact in one place. Start at `spec/README.md`, then read only the folder and the file for the
+  feature at hand. When a feature merges, update its row in that folder's `README.md` in the
+  same pull request.
 - **The owner writes the core code from day 2 on** (decided 2026-11-11). It is a portfolio project
   they must defend line by line in interviews. Explain, review, point to the right Spring idiom,
   write small examples, and fix the build or tooling when asked, but do not write the feature for
