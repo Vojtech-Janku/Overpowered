@@ -2,11 +2,13 @@ package io.github.vojtechjanku.overpowered.guild;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,7 +28,9 @@ public class RaidService {
     private final JdbcClient jdbc;
     private final Clock clock;
 
-    private static final LocalDate BOSS_SEED_DATE = LocalDate.of(2026, 11, 30);  
+    private static final LocalDate BOSS_SEED_DATE = LocalDate.of(2026, 11, 30);
+    /** Placeholder, the owner's to tune. */
+    private static final int KILLING_BLOW_AURA = 20;  
 
     public RaidService(GuildMemberRepository members, JdbcClient jdbc, Clock clock) {
         this.members = members;
@@ -78,6 +82,73 @@ public class RaidService {
                 .param("weekStart", week)
                 .query(Long.class)
                 .single();
+    }
+
+    /**
+     * Step 6: called at the end of {@code ActivityService.log}, inside its transaction
+     * ({@code REQUIRED} joins it). No guild, or an activity that paid no XP, means no hit: the
+     * {@code damage > 0} check on raid_hit would reject a zero hit anyway.
+     */
+    @Transactional
+    public void hitForActivity(long userId, long activityId, int damage, Instant now) {
+        if (damage <= 0) {
+            return;
+        }
+        members.findById(userId)
+                .ifPresent(m -> hit(userId, m.getGuildId(), activityId, damage, now));
+    }
+
+    void hit(long userId, long guildId, long activityId, int damage, Instant now) {
+        long raidId = currentRaid(guildId);
+
+        Optional<Integer> remaining = jdbc.sql("""
+                UPDATE raid 
+                SET hp_remaining = GREATEST(hp_remaining - :damage, 0),
+                    status = CASE WHEN hp_remaining - :damage > 0 THEN status ELSE 'DEFEATED' END
+                WHERE id = :raidId AND hp_remaining > 0 
+                RETURNING hp_remaining
+        """)
+        .param("damage", damage)
+        .param("raidId", raidId)
+        .query(Integer.class)
+        .optional();
+        
+        if (remaining.isEmpty()) return;
+        boolean killingBlow = remaining.get() == 0;
+        jdbc.sql("""
+                INSERT INTO raid_hit (raid_id, activity_id, user_id, damage, killing_blow, created_at) 
+                VALUES (:raidId, :activityId, :userId, :damage, :killingBlow, :now)    
+        """)
+        .param("raidId", raidId)
+        .param("activityId", activityId)
+        .param("userId", userId)
+        .param("damage", damage)
+        .param("killingBlow", killingBlow)
+        .param("now", now.atOffset(ZoneOffset.UTC))
+        .update();
+
+        if (killingBlow) {
+            payKillingBlow(userId, activityId, now);
+        }
+
+    }
+
+    /**
+     * The aura for the killing blow, tied to the activity that landed it. No ON CONFLICT, unlike
+     * the daily close: that one is rerun on purpose, while a killing blow happens once per raid
+     * (the atomic UPDATE and raid_one_killing_blow see to it). A duplicate here would be a bug,
+     * and it should fail loudly instead of being skipped.
+     */
+    private void payKillingBlow(long userId, long activityId, Instant now) {
+        jdbc.sql("""
+                INSERT INTO xp_event (user_id, stat, amount, source, activity_id, created_at)
+                VALUES (:userId, 'AURA', :amount, 'KILLING_BLOW', :activityId, :now)
+                """)
+                .param("userId", userId)
+                .param("amount", KILLING_BLOW_AURA)
+                .param("activityId", activityId)
+                .param("now", now.atOffset(ZoneOffset.UTC))
+                .update();
     }
 
     private int bossCount() {
