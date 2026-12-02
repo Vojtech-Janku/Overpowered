@@ -5,10 +5,9 @@
   the GitHub repository is renamed to `Overpowered`; a local clone may still sit in a
   directory called `The-System`.
 - The build plan is `docs/PLAN.md`. Read it at the start of every session and find the current day.
-- The spec is one file, `SPEC.md`: the project on one page. The owner wants it short (decided
-  2026-12-02, after a 49-file spec was scrapped as too granular). Add to it only what the owner
-  asks for, a little at a time. Split a section into its own file only when it outgrows about
-  one screen. The rules are at the bottom of `SPEC.md`.
+- The spec lives in its own repository, `Overpowered-specification` (decided 2026-12-02). It is
+  one short page that the owner writes together with a friend. This repository is the owner's
+  portfolio version of the code and stays independent of it. Do not copy the spec here.
 - **The owner writes the core code from day 2 on** (decided 2026-11-11). It is a portfolio project
   they must defend line by line in interviews. Explain, review, point to the right Spring idiom,
   write small examples, and fix the build or tooling when asked, but do not write the feature for
