@@ -151,6 +151,42 @@ public class RaidService {
                 .update();
     }
 
+    /**
+     * Step 9: raids of past weeks that nobody finished escape. One statement for every guild, and
+     * idempotent: a second run finds nothing ACTIVE in the past, so the job may run every hour.
+     * Defeated raids were closed by their killing blow. A hit can't reach an escaped raid, because
+     * currentRaid always picks this week's.
+     *
+     * @return how many raids escaped, for the log
+     */
+    @Transactional
+    public int escapePastRaids() {
+        return jdbc.sql("UPDATE raid SET status = 'ESCAPED' WHERE status = 'ACTIVE' AND week_start < :thisWeek")
+                .param("thisWeek", weekStart(clock))
+                .update();
+    }
+
+    /** Step 11: this week's raid for the status window, or empty without a guild. */
+    @Transactional
+    public Optional<RaidSummary> summaryFor(long userId) {
+        return members.findById(userId).map(m -> {
+            long raidId = currentRaid(m.getGuildId());
+            return jdbc.sql("""
+                    SELECT r.guild_id, r.id AS raid_id, b.name AS boss_name, r.max_hp, r.hp_remaining, r.status
+                    FROM raid r
+                    JOIN boss b ON b.code = r.boss_code
+                    WHERE r.id = :raidId
+                    """)
+                    .param("raidId", raidId)
+                    .query(RaidSummary.class)
+                    .single();
+        });
+    }
+
+    /** The raid in one line: enough for an HP bar, with the ids to fetch the rest. */
+    public record RaidSummary(long guildId, long raidId, String bossName, int maxHp, int hpRemaining,
+                              String status) { }
+
     private int bossCount() {
         return jdbc.sql("SELECT COUNT(*) FROM boss").query(Integer.class).single();
     } 
