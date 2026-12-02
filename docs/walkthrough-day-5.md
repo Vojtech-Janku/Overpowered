@@ -1,9 +1,10 @@
-# Day 5 walkthrough -> guilds and the raid of the week (steps 1 to 5)
+# Day 5 walkthrough -> guilds, the weekly raid, the leaderboard (steps 1 to 11)
 
 Read this with the code open. Every "why" here is a question an interviewer could ask. This
-covers the branch mix-up, the schema, the entities, the guild endpoints, invite codes and the
-lazy weekly raid. Steps 6 to 13 (the hit, story 2, the job, the leaderboard) get added as they
-are done.
+covers the branch mix-up, the schema, the entities, the guild endpoints, invite codes, the lazy
+weekly raid, damage on every activity, story 2's atomic hit, the weekly job, the leaderboard and
+the raid in the status. Step 8 (story 2's concurrency test) and step 12 (the other tests) are
+left for later; section 15 says what they should prove.
 
 ## 1. The branch mix-up: why day 3 was missing
 
@@ -238,7 +239,135 @@ SELECT code FROM boss ORDER BY code LIMIT 1 OFFSET :offset
   `WEEKS.between` converts the second argument to the first one's type, and a `LocalDate` has no
   time to become a `LocalDateTime`: a `DateTimeException` at runtime on every raid creation.
 
-## 10. Tests
+## 10. Damage on every activity (step 6)
+
+`ActivityService.log` adds up the XP it writes into `damage` and, as its last step, calls
+`raids.hitForActivity(userId, activityId, damage, now)`.
+
+- **Damage is the XP the activity paid**, summed over its stats: a 5 km run is 50 VIT + 25 STR =
+  75. One rule for taps and manual activities, and already capped by story 4's limits. Aura is
+  never damage: the overkill event isn't in the sum.
+- **Same transaction.** `hitForActivity` is `@Transactional` with the default `REQUIRED`, so it
+  joins `log`'s transaction. A failed hit rolls the activity back too, and the client's retry
+  starts clean. The alternative, a hit that can fail on its own, would leave activities that
+  never reached the boss.
+- **A retry never hits twice.** A repeated `clientRequestId` returns at the top of `log`, before
+  anything is written. `UNIQUE (raid_id, activity_id)` on `raid_hit` is the backstop.
+- **`RaidService` looks up the guild, not `ActivityService`.** The activity package passes the
+  facts (who, which activity, how much); whether that hits a raid is the guild package's
+  business. No guild, or damage 0, means no hit. Damage 0 is possible (0.05 km rounds down to
+  0 XP), and `raid_hit`'s `CHECK (damage > 0)` would reject it.
+
+## 11. Story 2: the atomic hit (step 7)
+
+```sql
+UPDATE raid
+SET hp_remaining = GREATEST(hp_remaining - :damage, 0),
+    status = CASE WHEN hp_remaining - :damage > 0 THEN status ELSE 'DEFEATED' END
+WHERE id = :raidId AND hp_remaining > 0
+RETURNING hp_remaining
+```
+
+then, if a row came back, the `raid_hit` row, and on the killing blow the aura.
+
+- **The database does the subtraction.** Read-modify-write in Java (`SELECT` the HP, subtract,
+  `UPDATE`) loses hits: two transactions both read 500, both write 500 − 75, and one hit is gone.
+  One `UPDATE` with the arithmetic inside can't lose anything.
+- **Why that holds under concurrency:** an `UPDATE` locks its row until the transaction ends.
+  A second hit on the same raid waits for the lock. When it gets it, Postgres re-reads the row
+  as the first transaction committed it, and re-checks the `WHERE` against the new values. So
+  every hit sees the HP the previous one left. (This is Postgres's behaviour at the default
+  `READ COMMITTED` level.)
+- **`GREATEST(..., 0)`**: a 75 hit on a boss with 30 HP left must leave 0, not −45; the
+  `CHECK (hp_remaining >= 0)` would otherwise fail and turn the player's run into a 500.
+  (`COALESCE` was the first try: it only replaces `NULL`, so it let the HP go negative.)
+- **`AND hp_remaining > 0` is the heart of it.** Only a statement that finds the HP above 0 can
+  change the row, so only one statement can ever take it from above 0 to 0. That one gets `0`
+  back from `RETURNING`: **the killing blow**, with no need to know the HP before. Every later
+  hit matches no row.
+- **No row back is a normal case**, not an error: the boss is already dead. `.optional()` and an
+  early return with `isEmpty()`: no hit row, no aura, and the activity still succeeds.
+  (`.orElseThrow()` there would have turned a dead boss into a 500 and lost the run.)
+- **The status changes in the same statement.** Postgres checks
+  `CHECK ((status = 'DEFEATED') = (hp_remaining = 0))` at the end of every statement, and a
+  `CHECK` can't be deferred to commit. A separate `UPDATE` for the status would leave HP 0 and
+  `ACTIVE` in between, and fail. **Inside `SET`, column names mean the old values**: every
+  right-hand side is computed from the row as it was, so the `CASE` tests
+  `hp_remaining - :damage`, not `hp_remaining = 0`.
+- **The killing blow's aura** (`payKillingBlow`, +20, placeholder) is an `xp_event` with source
+  `KILLING_BLOW` and the activity's id. No `ON CONFLICT`, unlike the daily close: that one is
+  rerun on purpose; a killing blow happens once per raid, so a duplicate would be a bug and
+  should fail loudly. The widened key from V5 lets the same activity also pay an overkill.
+- **`raid_one_killing_blow`** would reject a second killing-blow row if the logic ever broke.
+- **Lock order.** `log` locks the player's `app_user` row first (the day cap), then the raid
+  row. Every path that takes both must take them in that order, or two transactions can wait
+  for each other forever (Postgres detects it and kills one with `deadlock detected`). The raid
+  row stays locked until the activity commits, which serialises a guild's hits: correct, and
+  fine at this size.
+- **`damage` stores the full hit**, even when the boss had less HP left. A choice: it is what
+  the player dealt. The other choice, the HP actually removed, would make "total damage per
+  player" add up to the boss's max HP.
+- **The raid is created by the hit if needed**: `hit` calls `currentRaid` first, so the first
+  activity of the week works even if nobody opened the raid page.
+
+## 12. The weekly job (step 9)
+
+```sql
+UPDATE raid SET status = 'ESCAPED' WHERE status = 'ACTIVE' AND week_start < :thisWeek
+```
+
+- **One statement for every guild**, not a loop: there is no per-guild work, so there is nothing
+  for one guild to fail on alone.
+- **Idempotent**, so `WeeklyRaidJob` runs every hour (at :05), although a week ends once. A
+  second run finds nothing; a run missed during a restart is caught up an hour later; two
+  servers running it at once do no harm.
+- **A separate bean**, like `DailyResetJob`: `@Transactional` works through Spring's proxy, and
+  only calls from another bean go through it.
+- **A hit can't reach an escaped raid**: `currentRaid` always picks this week's.
+- The job logs only when something escaped, so the log isn't one line an hour about nothing.
+
+## 13. The leaderboard (step 10)
+
+```sql
+SELECT RANK() OVER (ORDER BY COALESCE(SUM(e.amount), 0) DESC) AS rank,
+       u.display_name, u.class_code, COALESCE(SUM(e.amount), 0) AS aura
+FROM guild_member gm
+JOIN app_user u ON u.id = gm.user_id
+LEFT JOIN xp_event e ON e.user_id = u.id AND e.stat = 'AURA'
+WHERE gm.guild_id = :guildId
+GROUP BY u.id, u.display_name, u.class_code
+ORDER BY rank, u.display_name
+```
+
+- **`LEFT JOIN` and `COALESCE`**: a member with no aura yet is on the board with 0. An inner join
+  would drop them. The aura condition sits in the `ON`, not the `WHERE`: in the `WHERE` it would
+  throw away the members without a matching row and undo the `LEFT JOIN`.
+- **Window functions run after `GROUP BY`**, which is why `RANK()` can order by the `SUM`.
+- **`RANK()`**: ties share a place and the next is skipped (1, 2, 2, 4), as in sport.
+  `DENSE_RANK()` gives 1, 2, 2, 3; `ROW_NUMBER()` (the streak query) never ties.
+- **Ties are listed by name**, so the order is the same on every request.
+- **Total aura, all time**, including aura from before joining: it is the player's, not the
+  guild's. A weekly board would be a `created_at` range in the join; a stretch idea.
+- **Aura is derived, never stored**: the board is one query over the ledger, so it can't drift
+  from the events.
+- **Members only, as 404**, the same rule as the raid.
+
+## 14. The raid in the status (step 11)
+
+`StatusResponse` got a `raid` field: guild id, raid id, boss name, max HP, HP left, status; `null`
+without a guild.
+
+- **A summary, not the full raid**: the status window needs an HP bar, not the list of hits. The
+  ids let the client open the raid page.
+- **Opening the status creates this week's raid** if nobody has yet, the same lazy rule as the
+  raid page and the hit. Lazy creation from three places is safe because it is one idempotent
+  statement.
+- **`null`, not a missing field or a 404**: the status is always there; "no guild" is a normal
+  state of it.
+- The `progression` package now depends on `guild` (for `RaidService`), as `activity` does.
+  Neither `guild` class depends back, so there is no cycle.
+
+## 15. Tests
 
 ### `GuildIntegrationTest` (10)
 
@@ -254,6 +383,29 @@ table); max HP is HP per member × members, unchanged by a mid-week join; a play
 guild, a member of another guild and an unknown guild id all get 404, and the stranger's request
 creates no raid; the week boundary on both sides of Sunday/Monday midnight UTC.
 
+### `RaidHitIntegrationTest` (9)
+
+Step 6: a player without a guild logs normally; a member's activity is saved with its XP; an
+activity worth 0 XP doesn't hit; a member's activity hits with its XP as damage (75 for 5 km);
+every member's activity counts; the first activity of the week creates the raid; a retried
+activity doesn't hit twice; a tap hits (45 for 3 km); a player who left no longer hits, and
+their old hits stay.
+
+### Not written yet (steps 8 and 12)
+
+- **Story 2's concurrency test** (step 8): 8 players, 75 damage each, a boss at 500 HP, started
+  together with a `CountDownLatch`. Assert HP 0, `DEFEATED`, 7 hits, exactly one killing blow and
+  one `KILLING_BLOW` event. A second test with HP high enough to survive asserts
+  `max − 8 × 75` exactly: the proof that no update was lost. No `@Transactional` on the test,
+  `Future.get()` on every thread, `@RepeatedTest` to run it many times.
+- The killing blow sets `DEFEATED` and pays aura once; a hit on a dead boss deals nothing and the
+  activity still succeeds; an overkill and a killing blow from one activity both pay.
+- The weekly job escapes last week's raid, leaves this week's, and changes nothing the second
+  time (move `week_start` back with SQL).
+- The leaderboard: order, shared ranks on ties, 0 for members without aura, 404 for non-members.
+- The status shows the raid for a member and `null` without a guild.
+- Invite codes match the alphabet; the boss rotation over three weeks with two bosses.
+
 ### How they are built
 
 - **Through the API**, like the day-3 tests: register, log in with `formLogin`, keep the
@@ -266,14 +418,15 @@ creates no raid; the week boundary on both sides of Sunday/Monday midnight UTC.
 
 ## Still open
 
-- Step 6 onwards: the hit, story 2's atomic update and concurrency test, the weekly job, the
-  leaderboard, the raid in the status.
-- No test checks that invite codes use only the alphabet (`matches("[2-9A-HJ-NP-Z]{8}")`), and
-  none checks the boss rotation with two bosses over three weeks.
+- **Step 8, story 2's concurrency test**, and **step 12**, the other tests (section 15). The plan
+  lists the four stories' tests under "never cut".
+- The boss HP and the killing-blow aura (+20) are first guesses.
+- `raid_hit.damage` is the full hit, not the HP removed (section 11).
 - `RaidIntegrationTest` could set guilds up through the API now.
-- The boss HP is a first guess (section 4).
 - An empty guild stays after its last member leaves; a cleanup is a stretch idea.
 - The invite-code collision between two creators in the same instant is a 500 (section 7).
+- The membership check is written twice (`RaidService.raidFor`, `GuildService.leaderboard`); a
+  shared helper would remove that.
 
 ## Questions to be able to answer
 
@@ -299,6 +452,19 @@ creates no raid; the week boundary on both sides of Sunday/Monday midnight UTC.
 19. Why is the raid week in UTC and not in the player's timezone?
 20. Explain the boss rotation. Why `ORDER BY`, why `floorMod`, why count in the database?
 21. Why must `orElseThrow` get a lambda?
+22. How does an activity damage the boss, and what happens to the activity if the hit fails?
+23. Why does the damage come off in SQL and not in Java? What exactly goes wrong in Java?
+24. Why `GREATEST(..., 0)`?
+25. How do you know which hit is the killing blow without reading the HP first?
+26. A second hit arrives while the first one's transaction holds the row. What happens?
+27. Why does the status change in the same `UPDATE` as the HP? What does `hp_remaining` mean
+    inside `SET`?
+28. Would `status = 'ACTIVE'` in the `WHERE` do the same as `hp_remaining > 0`?
+29. Why no `ON CONFLICT` on the killing-blow aura, when the daily close has one?
+30. What is the lock order in `log`, and why does it matter?
+31. Why is the weekly job safe to run every hour?
+32. Explain the leaderboard query. Why `LEFT JOIN`, why the condition in `ON`, why `RANK()`?
+33. How would you test story 2, and why would a test without a latch prove nothing?
 
 ## Answers
 
@@ -447,3 +613,88 @@ and an empty table is checked first because `floorMod` by zero throws.
 It takes a `Supplier`, a recipe for the exception, so the exception is only built when the
 `Optional` is empty. Building exceptions isn't free: each one captures a stack trace.
 *Point at:* `GuildService.join`.
+
+**22. How does an activity damage the boss?**
+At the end of `log`, the XP it just wrote is summed into `damage`, and `RaidService` hits the
+player's guild raid with it, in the same transaction. If the hit fails, the activity rolls back
+with it and the client's retry starts clean. A retry of a saved activity returns at the top of
+`log`, so it never hits twice; `UNIQUE (raid_id, activity_id)` is the backstop.
+*Point at:* `ActivityService.log`, `RaidService.hitForActivity`, `aRetriedActivityDoesNotHitTwice`.
+
+**23. Why subtract in SQL?**
+In Java it's three steps: read the HP, subtract, write it back. Two hits at once both read 500,
+both write 500 minus their damage, and one hit is lost: the lost update. One `UPDATE` with the
+subtraction inside runs under the row lock, so each hit starts from the result of the previous one.
+*Point at:* the `UPDATE` in `RaidService.hit`.
+
+**24. Why `GREATEST`?**
+A hit can be bigger than the HP left: 75 on a boss with 30. Plain subtraction would give −45,
+which breaks `CHECK (hp_remaining >= 0)` and fails the whole activity. `GREATEST(..., 0)` stops
+at 0, which also makes "0 back" mean "dead".
+*Point at:* the `SET` in `hit`, the `raid` checks in V5.
+
+**25. Which hit is the killing blow?**
+The `WHERE hp_remaining > 0` lets only a statement that finds the boss alive change the row. The
+one that takes it to 0 gets `0` from `RETURNING`; every later one matches no row and gets
+nothing back. So `0` back means "I killed it", with no read before and no race between read and
+write.
+*Point at:* `hit`, `raid_one_killing_blow` as the backstop.
+
+**26. A second hit while the first holds the row?**
+It waits: the first `UPDATE` holds the row lock until its transaction commits. Then Postgres
+re-reads the committed row and re-checks the `WHERE` against it. If the first hit killed the
+boss, `hp_remaining > 0` is now false and the second matches nothing. If not, it subtracts from
+the new HP. Nothing is lost and nothing is applied twice.
+*Point at:* `hit`, "Rules worth remembering" in `day-5.md`.
+
+**27. Why the status in the same `UPDATE`?**
+The `CHECK` says `DEFEATED` exactly when HP is 0, and Postgres checks it after every statement;
+it can't be deferred. Setting the HP first and the status in a second statement fails in
+between. In a `SET`, every column on the right means the old value, so the `CASE` asks whether
+the old HP minus the damage is still above 0.
+*Point at:* the `CASE` in `hit`.
+
+**28. `status = 'ACTIVE'` instead of `hp_remaining > 0`?**
+Here they're equivalent. By the `CHECK`, a raid with HP above 0 is never `DEFEATED`, and an
+`ESCAPED` raid belongs to a past week, which `currentRaid` never returns. I filter on
+`hp_remaining > 0` because it states the exact condition the killing-blow logic depends on: only
+a statement that finds HP above 0 may take it to 0. With `status = 'ACTIVE'`, the reasoning goes
+through the `CHECK` first.
+*Point at:* the `WHERE` in `hit`, the `raid` checks in V5.
+
+**29. Why no `ON CONFLICT` on the killing-blow aura?**
+`ON CONFLICT DO NOTHING` in the daily close exists because that job is rerun on purpose and
+must skip what it already paid. A killing blow happens once per raid, guaranteed by the
+`UPDATE`. A duplicate would mean a bug, and skipping it silently would hide the bug.
+*Point at:* `payKillingBlow`, `HabitService.awardAura`.
+
+**30. The lock order?**
+`log` locks the player's `app_user` row for the day cap, then the raid row in the hit. If another
+path took the raid first and then a player row, two transactions could each hold what the other
+needs and wait forever; Postgres would kill one with `deadlock detected`. Same order everywhere
+prevents that. Holding the raid lock until commit serialises one guild's hits, which is fine at
+this size.
+*Point at:* `checkDayCap`, `hit`.
+
+**31. Why can the weekly job run every hour?**
+It's one idempotent statement: it only changes `ACTIVE` raids of past weeks into `ESCAPED`, so a
+second run finds none. Extra runs are cheap, a missed run is caught up, and two servers running
+it at once end in the same state.
+*Point at:* `RaidService.escapePastRaids`, `WeeklyRaidJob`.
+
+**32. The leaderboard query?**
+Start from the guild's members, join their users, and `LEFT JOIN` their aura events, so members
+with none still appear; `COALESCE` turns their `NULL` sum into 0. The `stat = 'AURA'` condition is
+in the `ON` because in the `WHERE` it would drop those members again. Group per player, then
+`RANK()` over the sums: window functions run after `GROUP BY`. `RANK` gives ties the same place
+and skips the next, like a sports table; ties are then ordered by name for a stable list.
+*Point at:* `GuildService.leaderboard`.
+
+**33. How would you test story 2?**
+N players in one guild, a boss with known HP, N threads each logging an activity, all waiting on
+a `CountDownLatch` and released together. Assert the exact final HP, exactly one killing blow
+and one aura event, and that hits after the kill dealt nothing. Without the latch, the first
+thread often finishes before the last one starts: no overlap, so the test passes without ever
+racing. The test must not be `@Transactional` (threads need their own connections and committed
+setup), and it should call `get()` on every `Future` so a crashed thread fails the test.
+*Point at:* step 8 in `day-5.md` (not written yet).

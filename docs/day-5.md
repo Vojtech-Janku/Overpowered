@@ -28,22 +28,22 @@ weeks that nobody finished. Aura stays derived from `xp_event`, so the leaderboa
 
 ## Decide first
 
-- [ ] **The bosses:** three to five names with one flavour line each, your own invention (CLAUDE.md:
+- [x] **The bosses:** three to five names with one flavour line each, your own invention (CLAUDE.md:
   never names from Magicka, Solo Leveling or any other work). Placeholders are fine until the
   day-6 tone pass.
-- [ ] **Boss HP:** fixed when the raid is created. Recommended: `hp_per_member × members` at that
+- [x] **Boss HP:** fixed when the raid is created. Recommended: `hp_per_member × members` at that
   moment, so a bigger guild gets a bigger boss. A player who joins mid-week doesn't change it.
   The number decides whether a guild of three can win in a week; tune it by playing.
-- [ ] **Damage per activity:** recommended: **the XP the activity paid**, summed over its stats
+- [x] **Damage per activity:** recommended: **the XP the activity paid**, summed over its stats
   (a 5 km run: 50 VIT + 25 STR = 75 damage). One rule for taps and manual activities, already
   capped by story 4. Aura is never damage.
-- [ ] **Whose week:** a raid week needs one start for the whole guild, and members can live in
+- [x] **Whose week:** a raid week needs one start for the whole guild, and members can live in
   different timezones. Recommended: **the ISO week in UTC** (Monday 00:00 UTC): one reset moment
   for everyone, and the README says so. The alternative is a guild timezone taken from its
   creator; fairer for a local group, one more column.
-- [ ] **Aura numbers:** the killing blow (placeholder +20). Optional: aura for every member who
+- [x] **Aura numbers:** the killing blow (placeholder +20). Optional: aura for every member who
   hit a defeated boss. Recommended: not in v1.
-- [ ] **Leaving a guild:** in v1 or not. Recommended: yes, it is one `DELETE` and makes "one guild
+- [x] **Leaving a guild:** in v1 or not. Recommended: yes, it is one `DELETE` and makes "one guild
   per player" usable. Past hits and aura stay; they are the player's history.
 
 ## Steps
@@ -62,19 +62,19 @@ weeks that nobody finished. Aura stays derived from `xp_event`, so the leaderboa
    it doesn't exist (`INSERT ... ON CONFLICT DO NOTHING`, the day-3 pattern) and returns it.
    `GET /api/guilds/{id}/raid`: a member sees boss, max HP, HP left, status and the hits;
    anyone else gets 404.
-6. [ ] **Damage on every activity:** at the end of `ActivityService.log`, if the player is in a
+6. [x] **Damage on every activity:** at the end of `ActivityService.log`, if the player is in a
    guild, call the raid hit with the activity's id and its XP total. A repeated
    `clientRequestId` returns before this point, so a retry never hits twice.
-7. [ ] **Story 2, the atomic hit (yours):** one `UPDATE ... RETURNING` takes the damage off, the
+7. [x] **Story 2, the atomic hit (yours):** one `UPDATE ... RETURNING` takes the damage off, the
    hit that reaches 0 is the killing blow: it sets the raid to `DEFEATED` and pays the aura.
    The `raid_hit` row is written in the same transaction.
 8. [ ] **Story 2, the test (yours):** N players of one guild log an activity at the same moment
    from N threads; assert the final HP, exactly one killing blow, one aura event, N hits.
-9. [ ] **Weekly resolution job:** raids of past weeks still `ACTIVE` become `ESCAPED`. The same
+9. [x] **Weekly resolution job:** raids of past weeks still `ACTIVE` become `ESCAPED`. The same
    job bean pattern as `DailyResetJob`, idempotent, so it may run hourly.
-10. [ ] **Leaderboard:** `GET /api/guilds/{id}/leaderboard`: members ranked by total aura with
+10. [x] **Leaderboard:** `GET /api/guilds/{id}/leaderboard`: members ranked by total aura with
     `RANK()`, display name, class, aura. Members only.
-11. [ ] **Status:** `GET /api/me/status` gets the current raid (boss, HP left, max HP), or
+11. [x] **Status:** `GET /api/me/status` gets the current raid (boss, HP left, max HP), or
     `null` without a guild.
 12. [ ] **Tests** for steps 4, 5, 6, 9, 10 and 11 (see "Tests worth having").
 13. [ ] **Wrap up:** `./gradlew build`, CI green, update the `Status` line in `PLAN.md`.

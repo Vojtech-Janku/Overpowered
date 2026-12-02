@@ -3,8 +3,11 @@
 Status: day 1 done (2026-11-11); day 2 done (2026-11-23) except step 9 of [day-2.md](day-2.md)
 (the concurrent-retry race and its test), left for later; day 3 done (2026-11-29) except step 10 of
 [day-3.md](day-3.md) (the clock tests, left as practice; one solution is in commit `d3876e3`): per-habit streaks, streak milestones not built (they need a key change,
-noted in step 12). **Pivoted on 2026-11-14** from "The System" to Overpowered; the
-code is renamed, the GitHub repository is not yet (see `Pivot chores`). Once the project is
+noted in step 12); day 5 built (2026-12-02), steps 1 to 7 and 9 to 11 of [day-5.md](day-5.md):
+guilds, the weekly raid with the atomic hit and killing blow, the weekly job, the aura
+leaderboard, the raid in the status. Left for later: step 8 (story 2's concurrency test) and
+step 12 (the other day-5 tests). **Pivoted on 2026-11-14** from "The System" to Overpowered;
+the code and the GitHub repository are renamed. Once the project is
 built, add it to `Projects` in the owner's profile, not before.
 
 ## Why this project
