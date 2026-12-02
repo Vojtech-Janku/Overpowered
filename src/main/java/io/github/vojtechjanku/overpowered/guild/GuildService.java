@@ -2,8 +2,11 @@ package io.github.vojtechjanku.overpowered.guild;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.util.List;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -13,15 +16,53 @@ public class GuildService {
 
     private final GuildRepository guilds;
     private final GuildMemberRepository members;
+    private final JdbcClient jdbc;
     private final Clock clock;
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int INVITE_CODE_LENGTH = 8;
     private static final String INVITE_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-    public GuildService(GuildRepository guilds, GuildMemberRepository members, Clock clock) {
+    public GuildService(GuildRepository guilds, GuildMemberRepository members, JdbcClient jdbc, Clock clock) {
         this.guilds = guilds;
         this.members = members;
+        this.jdbc = jdbc;
         this.clock = clock;
+    }
+
+    /** One row of the aura leaderboard. */
+    public record LeaderboardEntry(long rank, String displayName, String classCode, long aura) { }
+
+    /**
+     * Step 10: the guild's members ranked by total aura, all time, including aura earned before
+     * joining (it's the player's, not the guild's). Members only, 404 otherwise.
+     * <ul>
+     *   <li>LEFT JOIN and COALESCE: a member without any aura yet is on the board with 0.</li>
+     *   <li>RANK() runs after GROUP BY, which is why it can order by the SUM. Ties share a place
+     *       and the next place is skipped (1, 2, 2, 4); DENSE_RANK() would give 1, 2, 2, 3.</li>
+     *   <li>Ties are listed by name, so the order is stable between requests.</li>
+     * </ul>
+     */
+    @Transactional(readOnly = true)
+    public List<LeaderboardEntry> leaderboard(long userId, long guildId) {
+        boolean isMember = members.findById(userId)
+                .map(m -> m.getGuildId().equals(guildId))
+                .orElse(false);
+        if (!isMember) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such guild");
+        }
+        return jdbc.sql("""
+                SELECT RANK() OVER (ORDER BY COALESCE(SUM(e.amount), 0) DESC) AS rank,
+                       u.display_name, u.class_code, COALESCE(SUM(e.amount), 0) AS aura
+                FROM guild_member gm
+                JOIN app_user u ON u.id = gm.user_id
+                LEFT JOIN xp_event e ON e.user_id = u.id AND e.stat = 'AURA'
+                WHERE gm.guild_id = :guildId
+                GROUP BY u.id, u.display_name, u.class_code
+                ORDER BY rank, u.display_name
+                """)
+                .param("guildId", guildId)
+                .query(LeaderboardEntry.class)
+                .list();
     }
 
     /** A new guild with the creator as its first member, in one transaction: never one without the other. */
