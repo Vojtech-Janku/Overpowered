@@ -4,14 +4,16 @@ Started 2026-12-02 as an experiment. The spec says **what** the app does and why
 `docs/PLAN.md` says what gets built **when**. The `docs/day-N.md` and walkthrough files say
 **how** it was built.
 
-Read this file first. Then open the `README.md` of the folder you need, and from there the one
-feature file you are working on. You should never need to read the whole spec.
+For the whole app on one page, read [overview.md](overview.md). To work on one feature, read
+this file first, then the `README.md` of the folder you need, and from there the one feature
+file. You should never need to read the whole spec.
 
 ## Layout
 
 ```
 spec/
   README.md        this file: layout, routing, conventions
+  overview.md      the whole app on one page: every feature, how it works and why
   decisions.md     what the owner has settled (dated) and what is still open
   glossary.md      every term and every name the player sees
   inbox.md         ideas that are not shaped enough to be a feature file yet
@@ -40,6 +42,7 @@ with its stage, its status, and where its code and tests are.
 | A game-balance number (XP, Aura, a threshold, a cap) | the `Numbers` table of the one feature file that owns it; other files link to it |
 | A table or an endpoint | the feature file that owns it; `platform/data_model.md` and `platform/api.md` only index them |
 | Player-facing text (a title, a tagline, a narrator line) | not here: seed rows in migrations and `static/js/copy.js` |
+| A summary of several features, for reading | `overview.md`. It owns no fact and links to the files that do |
 | An idea that is not shaped yet | `inbox.md`, one or two lines, newest on top |
 | A schedule, a build step, a lesson learned while building | `docs/`, not here |
 
@@ -104,6 +107,7 @@ A file leaves out the sections it does not need.
   `Settled`, and move the rule from `Proposed` to `Rules`.
 - When an idea in `inbox.md` has grown into real content, give it a feature file and delete the
   line.
+- When a feature file changes what a feature does or why, check its paragraph in `overview.md`.
 
 ## Overlap with docs/PLAN.md
 
