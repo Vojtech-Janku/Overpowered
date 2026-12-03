@@ -30,10 +30,17 @@ public class RegistrationService {
     public AppUser register(RegistrationRequest request) {
         ZoneId timezone = parseIanaZone(request.timezone());
         String classCode = checkClassExists(request.classCode());
+        String displayName = request.displayName();
+        if (displayName == null || displayName.isBlank()) {
+            displayName = request.username();
+        } else {
+            displayName = displayName.strip();
+        }
+
         var user = new AppUser(
                 request.username().toLowerCase(Locale.ROOT),
                 passwordEncoder.encode(request.password()),
-                request.displayName().strip(),
+                displayName,
                 timezone,
                 clock.instant(),
                 classCode);

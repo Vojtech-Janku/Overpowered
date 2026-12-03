@@ -14,7 +14,7 @@ public record RegistrationRequest(
         @NotBlank @Size(min = 8, max = 72)
         String password,
 
-        @NotBlank @Size(max = 64)
+        @Size(max = 64)
         String displayName,
 
         /** IANA zone id, e.g. Europe/Prague. The register page fills it in from the browser. */
