@@ -44,8 +44,22 @@ Each item is an example of a concept worth being able to explain in an interview
   is the form's tooltip text, not the input.
 - **Optimistic UI** (step 7, `setActive` in `habits.html`): the switch flips at once, and flips
   back if the server refuses.
+- **The service worker** (step 11, `sw.js`): the install, activate and fetch events, why it
+  caches only static files (a cached login-protected page or redirect locks players out), why
+  it is network-first, why it must be at the root (its scope), and why `permitAll` is needed
+  for it, the manifest and the icons.
+- **A web app manifest** (step 11, `manifest.webmanifest`): what makes an app installable, what a
+  `maskable` icon is (the OS crops it, so the art stays in the middle 80 %), and why the content
+  type is set in `application.yaml` (`server.mime-mappings`).
+- **Copy as data** (step 9, `applyCopy` and `messageFor` in `ui.js`): the HTML holds structure
+  and `copy.js` holds the words; a status code picks the page's own error line, with the
+  server's detail as the fallback.
 
 ## Your tasks (block nothing, left for practice)
+
+- **The tone pass writing** (step 10): the narrator's voice for `copy.js`, the class taglines
+  (in a V6 migration as `UPDATE player_class SET tagline = ...`), and any seed text you want to
+  reword. The register page shows a tagline under its class as soon as it is in the database.
 
 - The registration test without a display name (step 2).
 - `start.html` opened again by a player who already has habits shows the pack again. Starting
@@ -156,19 +170,24 @@ the definition of done needs, so do them before day 7 ends:
    code" form. In a guild, its name, the invite code with a copy button, the raid (boss name,
    tagline, HP bar, the hits with the killing blow marked) and the leaderboard. A "leave" button
    with a confirmation.
-9. [ ] **`static/js/copy.js`:** move every player-facing string out of the pages into one
+9. [x] **`static/js/copy.js`:** move every player-facing string out of the pages into one
    exported object: headings, buttons, empty states ("No guild. A lone wolf, for now."), and the
    messages for common errors. Pages import it, and no page has text of its own. This is the
    PLAN.md rule: player-facing text lives in seed rows and `copy.js` only.
 10. [ ] **The tone pass** (yours, it is your voice): read every string in `copy.js`, the class
     names, the starter habit titles and descriptions, and the bosses, against the tone rules in
     PLAN.md. Changes to seed text go in **V6** as `UPDATE` statements, because V2, V4 and V5.1
-    are merged and frozen. V6 also adds `player_class.tagline` with your lines.
+    are merged and frozen. V6 also fills in `player_class.tagline` with your lines (the column
+    already exists, from V4, and is empty).
     Server error messages (`ResponseStatusException` details) are player-facing too. Either
     rewrite them in the narrator's voice, or let `copy.js` map the common cases (409 "already
     in a guild", 404 "no guild with that code") and show `detail` only as a fallback.
     Recommended: the mapping, so the tone stays in one file.
-11. [ ] **Installable PWA:** `manifest.webmanifest` (name, `start_url: "/"`,
+    **Plumbing done (2026-12-03):** `/api/classes` returns the tagline, the register page shows
+    class cards with it, and the `errors` maps in `copy.js` with `messageFor` in `ui.js` are in
+    place for the common cases. **The writing is yours** and doesn't block the MVP: the
+    placeholder wording works.
+11. [x] **Installable PWA:** `manifest.webmanifest` (name, `start_url: "/"`,
     `display: "standalone"`, theme colours from `app.css`, icons at 192 and 512 px, one of them
     `maskable`), a `<link rel="manifest">` on every page, and a small `sw.js` that caches only
     the static shell (CSS, JS, icons) and always goes to the network for pages and `/api`.
