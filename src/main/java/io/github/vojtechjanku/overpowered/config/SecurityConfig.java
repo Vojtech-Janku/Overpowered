@@ -26,6 +26,9 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login.html", "/register.html", "/css/**", "/js/**").permitAll()
+                        // The PWA files: the browser fetches them without a session, and a
+                        // redirect to the login page instead would make the app uninstallable.
+                        .requestMatchers("/manifest.webmanifest", "/sw.js", "/icons/**", "/favicon.ico").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/classes").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
