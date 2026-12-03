@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overpowered · Start</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
+</head>
+<body>
+  <!-- The starter pick: the class pack, every habit pre-ticked, one button. Zero setup. -->
+  <main class="window">
+    <h1 data-copy="title"></h1>
+    <p class="subtitle" data-copy="subtitle"></p>
+    <p data-message hidden></p>
+    <form id="start">
+      <ul class="picklist" id="pack"></ul>
+      <button type="submit" data-copy="button"></button>
+    </form>
+  </main>
+  <script type="module">
+    import { api } from "/js/api.js";
+    import { showMessage } from "/js/auth.js";
+    import { copy } from "/js/copy.js";
+    import { el } from "/js/ui.js";
+
+    for (const node of document.querySelectorAll("[data-copy]")) {
+      node.textContent = copy.start[node.dataset.copy];
+    }
+
+    const form = document.getElementById("start");
+    const button = form.querySelector("button");
+    const ticked = () => [...form.querySelectorAll("input:checked")].map((box) => box.value);
+
+    try {
+      const pack = await api.get("/api/me/starter-habits");
+      document.getElementById("pack").append(...pack.map((habit) =>
+        el("li", {},
+          el("label", { className: "pick" },
+            el("input", { type: "checkbox", value: habit.title, checked: true }),
+            el("span", {}, el("strong", {}, habit.title),
+              habit.description && el("small", {}, habit.description))))));
+    } catch (error) {
+      showMessage(copy.start.failed, "error");
+    }
+
+    // At least one habit, or the server answers 400 (@NotEmpty) and the player has nothing to do.
+    form.addEventListener("change", () => { button.disabled = ticked().length === 0; });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (ticked().length === 0) {
+        showMessage(copy.start.noneTicked, "error");
+        return;
+      }
+      button.disabled = true;
+      try {
+        // Copies the ticked habits into the player's own and generates today's instances.
+        await api.post("/api/me/starter-habits", { titles: ticked() });
+        location.href = "/";
+      } catch (error) {
+        showMessage(error.message, "error");
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -6,7 +6,14 @@ Status: day 1 done (2026-11-11); day 2 done (2026-11-23) except step 9 of [day-2
 noted in step 12); day 5 built (2026-12-02), steps 1 to 7 and 9 to 11 of [day-5.md](day-5.md):
 guilds, the weekly raid with the atomic hit and killing blow, the weekly job, the aura
 leaderboard, the raid in the status. Left for later: step 8 (story 2's concurrency test) and
-step 12 (the other day-5 tests). **Pivoted on 2026-11-14** from "The System" to Overpowered;
+step 12 (the other day-5 tests); day 6 done (2026-12-03), steps 1 to 15 of [day-6.md](day-6.md),
+**the MVP**: the frontend (register with a username and password only, class cards, starter
+pick, status window, one-tap check-off, a free "Log activity" form with story 1's retry,
+habits on/off and your own, the guild page with the raid and leaderboard), `copy.js`, an
+installable PWA, and the 60-second and guild Playwright tests, green on CI. Built by Claude to
+ship the MVP fast; what to study is under "Study later" in day-6.md. Left for later: the tone
+pass writing (step 10, placeholder wording for now) and the owner tasks under "Your tasks" in
+day-6.md. **Pivoted on 2026-11-14** from "The System" to Overpowered;
 the code and the GitHub repository are renamed. Once the project is
 built, add it to `Projects` in the owner's profile, not before.
 
@@ -218,7 +225,7 @@ the buffer: catch-up first, then the cut list below in reverse.
 | 3 ([steps](day-3.md)) | Habits: class starter packs copied into each player's `habit` rows, starter-habit pick after registering, generator (on adding habits and hourly; timezone, idempotent), one-tap completion, completion on activity insert, daily close with aura events, creating your own habit with a per-day cap, streak (gaps-and-islands SQL) | Clock-based tests around midnight in two zones pass; a new user has quests right after picking starter habits |
 | ~~4~~ | ~~Strava~~ dropped 2026-11-19. Buffer: finish whatever days 2 and 3 left open | days 2 and 3 are merged and green |
 | 5 ([steps](day-5.md)) | Guild + raid: create/join, weekly raid, atomic damage, killing blow (+aura), weekly resolution job, aura leaderboard | concurrency test passes |
-| 6 | Frontend: class pick, status window, habits with one-tap check-off, habit on/off, raid HP bar, leaderboard; a tone pass over all copy; installable PWA | the 60-second Playwright test passes, plus one more |
+| 6 ([steps](day-6.md)) | Frontend: class pick, status window, habits with one-tap check-off, habit on/off, raid HP bar, leaderboard; a tone pass over all copy; installable PWA | the 60-second Playwright test passes, plus one more |
 | 7 | Presentation: seed-data generator, `EXPLAIN ANALYZE` story, OpenAPI, README, screenshots | the definition of done below holds |
 
 **If behind, cut in this order:** notifications, PWA install, creating your own habits

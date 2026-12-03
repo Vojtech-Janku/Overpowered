@@ -21,6 +21,11 @@ spring:
         # Start only Postgres for bootRun; the app itself runs from Gradle.
         arguments: db
 
+server:
+  # Tomcat doesn't know the PWA manifest's extension and would send application/octet-stream.
+  mime-mappings:
+    webmanifest: application/manifest+json
+
 management:
   endpoints:
     web:

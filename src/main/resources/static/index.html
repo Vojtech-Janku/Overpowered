@@ -5,31 +5,177 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Overpowered</title>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
 </head>
 <body>
-  <!-- Placeholder until day 6 builds the status window. Only reachable when logged in. -->
-  <main class="window">
-    <h1>Status</h1>
-    <p class="subtitle" id="greeting">Loading…</p>
+  <!-- The status window. Only reachable when logged in. -->
+  <main class="window wide">
+    <h1 id="name">…</h1>
+    <p class="subtitle" id="class"></p>
     <p data-message hidden></p>
-    <form id="logout" method="post" action="/logout">
-      <button type="submit">Log out</button>
-    </form>
+    <section class="aura" id="aura"></section>
+    <section id="stats"></section>
+    <section>
+      <h2 id="today-title"></h2>
+      <ul class="rows" id="today"></ul>
+    </section>
+    <!-- Anything that isn't a habit: a free activity. Same XP, same raid hit, and it completes
+         a matching habit too (the completion is in ActivityService.log). -->
+    <section>
+      <h2 id="log-title"></h2>
+      <form id="log" class="log">
+        <label><span data-log="type"></span> <select name="activityTypeCode" required></select></label>
+        <label><span id="amount-label"></span>
+          <input name="amount" type="number" min="0.1" step="0.1" required inputmode="decimal"></label>
+        <button type="submit" data-log="button"></button>
+      </form>
+    </section>
+    <section>
+      <h2 id="raid-title"></h2>
+      <div id="raid"></div>
+    </section>
   </main>
   <script type="module">
-    import { addCsrfField, showMessage } from "/js/auth.js";
+    import { api, ApiError, newRequestId } from "/js/api.js";
+    import { showMessage } from "/js/auth.js";
+    import { copy } from "/js/copy.js";
+    import { bar, el, mountNav } from "/js/ui.js";
 
-    const res = await fetch("/api/me", { credentials: "same-origin" });
-    if (res.status === 401) {
-      location.href = "/login.html";
-    } else if (!res.ok) {
-      showMessage(`Could not load your profile (${res.status}).`, "error");
-    } else {
-      const me = await res.json();
-      document.getElementById("greeting").textContent =
-        `Welcome, ${me.displayName}. Your day runs on ${me.timezone} time.`;
+    const t = copy.status;
+    document.getElementById("today-title").textContent = t.today;
+    document.getElementById("raid-title").textContent = t.raid;
+    document.getElementById("log-title").textContent = t.log.title;
+    for (const node of document.querySelectorAll("[data-log]")) node.textContent = t.log[node.dataset.log];
+
+    const logForm = document.getElementById("log");
+    let units = {};
+
+    async function load() {
+      // Four independent requests at once, not one after another.
+      const [status, me, classes, types] = await Promise.all([
+        api.get("/api/me/status"), api.get("/api/me"), api.get("/api/classes"),
+        api.get("/api/activity-types"),
+      ]);
+      const className = classes.find((c) => c.code === status.classCode)?.name ?? status.classCode;
+      document.getElementById("name").textContent = me.displayName;
+      document.getElementById("class").textContent = className;
+      units = Object.fromEntries(types.map((type) => [type.code, type.unit]));
+      logForm.elements.activityTypeCode.replaceChildren(
+        ...types.map((type) => new Option(type.name, type.code)));
+      showUnit();
+      render(status);
     }
-    await addCsrfField(document.getElementById("logout"));
+
+    function showUnit() {
+      document.getElementById("amount-label").textContent =
+        t.log.amount(units[logForm.elements.activityTypeCode.value]);
+    }
+    logForm.elements.activityTypeCode.addEventListener("change", showUnit);
+
+    // Story 1, the client half. One id per submission, kept until the server has confirmed it:
+    // if the response is lost (bad connection) and the player presses Log again, the retry
+    // carries the same id, and the server returns the activity it already has (200) instead
+    // of logging it twice. Only a confirmed submission makes the next one get a new id.
+    let requestId = newRequestId();
+
+    logForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = logForm.querySelector("button");
+      button.disabled = true;
+      try {
+        const { status } = await api.postWithStatus("/api/activities", {
+          activityTypeCode: logForm.elements.activityTypeCode.value,
+          amount: Number(logForm.elements.amount.value),
+          clientRequestId: requestId,
+        });
+        requestId = newRequestId();
+        logForm.elements.amount.value = "";
+        showMessage(status === 201 ? t.log.logged : t.log.alreadyLogged, "ok");
+        // XP, levels, a matching habit and the raid HP may all have changed.
+        render(await api.get("/api/me/status"));
+      } catch (error) {
+        // Keep requestId: a retry of this same submission must not count twice.
+        // An ApiError is a real answer (400 over the day cap, ...); anything else is fetch()
+        // failing with no answer at all, where the server may have the activity or not.
+        showMessage(error instanceof ApiError ? error.message : t.log.connectionLost, "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    // Draws exactly what the server says. The page never computes XP, levels or aura itself:
+    // after a tap it asks for the status again (story 4: the server is the authority).
+    function render(status) {
+      const aura = status.stats.find((s) => s.code === "AURA");
+      document.getElementById("aura").replaceChildren(
+        el("span", { className: "label" }, t.aura),
+        el("strong", {}, aura ? aura.totalXp : 0));
+
+      document.getElementById("stats").replaceChildren(...status.stats
+        .filter((s) => s.code !== "AURA")
+        .map((s) => el("div", { className: "stat" },
+          el("span", { className: "code" }, s.code),
+          el("span", {}, t.level(s.level)),
+          bar(s.xpIntoLevel, s.xpForNextLevel, `${s.code} ${t.xp(s.xpIntoLevel, s.xpForNextLevel)}`),
+          el("small", {}, t.xp(s.xpIntoLevel, s.xpForNextLevel)))));
+
+      const today = document.getElementById("today");
+      today.replaceChildren(...status.habits.map(habitRow));
+      if (status.habits.length === 0) today.append(el("li", { className: "empty" }, t.noHabitsToday));
+
+      const raid = status.raid;
+      document.getElementById("raid").replaceChildren(...(raid
+        ? [el("p", {}, el("strong", {}, raid.bossName), " ", el("small", {}, t.raidStatus[raid.status] ?? "")),
+           bar(raid.hpRemaining, raid.maxHp, t.hp(raid.hpRemaining, raid.maxHp)),
+           el("p", { className: "row-meta" }, t.hp(raid.hpRemaining, raid.maxHp), " · ",
+             el("a", { href: "/guild.html" }, t.toGuild))]
+        : [el("p", { className: "empty" }, t.noGuild, " ", el("a", { href: "/guild.html" }, t.findGuild))]));
+    }
+
+    function habitRow(habit) {
+      const meta = el("small", {}, habit.streak > 0 ? t.streak(habit.streak) : "");
+      let action;
+      if (habit.status === "OPEN") {
+        action = el("button", {
+          type: "button",
+          ariaLabel: t.checkOffLabel(habit.title),
+          onclick: () => checkOff(habit, action),
+        }, t.checkOff);
+      } else {
+        action = el("span", { className: `badge ${habit.status.toLowerCase()}` },
+          habit.status === "DONE" ? t.done : t.failed);
+      }
+      return el("li", { className: "row", dataset: { status: habit.status } },
+        el("span", {}, el("strong", {}, habit.title), meta), action);
+    }
+
+    async function checkOff(habit, button) {
+      // Disabled while the request is in flight: no double tap. The server is the real guard
+      // (the tap's request id comes from the instance id), this is just good manners.
+      button.disabled = true;
+      try {
+        await api.post(`/api/habits/${habit.instanceId}/complete`);
+        render(await api.get("/api/me/status"));
+      } catch (error) {
+        showMessage(error.message, "error");
+        button.disabled = false;
+      }
+    }
+
+    await mountNav("status");
+    try {
+      // A player without a single habit (switched-off ones count) hasn't done the starter pick
+      // yet. The empty list is the signal; no "onboarded" flag in the database.
+      const habits = await api.get("/api/me/habits");
+      if (habits.length === 0) location.replace("/start.html");
+      else await load();
+    } catch (error) {
+      if (error.status !== 401) showMessage(t.loadFailed, "error");
+    }
   </script>
 </body>
 </html>

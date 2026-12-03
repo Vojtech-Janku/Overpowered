@@ -5,42 +5,55 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Overpowered · Register</title>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
 </head>
 <body>
   <main class="window">
-    <h1>Overpowered</h1>
-    <p class="subtitle">A new player has been detected.</p>
+    <h1 data-copy="title"></h1>
+    <p class="subtitle" data-copy="subtitle"></p>
     <p data-message hidden></p>
     <form id="register">
-      <label>Username <input name="username" autocomplete="username" required minlength="3" maxlength="32"
+      <label><span data-copy="username"></span> <input name="username" autocomplete="username" required minlength="3" maxlength="32"
                              pattern="[A-Za-z0-9_.\-]{3,32}"></label>
-      <label>Display name <input name="displayName" autocomplete="nickname" required maxlength="64"></label>
-      <label>Password <input name="password" type="password" autocomplete="new-password" required
+      <label><span data-copy="password"></span> <input name="password" type="password" autocomplete="new-password" required
                              minlength="8" maxlength="72"></label>
-      <label>Timezone <input name="timezone" required></label>
-      <label>Class
-        <select name="classCode" required>
-          <option value="" disabled selected>Choose your class</option>
-        </select>
-      </label>
-      <button type="submit">Register</button>
+      <input type="hidden" name="timezone">
+      <!-- A radio group: one click picks a class, no typing. None is pre-selected on purpose. -->
+      <fieldset class="classes">
+        <legend data-copy="classLegend"></legend>
+        <ul class="picklist" id="classes"></ul>
+      </fieldset>
+      <button type="submit" data-copy="button"></button>
     </form>
-    <p class="alt">Already a player? <a href="/login.html">Log in</a></p>
+    <p class="alt"><span data-copy="already"></span> <a href="/login.html" data-copy="login"></a></p>
   </main>
   <script type="module">
-    import { postJson, showMessage } from "/js/auth.js";
+    import { addCsrfField, postJson, showMessage } from "/js/auth.js";
+    import { copy } from "/js/copy.js";
+    import { applyCopy, el } from "/js/ui.js";
 
+    applyCopy("register");
+    const t = copy.register;
     const form = document.getElementById("register");
-    form.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    form.elements.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     // The class list comes from the player_class table, so a new class needs no change here.
     const res = await fetch("/api/classes");
     if (res.ok) {
-      for (const playerClass of await res.json()) {
-        form.classCode.add(new Option(playerClass.name, playerClass.code));
-      }
+      const classes = await res.json();
+      document.getElementById("classes").append(...classes.map((playerClass, i) =>
+        el("li", {},
+          el("label", { className: "pick" },
+            // `required` on one radio of a group makes the whole group required.
+            el("input", { type: "radio", name: "classCode", value: playerClass.code, required: i === 0 }),
+            el("span", {}, el("strong", {}, playerClass.name),
+              playerClass.tagline && el("small", {}, playerClass.tagline))))));
     } else {
-      showMessage(`Could not load the classes (${res.status}).`, "error");
+      showMessage(t.classesFailed(res.status), "error");
     }
 
     form.addEventListener("submit", async (event) => {
@@ -48,13 +61,33 @@
       const body = Object.fromEntries(new FormData(form));
       const res = await postJson("/api/auth/register", body);
       if (res.ok) {
-        location.href = "/login.html?registered";
+        await logIn(body.username, body.password);
         return;
       }
       // Errors come back as RFC 9457 problem+json: { title, status, detail }.
       const problem = await res.json().catch(() => ({}));
-      showMessage(problem.detail || problem.title || `Registration failed (${res.status}).`, "error");
+      showMessage(t.errors[res.status] ?? problem.detail ?? problem.title ?? t.failed(res.status), "error");
     });
+
+    // Logs the new player in with the credentials they just typed: an ordinary form POST to
+    // Spring Security's /login filter, the same request the login page sends. Spring answers
+    // with a redirect to "/", which the browser follows. A fresh CSRF field, because the token
+    // must belong to this session.
+    async function logIn(username, password) {
+      const login = document.createElement("form");
+      login.method = "post";
+      login.action = "/login";
+      login.hidden = true;
+      for (const [name, value] of Object.entries({ username, password })) {
+        const input = document.createElement("input");
+        input.name = name;
+        input.value = value;
+        login.append(input);
+      }
+      await addCsrfField(login);
+      document.body.append(login);
+      login.submit();
+    }
   </script>
 </body>
 </html>

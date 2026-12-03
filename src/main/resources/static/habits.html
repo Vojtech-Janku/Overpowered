@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overpowered · Habits</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
+</head>
+<body>
+  <main class="window wide">
+    <h1 id="title"></h1>
+    <p class="subtitle" id="subtitle"></p>
+    <p data-message hidden></p>
+    <ul class="rows" id="habits"></ul>
+    <section>
+      <h2 id="new-title"></h2>
+      <form id="new">
+        <label><span data-copy="name"></span> <input name="title" required maxlength="64"></label>
+        <label><span data-copy="type"></span> <select name="activityTypeCode" required></select></label>
+        <label><span data-copy="threshold"></span>
+          <input name="threshold" type="number" min="0.1" step="0.1" value="1" required></label>
+        <button type="submit" data-copy="add"></button>
+      </form>
+    </section>
+  </main>
+  <script type="module">
+    import { api } from "/js/api.js";
+    import { showMessage } from "/js/auth.js";
+    import { copy } from "/js/copy.js";
+    import { el, messageFor, mountNav } from "/js/ui.js";
+
+    const t = copy.habits;
+    document.getElementById("title").textContent = t.title;
+    document.getElementById("subtitle").textContent = t.subtitle;
+    document.getElementById("new-title").textContent = t.newTitle;
+    for (const node of document.querySelectorAll("[data-copy]")) node.textContent = t[node.dataset.copy];
+
+    const form = document.getElementById("new");
+    let units = {};
+
+    async function loadHabits() {
+      const habits = await api.get("/api/me/habits");
+      document.getElementById("habits").replaceChildren(...habits.map((habit) => {
+        const toggle = el("input", {
+          type: "checkbox",
+          role: "switch",
+          checked: habit.active,
+          ariaLabel: t.activeLabel(habit.title),
+          onchange: () => setActive(habit, toggle),
+        });
+        return el("li", { className: "row" },
+          el("span", {}, el("strong", {}, habit.title),
+            el("small", {}, t.perDay(Number(habit.threshold), units[habit.activityTypeCode] ?? ""))),
+          toggle);
+      }));
+    }
+
+    async function setActive(habit, toggle) {
+      toggle.disabled = true;
+      try {
+        await api.patch(`/api/me/habits/${habit.id}`, { active: toggle.checked });
+      } catch (error) {
+        toggle.checked = !toggle.checked; // the server said no: show the real state again
+        showMessage(error.message, "error");
+      } finally {
+        toggle.disabled = false;
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try {
+        await api.post("/api/me/habits", {
+          title: form.elements.title.value.trim(),
+          activityTypeCode: form.elements.activityTypeCode.value,
+          threshold: Number(form.elements.threshold.value),
+        });
+        form.elements.title.value = "";
+        showMessage(t.added, "ok");
+        await loadHabits();
+      } catch (error) {
+        showMessage(messageFor(error, t.errors), "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    await mountNav("habits");
+    try {
+      const types = await api.get("/api/activity-types");
+      units = Object.fromEntries(types.map((type) => [type.code, type.unit]));
+      form.elements.activityTypeCode.append(...types.map((type) => new Option(`${type.name} (${type.unit})`, type.code)));
+      await loadHabits();
+    } catch (error) {
+      if (error.status !== 401) showMessage(t.loadFailed, "error");
+    }
+  </script>
+</body>
+</html>

@@ -39,16 +39,34 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    // End-to-end tests: a real Chromium driving the real pages against the app on a random port.
+    testImplementation("com.microsoft.playwright:playwright:1.65.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // Playwright.create() would otherwise download Chromium, Firefox and WebKit (~1 GB) on
+    // first use. The tests drive Chromium only, which playwrightInstall installs.
+    dependsOn("playwrightInstall")
+    environment("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")
     // Print the full cause chain of a failing test, so the CI log names the real error.
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
+}
+
+// Installs the Chromium the Playwright tests drive. The tests would download it on first use
+// anyway; this task exists for CI, where `--with-deps` also installs the system libraries
+// Chromium needs (it runs apt-get through sudo, so only on CI, which sets CI=true).
+tasks.register<JavaExec>("playwrightInstall") {
+    group = "verification"
+    description = "Installs Chromium for the Playwright end-to-end tests."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "com.microsoft.playwright.CLI"
+    args = if (System.getenv("CI") == "true") listOf("install", "--with-deps", "chromium")
+           else listOf("install", "chromium")
 }
 
 // Only the executable jar is needed; skip the plain one so the Dockerfile can copy *.jar.
