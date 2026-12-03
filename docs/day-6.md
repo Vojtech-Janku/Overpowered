@@ -54,6 +54,21 @@ Each item is an example of a concept worth being able to explain in an interview
 - **Copy as data** (step 9, `applyCopy` and `messageFor` in `ui.js`): the HTML holds structure
   and `copy.js` holds the words; a status code picks the page's own error line, with the
   server's detail as the fallback.
+- **The end-to-end tests** (steps 12 and 13, `src/test/java/.../e2e/`). They are on the
+  never-cut list and test the thesis, so this is the most important item here; be able to walk
+  through them line by line:
+  - `EndToEndTest`: `@SpringBootTest(webEnvironment = RANDOM_PORT)` starts a real Tomcat
+    (MockMvc doesn't serve pages to a browser), `@LocalServerPort` gives the port, and one
+    `Browser` per class is shared, with a new `BrowserContext` per player.
+  - Locating by role and label (`getByRole(AriaRole.BUTTON, ...setName("Start"))`) rather than
+    CSS, and why that also tests accessibility.
+  - Auto-waiting: `assertThat(locator).isChecked()` retries until it passes or times out, so
+    there are no sleeps.
+  - What the 60 seconds proves and what it doesn't (the comment on `SixtySecondsEndToEndTest`).
+  - Why two players need two contexts (`GuildRaidEndToEndTest`).
+- **Gradle and Playwright's browsers** (step 14, `build.gradle.kts`): a `JavaExec` task that runs
+  a library's CLI, `dependsOn`, an environment variable for the test JVM, and `CI=true`, which
+  GitHub Actions sets.
 
 ## Your tasks (block nothing, left for practice)
 
@@ -193,18 +208,23 @@ the definition of done needs, so do them before day 7 ends:
     the static shell (CSS, JS, icons) and always goes to the network for pages and `/api`.
     `permitAll` the manifest, `sw.js` and the icons in `SecurityConfig`, or the browser gets a
     redirect to the login page instead.
-12. [ ] **Playwright setup, then the 60-second test (yours):** the dependency, a base class with
+12. [x] **Playwright setup, then the 60-second test** (Claude wrote it for the MVP; see "Study
+    later"): the dependency, a base class with
     `@SpringBootTest(webEnvironment = RANDOM_PORT)`, `@LocalServerPort`, the Testcontainers
     import, and one `Browser` per class. Then the test: open `/register.html`, fill the username
     and password, click a class card, register, land on the start page, press "Start", check off
     the first habit, and assert that it shows as done. Measure the time from the first
     navigation to that assertion and assert that it is under 60 s.
-13. [ ] **The second Playwright test (yours):** as decided above. Two players need two
+13. [x] **The second Playwright test** (Claude, as step 12): the guild test, as recommended above. Two players need two
     `BrowserContext`s: each has its own cookies, so each has its own session.
 14. [ ] **CI:** Playwright downloads its browser on the first run. On the Ubuntu runner, the
     browser's system libraries need installing as well. Add a step before `./gradlew build` that
     runs Playwright's CLI (`com.microsoft.playwright.CLI` with `install --with-deps chromium`),
     for example as a small Gradle `JavaExec` task, and check that the build is still green.
+    **Built 2026-12-03:** the `playwrightInstall` task (with `--with-deps` only when `CI=true`),
+    which the test task depends on; `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD` stops Playwright fetching
+    Firefox and WebKit too. Green locally (104 tests); **not yet seen on CI**: check the first
+    push.
 15. [ ] **Wrap up:** `./gradlew build`, CI green, try the whole path by hand on a phone-sized
     window, and update the `Status` line in `PLAN.md`.
 
