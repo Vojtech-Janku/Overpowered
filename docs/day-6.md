@@ -31,6 +31,19 @@ Each item is an example of a concept worth being able to explain in an interview
 - **No onboarding flag** (step 5, `index.html`): the empty habit list is the signal, and
   `location.replace` rather than `location.href`, so the back button doesn't bounce the player
   between the two pages.
+- **`Promise.all`** (step 6, `load` in `index.html`; step 8, `guild.html`): three independent
+  requests in parallel instead of one after another, and what happens when one of them fails.
+- **`JdbcClient` mapping to a record** (step 7, `ActivityTypeController`): `.query(Record.class)`
+  maps columns to components by name, and `EXISTS` filters out types with no stat mapping.
+- **A 404 that isn't an error** (step 8, `load` in `guild.html`): `GET /api/me/guild` answers
+  404 for a player without a guild, and the page treats that as "show the create and join
+  forms". Ask yourself whether 404 or `200` with `null` is the better API, and why the members-only
+  rule uses 404.
+- **`form.elements.title`, not `form.title`** (step 7, `habits.html`): a form's own properties
+  (`title`, `action`, `method`, `name`, `id`) shadow controls with the same name. `form.title`
+  is the form's tooltip text, not the input.
+- **Optimistic UI** (step 7, `setActive` in `habits.html`): the switch flips at once, and flips
+  back if the server refuses.
 
 ## Your tasks (block nothing, left for practice)
 
@@ -38,6 +51,13 @@ Each item is an example of a concept worth being able to explain in an interview
 - `start.html` opened again by a player who already has habits shows the pack again. Starting
   is harmless (`ON CONFLICT DO NOTHING`), but the page should send that player to `/`. Small and
   self-contained.
+- A test for `GET /api/activity-types` (step 7): lists only types with a stat mapping, needs a
+  login.
+- **Switching a habit back on** (`HabitService.setActive`): it only flips the flag, so the habit
+  shows up in today's list only after the next hourly reset. Call the generator for the player's
+  local today when `active` becomes true. Then decide what switching **off** should do to
+  today's `OPEN` instance (keep it, or delete it so it can't count as a missed day), and write a
+  test for each.
 
 ## Where the project stands (2026-12-02)
 
@@ -121,18 +141,18 @@ the definition of done needs, so do them before day 7 ends:
    and one "Start" button, which sends `POST` with the ticked titles and goes on to `/`. The
    status page sends a player here when they have no habits at all (`GET /api/me/habits` is
    empty). An empty list is the signal, so no new column or flag is needed.
-6. [ ] **The status window** (`index.html`): class, aura, a level and an XP bar per stat, today's
+6. [x] **The status window** (`index.html`): class, aura, a level and an XP bar per stat, today's
    habits with their streak and a check-off button, and the raid HP bar when `raid` is not null.
    A tap disables its button until the response comes back, then reloads the status, since the
    XP, aura and raid HP have all changed. A double tap is harmless either way: tapping a habit
    that is done returns its current view, and the tap's request id comes from the instance id,
    so a retry can't log a second activity.
-7. [ ] **The habits page** (`habits.html`): every habit with an on/off switch (`PATCH`), and a
+7. [x] **The habits page** (`habits.html`): every habit with an on/off switch (`PATCH`), and a
    one-form "new habit" (title, activity type, threshold). The form needs the activity types,
    and no endpoint lists them yet: add `GET /api/activity-types` (code, name, unit), JPA or
    `JdbcClient`, with a test. Creating your own habits is third on the cut list. If you are
    behind, ship only the switches.
-8. [ ] **The guild page** (`guild.html`): without a guild, a "create" form and a "join with a
+8. [x] **The guild page** (`guild.html`): without a guild, a "create" form and a "join with a
    code" form. In a guild, its name, the invite code with a copy button, the raid (boss name,
    tagline, HP bar, the hits with the killing blow marked) and the leaderboard. A "leave" button
    with a confirmation.
