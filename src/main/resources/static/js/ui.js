@@ -1,5 +1,8 @@
 // Small DOM helpers shared by the pages.
 
+import { addCsrfField } from "/js/auth.js";
+import { copy } from "/js/copy.js";
+
 /**
  * Builds an element: el("li", { className: "habit" }, "Run 1 km", childElement).
  *
@@ -19,4 +22,33 @@ export function el(tag, props = {}, ...children) {
     node.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
   return node;
+}
+
+const PAGES = [
+  ["/", "status"],
+  ["/habits.html", "habits"],
+  ["/guild.html", "guild"],
+];
+
+/**
+ * Puts the navigation at the top of the page's <main>: a link per page and the logout form.
+ * Logout is a POST (a GET logout could be triggered by any <img> on another site), so the
+ * form needs a CSRF field like the login form does.
+ */
+export async function mountNav(current) {
+  const logout = el("form", { method: "post", action: "/logout", className: "logout" },
+    el("button", { type: "submit", className: "link" }, copy.nav.logout));
+  const nav = el("nav", { className: "nav" },
+    PAGES.map(([href, key]) => el("a", {
+      href,
+      ...(key === current ? { ariaCurrent: "page" } : {}),
+    }, copy.nav[key])),
+    logout);
+  document.querySelector("main").prepend(nav);
+  await addCsrfField(logout);
+}
+
+/** A labelled bar: <progress> has an accessible value for free. */
+export function bar(value, max, label) {
+  return el("progress", { value, max: Math.max(max, 1), ariaLabel: label });
 }
