@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overpowered · Guild</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main class="window wide">
+    <h1 id="title"></h1>
+    <p class="subtitle" id="subtitle"></p>
+    <p data-message hidden></p>
+    <div id="content"></div>
+  </main>
+  <script type="module">
+    import { api } from "/js/api.js";
+    import { showMessage } from "/js/auth.js";
+    import { copy } from "/js/copy.js";
+    import { bar, el, mountNav } from "/js/ui.js";
+
+    const t = copy.guild;
+    const content = document.getElementById("content");
+
+    async function load() {
+      let guild;
+      try {
+        guild = await api.get("/api/me/guild");
+      } catch (error) {
+        // Not in a guild is a 404 from the API, an expected answer here, not a failure.
+        if (error.status === 404) return renderNoGuild();
+        throw error;
+      }
+      const [raid, board] = await Promise.all([
+        api.get(`/api/guilds/${guild.id}/raid`),
+        api.get(`/api/guilds/${guild.id}/leaderboard`),
+      ]);
+      renderGuild(guild, raid, board);
+    }
+
+    function renderNoGuild() {
+      document.getElementById("title").textContent = t.title;
+      document.getElementById("subtitle").textContent = t.none;
+      content.replaceChildren(
+        el("section", {}, el("h2", {}, t.createTitle),
+          actionForm(t.name, "name", 64, t.create, (name) => api.post("/api/guilds", { name }))),
+        el("section", {}, el("h2", {}, t.joinTitle),
+          actionForm(t.code, "inviteCode", 16, t.join,
+            (inviteCode) => api.post("/api/guilds/join", { inviteCode }))));
+    }
+
+    /** A one-field form that calls {@code send} with the value and reloads the page's data. */
+    function actionForm(label, name, maxLength, buttonText, send) {
+      const input = el("input", { name, required: true, maxLength, autocomplete: "off" });
+      const button = el("button", { type: "submit" }, buttonText);
+      return el("form", {
+        onsubmit: async (event) => {
+          event.preventDefault();
+          button.disabled = true;
+          try {
+            await send(input.value.trim());
+            showMessage("");
+            await load();
+          } catch (error) {
+            showMessage(error.message, "error");
+            button.disabled = false;
+          }
+        },
+      }, el("label", {}, label, input), button);
+    }
+
+    function renderGuild(guild, raid, board) {
+      document.getElementById("title").textContent = guild.name;
+      document.getElementById("subtitle").textContent = t.members(guild.memberCount);
+
+      const copyButton = el("button", {
+        type: "button",
+        className: "link",
+        onclick: async () => {
+          await navigator.clipboard.writeText(guild.inviteCode);
+          showMessage(t.copied, "ok");
+        },
+      }, t.copyCode);
+
+      content.replaceChildren(
+        el("p", { className: "invite" }, t.inviteCode, ": ", el("code", {}, guild.inviteCode), " ", copyButton),
+
+        el("section", {}, el("h2", {}, t.raid),
+          el("p", {}, el("strong", {}, raid.bossName), " ",
+            el("small", {}, copy.status.raidStatus[raid.status] ?? "")),
+          raid.bossTagline && el("p", { className: "row-meta" }, raid.bossTagline),
+          bar(raid.hpRemaining, raid.maxHp, copy.status.hp(raid.hpRemaining, raid.maxHp)),
+          el("p", { className: "row-meta" }, copy.status.hp(raid.hpRemaining, raid.maxHp)),
+          el("h3", {}, t.hits),
+          raid.hits.length === 0
+            ? el("p", { className: "empty" }, t.noHits)
+            : el("ul", { className: "rows" }, raid.hits.map((hit) =>
+                el("li", { className: hit.killingBlow ? "row kill" : "row" },
+                  el("span", {}, hit.displayName),
+                  el("small", {}, t.damage(hit.damage), hit.killingBlow ? ` · ${t.killingBlow}` : ""))))),
+
+        el("section", {}, el("h2", {}, t.leaderboard),
+          el("table", { className: "board" },
+            el("thead", {}, el("tr", {}, el("th", {}, t.rank), el("th", {}, t.player), el("th", {}, t.aura))),
+            el("tbody", {}, board.map((row) =>
+              el("tr", {}, el("td", {}, row.rank), el("td", {}, row.displayName), el("td", {}, row.aura)))))),
+
+        el("button", {
+          type: "button",
+          className: "danger",
+          onclick: async () => {
+            if (!confirm(t.leaveConfirm)) return;
+            try {
+              await api.post("/api/guilds/leave");
+              showMessage("");
+              await load();
+            } catch (error) {
+              showMessage(error.message, "error");
+            }
+          },
+        }, t.leave));
+    }
+
+    await mountNav("guild");
+    try {
+      await load();
+    } catch (error) {
+      if (error.status !== 401) showMessage(t.loadFailed, "error");
+    }
+  </script>
+</body>
+</html>
