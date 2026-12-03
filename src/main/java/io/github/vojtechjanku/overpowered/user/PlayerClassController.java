@@ -19,10 +19,11 @@ public class PlayerClassController {
         return classes.findAll().stream().map(PlayerClassResponse::of).toList();
     }
 
-    record PlayerClassResponse(String code, String name) {
+    record PlayerClassResponse(String code, String name, String tagline) {
 
         static PlayerClassResponse of(PlayerClass playerClass) {
-            return new PlayerClassResponse(playerClass.getCode(), playerClass.getName());
+            return new PlayerClassResponse(playerClass.getCode(), playerClass.getName(),
+                    playerClass.getTagline());
         }
     }
     

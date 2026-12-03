@@ -202,3 +202,7 @@ progress::-moz-progress-bar { background: var(--edge); }
 .board td:last-child, .board th:last-child { text-align: right; }
 
 section form { margin-bottom: 4px; }
+
+/* The class cards on the register page: a radio group styled like the starter pick. */
+fieldset.classes { margin: 0; padding: 0; border: none; display: grid; gap: 6px; }
+fieldset.classes legend { padding: 0; margin-bottom: 6px; font-size: 0.85rem; color: var(--muted); }

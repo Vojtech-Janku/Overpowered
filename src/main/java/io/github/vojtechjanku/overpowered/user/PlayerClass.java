@@ -16,6 +16,9 @@ public class PlayerClass {
     @Column(nullable = false)
     private String name;
 
+    /** One line of flavour for the class card; null until written (V6). */
+    private String tagline;
+
     protected PlayerClass() { }   // Hibernate needs this to build objects from rows
 
     public String getCode() {
@@ -24,5 +27,9 @@ public class PlayerClass {
 
     public String getName() {
         return name;
+    }
+
+    public String getTagline() {
+        return tagline;
     }
 }
