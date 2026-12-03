@@ -40,11 +40,30 @@ async function request(method, url, body) {
   if (!res.ok) {
     throw new ApiError(res.status, await res.json().catch(() => ({})));
   }
-  return res.status === 204 ? null : res.json();
+  return { status: res.status, body: res.status === 204 ? null : await res.json() };
 }
 
+const bodyOf = (response) => response.body;
+
 export const api = {
-  get: (url) => request("GET", url),
-  post: (url, body) => request("POST", url, body),
-  patch: (url, body) => request("PATCH", url, body),
+  get: (url) => request("GET", url).then(bodyOf),
+  post: (url, body) => request("POST", url, body).then(bodyOf),
+  patch: (url, body) => request("PATCH", url, body).then(bodyOf),
+  /** Like post, but resolves to { status, body }: for when 200 and 201 mean different things. */
+  postWithStatus: (url, body) => request("POST", url, body),
 };
+
+/**
+ * A new clientRequestId (story 1: idempotent submission). crypto.randomUUID() exists only in
+ * a secure context (https, or localhost); a phone opening http://192.168.x.x:8080 has
+ * crypto.getRandomValues() but not randomUUID(), so build the same random (version 4) UUID
+ * from 16 random bytes there.
+ */
+export function newRequestId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 9562 variant
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}

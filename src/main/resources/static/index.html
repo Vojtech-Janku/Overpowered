@@ -23,13 +23,24 @@
       <h2 id="today-title"></h2>
       <ul class="rows" id="today"></ul>
     </section>
+    <!-- Anything that isn't a habit: a free activity. Same XP, same raid hit, and it completes
+         a matching habit too (the completion is in ActivityService.log). -->
+    <section>
+      <h2 id="log-title"></h2>
+      <form id="log" class="log">
+        <label><span data-log="type"></span> <select name="activityTypeCode" required></select></label>
+        <label><span id="amount-label"></span>
+          <input name="amount" type="number" min="0.1" step="0.1" required inputmode="decimal"></label>
+        <button type="submit" data-log="button"></button>
+      </form>
+    </section>
     <section>
       <h2 id="raid-title"></h2>
       <div id="raid"></div>
     </section>
   </main>
   <script type="module">
-    import { api } from "/js/api.js";
+    import { api, ApiError, newRequestId } from "/js/api.js";
     import { showMessage } from "/js/auth.js";
     import { copy } from "/js/copy.js";
     import { bar, el, mountNav } from "/js/ui.js";
@@ -37,17 +48,64 @@
     const t = copy.status;
     document.getElementById("today-title").textContent = t.today;
     document.getElementById("raid-title").textContent = t.raid;
+    document.getElementById("log-title").textContent = t.log.title;
+    for (const node of document.querySelectorAll("[data-log]")) node.textContent = t.log[node.dataset.log];
+
+    const logForm = document.getElementById("log");
+    let units = {};
 
     async function load() {
-      // Three independent requests at once, not one after another.
-      const [status, me, classes] = await Promise.all([
+      // Four independent requests at once, not one after another.
+      const [status, me, classes, types] = await Promise.all([
         api.get("/api/me/status"), api.get("/api/me"), api.get("/api/classes"),
+        api.get("/api/activity-types"),
       ]);
       const className = classes.find((c) => c.code === status.classCode)?.name ?? status.classCode;
       document.getElementById("name").textContent = me.displayName;
       document.getElementById("class").textContent = className;
+      units = Object.fromEntries(types.map((type) => [type.code, type.unit]));
+      logForm.elements.activityTypeCode.replaceChildren(
+        ...types.map((type) => new Option(type.name, type.code)));
+      showUnit();
       render(status);
     }
+
+    function showUnit() {
+      document.getElementById("amount-label").textContent =
+        t.log.amount(units[logForm.elements.activityTypeCode.value]);
+    }
+    logForm.elements.activityTypeCode.addEventListener("change", showUnit);
+
+    // Story 1, the client half. One id per submission, kept until the server has confirmed it:
+    // if the response is lost (bad connection) and the player presses Log again, the retry
+    // carries the same id, and the server returns the activity it already has (200) instead
+    // of logging it twice. Only a confirmed submission makes the next one get a new id.
+    let requestId = newRequestId();
+
+    logForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = logForm.querySelector("button");
+      button.disabled = true;
+      try {
+        const { status } = await api.postWithStatus("/api/activities", {
+          activityTypeCode: logForm.elements.activityTypeCode.value,
+          amount: Number(logForm.elements.amount.value),
+          clientRequestId: requestId,
+        });
+        requestId = newRequestId();
+        logForm.elements.amount.value = "";
+        showMessage(status === 201 ? t.log.logged : t.log.alreadyLogged, "ok");
+        // XP, levels, a matching habit and the raid HP may all have changed.
+        render(await api.get("/api/me/status"));
+      } catch (error) {
+        // Keep requestId: a retry of this same submission must not count twice.
+        // An ApiError is a real answer (400 over the day cap, ...); anything else is fetch()
+        // failing with no answer at all, where the server may have the activity or not.
+        showMessage(error instanceof ApiError ? error.message : t.log.connectionLost, "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
 
     // Draws exactly what the server says. The page never computes XP, levels or aura itself:
     // after a tap it asks for the status again (story 4: the server is the authority).

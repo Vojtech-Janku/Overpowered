@@ -63,6 +63,17 @@ export const copy = {
     raid: "Raid",
     hp: (left, max) => `${left} / ${max} HP`,
     raidStatus: { ACTIVE: "", DEFEATED: "Defeated", ESCAPED: "Escaped" },
+    log: {
+      title: "Log activity",
+      type: "Activity",
+      amount: (unit) => `Amount${unit ? ` (${unit})` : ""}`,
+      button: "Log",
+      logged: "Logged.",
+      // 200 instead of 201: the server already had this submission (a retry). Not an error.
+      alreadyLogged: "Already logged.",
+      // fetch() failed without any answer: the server may or may not have it. Safe to resend.
+      connectionLost: "Connection lost. Press Log again: it won't count twice.",
+    },
     noGuild: "No guild yet.",
     findGuild: "Create or join one",
     toGuild: "Guild page",
