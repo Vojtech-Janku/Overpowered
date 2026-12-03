@@ -18,6 +18,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
 
       # Compiles, runs the tests (Testcontainers uses the runner's Docker) and builds the jar.
+      # The test task first runs playwrightInstall, which on CI (CI=true) also installs
+      # Chromium's system libraries with apt (see build.gradle.kts).
       - run: ./gradlew build
 
       - run: docker build -t overpowered .
