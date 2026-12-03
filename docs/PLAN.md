@@ -6,7 +6,14 @@ Status: day 1 done (2026-11-11); day 2 done (2026-11-23) except step 9 of [day-2
 noted in step 12); day 5 built (2026-12-02), steps 1 to 7 and 9 to 11 of [day-5.md](day-5.md):
 guilds, the weekly raid with the atomic hit and killing blow, the weekly job, the aura
 leaderboard, the raid in the status. Left for later: step 8 (story 2's concurrency test) and
-step 12 (the other day-5 tests). **Pivoted on 2026-11-14** from "The System" to Overpowered;
+step 12 (the other day-5 tests); day 6 done (2026-12-03), steps 1 to 15 of [day-6.md](day-6.md),
+**the MVP**: the frontend (register with a username and password only, class cards, starter
+pick, status window, one-tap check-off, a free "Log activity" form with story 1's retry,
+habits on/off and your own, the guild page with the raid and leaderboard), `copy.js`, an
+installable PWA, and the 60-second and guild Playwright tests, green on CI. Built by Claude to
+ship the MVP fast; what to study is under "Study later" in day-6.md. Left for later: the tone
+pass writing (step 10, placeholder wording for now) and the owner tasks under "Your tasks" in
+day-6.md. **Pivoted on 2026-11-14** from "The System" to Overpowered;
 the code and the GitHub repository are renamed. Once the project is
 built, add it to `Projects` in the owner's profile, not before.
 

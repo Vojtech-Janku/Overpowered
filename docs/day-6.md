@@ -69,8 +69,20 @@ Each item is an example of a concept worth being able to explain in an interview
 - **Gradle and Playwright's browsers** (step 14, `build.gradle.kts`): a `JavaExec` task that runs
   a library's CLI, `dependsOn`, an environment variable for the test JVM, and `CI=true`, which
   GitHub Actions sets.
+- **Story 1 in the UI** (added 2026-12-03, the "Log activity" form on the status page,
+  `index.html`): the `clientRequestId` lives until the server confirms the submission, so a
+  retry after a lost response is answered 200 "already logged" instead of counting twice; 200
+  versus 201 (`api.postWithStatus`); an `ApiError` (a real answer) versus `fetch` failing with
+  no answer; and `newRequestId` in `api.js`, because `crypto.randomUUID()` only exists on https
+  and localhost. A good README and interview demo: it is story 1 seen end to end.
 
 ## Your tasks (block nothing, left for practice)
+
+- **An end-to-end test for the lost response** (story 1 through the UI): with
+  `page.route("**/api/activities", ...)`, let the first POST reach the server (`route.fetch()`)
+  and then `route.abort()` it, so the page never sees the answer; press Log again and assert
+  "Already logged." and exactly one activity in `GET /api/activities`. Claude tried exactly this
+  by hand on 2026-12-03 and it passes.
 
 - **The tone pass writing** (step 10): the narrator's voice for `copy.js`, the class taglines
   (in a V6 migration as `UPDATE player_class SET tagline = ...`), and any seed text you want to
@@ -217,15 +229,15 @@ the definition of done needs, so do them before day 7 ends:
     navigation to that assertion and assert that it is under 60 s.
 13. [x] **The second Playwright test** (Claude, as step 12): the guild test, as recommended above. Two players need two
     `BrowserContext`s: each has its own cookies, so each has its own session.
-14. [ ] **CI:** Playwright downloads its browser on the first run. On the Ubuntu runner, the
+14. [x] **CI:** Playwright downloads its browser on the first run. On the Ubuntu runner, the
     browser's system libraries need installing as well. Add a step before `./gradlew build` that
     runs Playwright's CLI (`com.microsoft.playwright.CLI` with `install --with-deps chromium`),
     for example as a small Gradle `JavaExec` task, and check that the build is still green.
     **Built 2026-12-03:** the `playwrightInstall` task (with `--with-deps` only when `CI=true`),
     which the test task depends on; `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD` stops Playwright fetching
-    Firefox and WebKit too. Green locally (104 tests); **not yet seen on CI**: check the first
-    push.
-15. [ ] **Wrap up:** `./gradlew build`, CI green, try the whole path by hand on a phone-sized
+    Firefox and WebKit too. Green locally (104 tests) and on CI (run 47018601547,
+    2026-12-03).
+15. [x] **Wrap up:** `./gradlew build`, CI green, try the whole path by hand on a phone-sized
     window, and update the `Status` line in `PLAN.md`.
 
 ## Done when
@@ -240,8 +252,8 @@ the definition of done needs, so do them before day 7 ends:
 ## Not today
 
 The seed-data generator, the demo user, OpenAPI and the README (day 7). A profile page, editing a
-habit's title or threshold, logging a free activity outside habits (the endpoint exists, the
-form can wait), offline check-offs queued in the service worker, push notifications, charts of
+habit's title or threshold, offline check-offs queued in the service worker, quests (one-time
+goals, see the glossary in PLAN.md: a stretch feature), push notifications, charts of
 XP over time, and dark/light themes (the app is dark only, which is part of the look).
 
 ## Rules worth remembering
