@@ -27,7 +27,8 @@
     <p class="alt">Already a player? <a href="/login.html">Log in</a></p>
   </main>
   <script type="module">
-    import { postJson, showMessage } from "/js/auth.js";
+    import { addCsrfField, postJson, showMessage } from "/js/auth.js";
+    import { copy } from "/js/copy.js";
 
     const form = document.getElementById("register");
     form.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -39,7 +40,7 @@
         form.classCode.add(new Option(playerClass.name, playerClass.code));
       }
     } else {
-      showMessage(`Could not load the classes (${res.status}).`, "error");
+      showMessage(copy.register.classesFailed(res.status), "error");
     }
 
     form.addEventListener("submit", async (event) => {
@@ -47,13 +48,33 @@
       const body = Object.fromEntries(new FormData(form));
       const res = await postJson("/api/auth/register", body);
       if (res.ok) {
-        location.href = "/login.html?registered";
+        await logIn(body.username, body.password);
         return;
       }
       // Errors come back as RFC 9457 problem+json: { title, status, detail }.
       const problem = await res.json().catch(() => ({}));
-      showMessage(problem.detail || problem.title || `Registration failed (${res.status}).`, "error");
+      showMessage(problem.detail || problem.title || copy.register.failed(res.status), "error");
     });
+
+    // Logs the new player in with the credentials they just typed: an ordinary form POST to
+    // Spring Security's /login filter, the same request the login page sends. Spring answers
+    // with a redirect to "/", which the browser follows. A fresh CSRF field, because the token
+    // must belong to this session.
+    async function logIn(username, password) {
+      const login = document.createElement("form");
+      login.method = "post";
+      login.action = "/login";
+      login.hidden = true;
+      for (const [name, value] of Object.entries({ username, password })) {
+        const input = document.createElement("input");
+        input.name = name;
+        input.value = value;
+        login.append(input);
+      }
+      await addCsrfField(login);
+      document.body.append(login);
+      login.submit();
+    }
   </script>
 </body>
 </html>

@@ -17,17 +17,23 @@
     </form>
   </main>
   <script type="module">
+    import { api } from "/js/api.js";
     import { addCsrfField, showMessage } from "/js/auth.js";
+    import { copy } from "/js/copy.js";
 
-    const res = await fetch("/api/me", { credentials: "same-origin" });
-    if (res.status === 401) {
-      location.href = "/login.html";
-    } else if (!res.ok) {
-      showMessage(`Could not load your profile (${res.status}).`, "error");
-    } else {
-      const me = await res.json();
-      document.getElementById("greeting").textContent =
-        `Welcome, ${me.displayName}. Your day runs on ${me.timezone} time.`;
+    try {
+      // A player without a single habit (switched-off ones count) hasn't done the starter pick
+      // yet. The empty list is the signal; no "onboarded" flag in the database.
+      const habits = await api.get("/api/me/habits");
+      if (habits.length === 0) {
+        location.replace("/start.html");
+      } else {
+        const me = await api.get("/api/me");
+        document.getElementById("greeting").textContent =
+          `Welcome, ${me.displayName}. Your day runs on ${me.timezone} time.`;
+      }
+    } catch (error) {
+      if (error.status !== 401) showMessage(copy.status.loadFailed, "error");
     }
     await addCsrfField(document.getElementById("logout"));
   </script>

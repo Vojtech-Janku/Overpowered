@@ -11,6 +11,34 @@ them explicitly, as on day 5. **The two Playwright tests are yours** (steps 12 a
 defend it line by line. Keep the frontend small. The week is for the backend, and plain
 JavaScript with no build step is a deliberate choice (PLAN.md, Stack).
 
+**Changed on 2026-12-03:** the MVP has to ship fast, so Claude builds the steps, at most three at a
+time. A learning task that blocks the MVP gets done and goes in "Study later" below. One that
+blocks nothing is left for you, under "Your tasks".
+
+## Study later (Claude wrote these to unblock the MVP)
+
+Each item is an example of a concept worth being able to explain in an interview.
+
+- **Logging in from a script** (step 3, `logIn` in `register.html`): why a plain form POST to
+  `/login` is enough, what Spring Security's `UsernamePasswordAuthenticationFilter` does with
+  it, why the CSRF field has to be fresh, and why Spring gives the session a new id on login
+  (session fixation protection).
+- **A fetch wrapper** (step 4, `js/api.js`): Promises and `async`/`await`, why `fetch` doesn't
+  throw on 4xx or 5xx, turning problem+json into an `Error` subclass, handling a 401 in one
+  place, and why GET needs no CSRF token.
+- **Building DOM without `innerHTML`** (step 4, `el` in `js/ui.js`): stored XSS, and why
+  `textContent` and text nodes are safe.
+- **No onboarding flag** (step 5, `index.html`): the empty habit list is the signal, and
+  `location.replace` rather than `location.href`, so the back button doesn't bounce the player
+  between the two pages.
+
+## Your tasks (block nothing, left for practice)
+
+- The registration test without a display name (step 2).
+- `start.html` opened again by a player who already has habits shows the pack again. Starting
+  is harmless (`ON CONFLICT DO NOTHING`), but the page should send that player to `/`. Small and
+  self-contained.
+
 ## Where the project stands (2026-12-02)
 
 The backend is done for v1: registration with a class, activities and the XP ledger, levels,
@@ -82,14 +110,14 @@ the definition of done needs, so do them before day 7 ends:
 2. [x] **Register with two fields:** `displayName` becomes optional in `RegistrationRequest`
    (keep `@Size(max = 64)`, drop `@NotBlank`), and `RegistrationService` uses the username when
    it is blank. The timezone stays a hidden field filled in from the browser. Update the
-   registration tests.
-3. [ ] **Log in after registering** (as decided): on a 201, fill in and submit a hidden
+   registration tests. **Left for later:** the test that registers without a display name.
+3. [x] **Log in after registering** (as decided): on a 201, fill in and submit a hidden
    `/login` form with the same credentials and a fresh CSRF field. Spring then redirects to `/`.
-4. [ ] **Shared JavaScript** (`js/api.js`, or grow `auth.js`): `getJson`, `postJson`, `patchJson`.
+4. [x] **Shared JavaScript** (`js/api.js`, or grow `auth.js`): `getJson`, `postJson`, `patchJson`.
    On a 401 they send the browser to `/login.html`. Errors come back as problem+json, so the
    helpers can surface `detail`. Also add the nav and a `render` helper that builds elements with
    `textContent` (see "Rules worth remembering": usernames and guild names are player input).
-5. [ ] **The start page** (`start.html`): the class's starter pack with every habit pre-ticked
+5. [x] **The start page** (`start.html`): the class's starter pack with every habit pre-ticked
    and one "Start" button, which sends `POST` with the ticked titles and goes on to `/`. The
    status page sends a player here when they have no habits at all (`GET /api/me/habits` is
    empty). An empty list is the signal, so no new column or flag is needed.
