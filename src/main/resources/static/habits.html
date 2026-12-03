@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Overpowered · Habits</title>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
 </head>
 <body>
   <main class="window wide">
@@ -27,7 +32,7 @@
     import { api } from "/js/api.js";
     import { showMessage } from "/js/auth.js";
     import { copy } from "/js/copy.js";
-    import { el, mountNav } from "/js/ui.js";
+    import { el, messageFor, mountNav } from "/js/ui.js";
 
     const t = copy.habits;
     document.getElementById("title").textContent = t.title;
@@ -81,7 +86,7 @@
         showMessage(t.added, "ok");
         await loadHabits();
       } catch (error) {
-        showMessage(error.message, "error");
+        showMessage(messageFor(error, t.errors), "error");
       } finally {
         button.disabled = false;
       }

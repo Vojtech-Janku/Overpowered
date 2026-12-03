@@ -5,27 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Overpowered · Log in</title>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
 </head>
 <body>
   <main class="window">
-    <h1>Overpowered</h1>
-    <p class="subtitle">Player, identify yourself.</p>
+    <h1 data-copy="title"></h1>
+    <p class="subtitle" data-copy="subtitle"></p>
     <p data-message hidden></p>
     <!-- A plain form POST to Spring Security's /login filter. JS only adds the CSRF field. -->
     <form id="login" method="post" action="/login">
-      <label>Username <input name="username" autocomplete="username" required></label>
-      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-      <button type="submit">Log in</button>
+      <label><span data-copy="username"></span> <input name="username" autocomplete="username" required></label>
+      <label><span data-copy="password"></span> <input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" data-copy="button"></button>
     </form>
-    <p class="alt">New player? <a href="/register.html">Register</a></p>
+    <p class="alt"><span data-copy="newPlayer"></span> <a href="/register.html" data-copy="register"></a></p>
   </main>
   <script type="module">
     import { addCsrfField, showMessage } from "/js/auth.js";
+    import { copy } from "/js/copy.js";
+    import { applyCopy } from "/js/ui.js";
 
+    applyCopy("login");
+    const t = copy.login;
     const params = new URLSearchParams(location.search);
-    if (params.has("error")) showMessage("Wrong username or password.", "error");
-    if (params.has("logout")) showMessage("Logged out.", "ok");
-    if (params.has("registered")) showMessage("Registered. Log in to begin.", "ok");
+    if (params.has("error")) showMessage(t.wrongPassword, "error");
+    if (params.has("logout")) showMessage(t.loggedOut, "ok");
+    if (params.has("registered")) showMessage(t.registered, "ok");
 
     await addCsrfField(document.getElementById("login"));
   </script>

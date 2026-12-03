@@ -52,3 +52,24 @@ export async function mountNav(current) {
 export function bar(value, max, label) {
   return el("progress", { value, max: Math.max(max, 1), ariaLabel: label });
 }
+
+/**
+ * Fills every [data-copy="key"] element inside {@code root} with copy[section][key], so the
+ * HTML holds structure and copy.js holds the words. Put the attribute on a <span> inside a
+ * <label>, never on the label itself: textContent would wipe the input inside it.
+ */
+export function applyCopy(section, root = document) {
+  for (const node of root.querySelectorAll("[data-copy]")) {
+    const text = copy[section][node.dataset.copy];
+    if (typeof text === "string") node.textContent = text;
+  }
+}
+
+/**
+ * The message for a failed call: the page's own line for that status if copy.js has one
+ * (in the narrator's voice), otherwise the server's problem detail. {@code messages} maps a
+ * status to a string, e.g. { 404: "...", 409: "..." }.
+ */
+export function messageFor(error, messages = {}) {
+  return messages[error.status] ?? error.message;
+}

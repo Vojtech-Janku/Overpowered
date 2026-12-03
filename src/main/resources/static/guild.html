@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Overpowered · Guild</title>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
 </head>
 <body>
   <main class="window wide">
@@ -17,7 +22,7 @@
     import { api } from "/js/api.js";
     import { showMessage } from "/js/auth.js";
     import { copy } from "/js/copy.js";
-    import { bar, el, mountNav } from "/js/ui.js";
+    import { bar, el, messageFor, mountNav } from "/js/ui.js";
 
     const t = copy.guild;
     const content = document.getElementById("content");
@@ -43,14 +48,14 @@
       document.getElementById("subtitle").textContent = t.none;
       content.replaceChildren(
         el("section", {}, el("h2", {}, t.createTitle),
-          actionForm(t.name, "name", 64, t.create, (name) => api.post("/api/guilds", { name }))),
+          actionForm(t.name, "name", 64, t.create, t.createErrors, (name) => api.post("/api/guilds", { name }))),
         el("section", {}, el("h2", {}, t.joinTitle),
-          actionForm(t.code, "inviteCode", 16, t.join,
+          actionForm(t.code, "inviteCode", 16, t.join, t.joinErrors,
             (inviteCode) => api.post("/api/guilds/join", { inviteCode }))));
     }
 
     /** A one-field form that calls {@code send} with the value and reloads the page's data. */
-    function actionForm(label, name, maxLength, buttonText, send) {
+    function actionForm(label, name, maxLength, buttonText, errors, send) {
       const input = el("input", { name, required: true, maxLength, autocomplete: "off" });
       const button = el("button", { type: "submit" }, buttonText);
       return el("form", {
@@ -62,7 +67,7 @@
             showMessage("");
             await load();
           } catch (error) {
-            showMessage(error.message, "error");
+            showMessage(messageFor(error, errors), "error");
             button.disabled = false;
           }
         },

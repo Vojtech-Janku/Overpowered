@@ -2,7 +2,10 @@
 // so the tone can be edited without touching any logic.
 //
 // PLACEHOLDER WORDING: plain and neutral on purpose. The narrator's voice is the owner's to
-// write in the day-6 tone pass (step 10).
+// write in the day-6 tone pass (step 10). The login and register lines are the day-1 ones.
+//
+// `errors` maps an HTTP status to the page's own line for it. A status without a line shows
+// the server's problem detail instead (see messageFor in ui.js).
 
 export const copy = {
   nav: {
@@ -11,9 +14,32 @@ export const copy = {
     guild: "Guild",
     logout: "Log out",
   },
+  login: {
+    title: "Overpowered",
+    subtitle: "Player, identify yourself.",
+    username: "Username",
+    password: "Password",
+    button: "Log in",
+    newPlayer: "New player?",
+    register: "Register",
+    wrongPassword: "Wrong username or password.",
+    loggedOut: "Logged out.",
+    registered: "Registered. Log in to begin.",
+  },
   register: {
+    title: "Overpowered",
+    subtitle: "A new player has been detected.",
+    username: "Username",
+    password: "Password",
+    classLegend: "Class",
+    button: "Register",
+    already: "Already a player?",
+    login: "Log in",
     failed: (status) => `Registration failed (${status}).`,
     classesFailed: (status) => `Could not load the classes (${status}).`,
+    errors: {
+      409: "That username is taken.",
+    },
   },
   start: {
     title: "Starter habits",
@@ -54,6 +80,9 @@ export const copy = {
     add: "Add habit",
     added: "Habit added.",
     loadFailed: "Could not load your habits.",
+    errors: {
+      409: "You already have a habit with that name.",
+    },
   },
   guild: {
     title: "Guild",
@@ -80,5 +109,12 @@ export const copy = {
     leave: "Leave guild",
     leaveConfirm: "Leave the guild? Your hits and aura stay yours.",
     loadFailed: "Could not load your guild.",
+    createErrors: {
+      409: "You are already in a guild.",
+    },
+    joinErrors: {
+      404: "No guild has that invite code.",
+      409: "You are already in a guild.",
+    },
   },
 };
