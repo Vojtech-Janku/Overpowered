@@ -15,3 +15,8 @@ out/
 
 # OS
 .DS_Store
+
+# Private working notes: the day-by-day plans and the walkthroughs. Kept locally, not
+# published. docs/PLAN.md and CLAUDE.md stay public.
+docs/day-*.md
+docs/walkthrough-*.md
