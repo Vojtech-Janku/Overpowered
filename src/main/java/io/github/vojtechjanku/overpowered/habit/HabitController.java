@@ -101,7 +101,7 @@ public class HabitController {
 
     record HabitPatch(@NotNull Boolean active) {}
 
-    record StarterHabitResponse(String title, String description, 
+    public record StarterHabitResponse(String title, String description, 
                                 String activityTypeCode, BigDecimal threshold) {}
 
     record StarterHabitsRequest(@NotEmpty List<String> titles) {}

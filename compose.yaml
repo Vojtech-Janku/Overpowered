@@ -21,6 +21,8 @@ services:
   app:
     build: .
     environment:
+      # Adds a demo player with a history on the first start (DemoDataLoader).
+      SPRING_PROFILES_ACTIVE: demo
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
