@@ -5,13 +5,17 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.RepeatedTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -46,20 +50,92 @@ public class RaidConcurrencyIntegrationTest {
                 """).update();
     }
 
-
-
-    @Test
+    @RepeatedTest(20)
     void concurrentHitsAddUpToCorrectTotalDamage() throws Exception {
+        var players = preparePlayers();
+        var guildId = prepareGuild(players);
 
+        jdbc.sql("""
+            UPDATE raid SET max_hp = 10000, hp_remaining = 10000 WHERE guild_id = :guildId
+        """).param("guildId", guildId).update();
+
+        try (var pool = Executors.newFixedThreadPool(players.size())) {
+            var start = new CountDownLatch(1);
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (var player : players) {
+                futures.add(pool.submit(() -> {
+                    start.await();                       // everyone waits here
+                    var result = run(player, "5", UUID.randomUUID());
+                    return result.andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();                           // release all threads together
+            for (var f : futures) assertThat(f.get()).isEqualTo(201);  // rethrows anything a thread threw
+            assertThat(hitCount(guildId)).isEqualTo(8);
+            
+            int hpRemaining = jdbc.sql("SELECT hp_remaining FROM raid WHERE guild_id = :guildId")
+                .param("guildId", guildId).query(Integer.class).single();
+            assertThat(hpRemaining).isEqualTo(10000 - 75 * 8);
+        }
     }
 
 
-    @Test
+    @RepeatedTest(20)
     void concurrentHitsKillingBossGenerateExactlyOneKillingBlow() throws Exception {
+        var players = preparePlayers();
+        var guildId = prepareGuild(players);
 
+        jdbc.sql("""
+            UPDATE raid SET max_hp = 500, hp_remaining = 500 WHERE guild_id = :guildId
+        """).param("guildId", guildId).update();
+
+        try (var pool = Executors.newFixedThreadPool(players.size())) {
+            var start = new CountDownLatch(1);
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (var player : players) {
+                futures.add(pool.submit(() -> {
+                    start.await();                       // everyone waits here
+                    var result = run(player, "5", UUID.randomUUID());
+                    return result.andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();                           // release all threads together
+            for (var f : futures) assertThat(f.get()).isEqualTo(201);  // rethrows anything a thread threw
+            assertThat(hitCount(guildId)).isEqualTo(7);
+            
+            int hpRemaining = jdbc.sql("SELECT hp_remaining FROM raid WHERE guild_id = :guildId")
+                .param("guildId", guildId).query(Integer.class).single();
+            assertThat(hpRemaining).isEqualTo(0);
+
+            assertThat(jdbc.sql("""
+                SELECT COUNT(*) FROM raid_hit h JOIN raid r ON r.id = h.raid_id
+                WHERE r.guild_id = :guildId AND h.killing_blow IS TRUE
+                """)
+                .param("guildId", guildId).query(Integer.class).single()).isEqualTo(1);
+
+            assertThat(jdbc.sql("""
+                SELECT COUNT(*) FROM xp_event xpe JOIN guild_member gm ON xpe.user_id = gm.user_id
+                WHERE gm.guild_id = :guildId AND xpe.source = 'KILLING_BLOW'
+                """)
+                .param("guildId", guildId).query(Integer.class).single()).isEqualTo(1);
+        }
     }
 
     ////------------- Helpers
+    
+    private List<MockHttpSession> preparePlayers() throws Exception {
+        List<MockHttpSession> players = new ArrayList<>();
+        for ( int i = 0; i < 8; i++) {
+            players.add(newPlayer());
+        }
+        return players;
+    }
+
+    private long prepareGuild(List<MockHttpSession> players) throws Exception {
+        var guildId = newGuild(players);
+        maxHp(players.getFirst(), guildId);
+        return guildId;
+    }
 
     /** Registers a fresh Fighter and returns a logged-in session for them. */
     private MockHttpSession newPlayer() throws Exception {
@@ -77,7 +153,8 @@ public class RaidConcurrencyIntegrationTest {
     }
 
     /** The first player creates the guild through the API, the others join with its code. */
-    private long newGuild(MockHttpSession creator, MockHttpSession... others) throws Exception {
+    private long newGuild(List<MockHttpSession> members) throws Exception {
+        var creator = members.getFirst();
         var created = mvc.perform(post("/api/guilds").session(creator).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -86,7 +163,8 @@ public class RaidConcurrencyIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         String code = JsonPath.read(created, "$.inviteCode");
-        for (MockHttpSession other : others) {
+        for (MockHttpSession other : members) {
+            if (other == creator) continue;
             mvc.perform(post("/api/guilds/join").session(other).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
