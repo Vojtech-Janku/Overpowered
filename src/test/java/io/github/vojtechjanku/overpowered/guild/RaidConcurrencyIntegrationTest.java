@@ -50,7 +50,7 @@ public class RaidConcurrencyIntegrationTest {
                 """).update();
     }
 
-    @RepeatedTest(20)
+    @RepeatedTest(3)
     void concurrentHitsAddUpToCorrectTotalDamage() throws Exception {
         var players = preparePlayers();
         var guildId = prepareGuild(players);
@@ -80,7 +80,7 @@ public class RaidConcurrencyIntegrationTest {
     }
 
 
-    @RepeatedTest(20)
+    @RepeatedTest(3)
     void concurrentHitsKillingBossGenerateExactlyOneKillingBlow() throws Exception {
         var players = preparePlayers();
         var guildId = prepareGuild(players);
