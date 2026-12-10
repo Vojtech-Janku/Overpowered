@@ -11,8 +11,8 @@ class OpenApiConfig {
     @Bean
     OpenAPI openApi() {
         return new OpenAPI().info(new Info()
-                .title("...")
-                .version("...")
-                .description("..."));
+                .title("Overpowered API")
+                .version("0.1.0")
+                .description("RPG habit tracker: habits, activities, XP and guild raids."));
     }
 }
