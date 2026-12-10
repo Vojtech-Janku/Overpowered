@@ -27,6 +27,7 @@ dependencies {
     // Boot 4 only auto-configures Flyway when its starter is present; the Postgres
     // support lives in a separate Flyway module.
     implementation("org.springframework.boot:spring-boot-starter-flyway")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
     implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
