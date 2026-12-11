@@ -58,6 +58,20 @@ tasks.withType<Test> {
     }
 }
 
+tasks.test {
+    useJUnitPlatform { excludeTags("screenshots") }
+}
+
+// Retakes the README's screenshots into docs/screenshots: `./gradlew screenshots`.
+tasks.register<Test>("screenshots") {
+    group = "documentation"
+    description = "Takes the README's screenshots with Playwright."
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform { includeTags("screenshots") }
+    outputs.upToDateWhen { false }
+}
+
 // Installs the Chromium the Playwright tests drive. The tests would download it on first use
 // anyway; this task exists for CI, where `--with-deps` also installs the system libraries
 // Chromium needs (it runs apt-get through sudo, so only on CI, which sets CI=true).
