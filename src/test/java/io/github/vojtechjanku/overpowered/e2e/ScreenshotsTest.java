@@ -54,10 +54,10 @@ class ScreenshotsTest extends EndToEndTest {
             save(page, "aura-farm");
 
             // The Head slot holds the demo player's horned helmet, the one item with a buff.
-            goTo(page, "Market");
+            goTo(page, "Agora");
             page.locator("details.slot summary").filter(new Locator.FilterOptions().setHasText("Head")).click();
             assertThat(page.locator(".item .buff").first()).isVisible();
-            save(page, "market");
+            save(page, "agora");
 
             // The demo player's second fall is still open: the reflection.
             goTo(page, "Monastery");

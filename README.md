@@ -13,7 +13,7 @@ with a plain-JavaScript frontend. About 150 automated tests run on every push.
 <p>
   <img src="docs/screenshots/dungeon.png" width="49%" alt="The Dungeon: today's mission, habits, quests and the guild's boss of the week">
   <img src="docs/screenshots/aura-farm.png" width="49%" alt="The Aura Farm: the avatar with its aura, stats, flexes and the guild">
-  <img src="docs/screenshots/market.png" width="49%" alt="The Market: gear for the avatar, bought with gold">
+  <img src="docs/screenshots/agora.png" width="49%" alt="The Agora: the market, gear for the avatar, bought with gold">
   <img src="docs/screenshots/monastery.png" width="49%" alt="The Monastery: a reflection after a fall, or breathing and meditation">
   <img src="docs/screenshots/register.png" width="49%" alt="Registration: a username, a password and a class">
 </p>
@@ -42,8 +42,8 @@ your own player.
 - **Levels and Aura.** Each stat levels up on a growing curve. Aura can't be logged: it is earned
   by style (a perfect day, today's mission, a flex, kudos, a killing blow) and lost on a day with
   nothing checked off.
-- **Market and Monastery.** From the third day, gold buys gear for the avatar. After a fall, a
-  reflection in the Monastery wins some Aura back.
+- **Agora and Monastery.** From the third day, gold buys gear for the avatar in the Agora, the
+  market. After a fall, a reflection in the Monastery wins some Aura back.
 - **Guilds and raids.** Friends join a guild with an invite code and fight a weekly boss whose HP
   grows with the guild. A leaderboard ranks the members by Aura.
 

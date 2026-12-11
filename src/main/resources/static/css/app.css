@@ -32,10 +32,10 @@
   line-height: 1.45;
 }
 
-/* The places: their art and accent. The Market has no art yet. */
+/* The places: their art and accent. */
 body[data-place="dungeon"] { --art: url("/img/places/dungeon.jpg"); --accent: #e9a948; --art-pos: 50% 40%; }
 body[data-place="aura-farm"] { --art: url("/img/places/aura-farm.jpg"); --accent: #bc9bff; --art-pos: 50% 30%; }
-body[data-place="market"] { --art: none; --accent: #e3c46c; }
+body[data-place="agora"] { --art: url("/img/places/agora.webp"); --accent: #e3c46c; --art-pos: 50% 35%; }
 body[data-place="monastery"] { --art: url("/img/places/monastery.webp"); --accent: #bfcadb; --art-pos: 70% 40%; }
 
 * { box-sizing: border-box; }
@@ -68,11 +68,10 @@ body::after {
   background:
     linear-gradient(180deg, rgba(5, 6, 10, 0.12) 0%, rgba(5, 6, 10, 0.45) 35%, rgba(5, 6, 10, 0.78) 100%);
 }
-body[data-place="market"]::before {
+/* The Agora's art is a bright day, so its veil is darker, for the text on top. */
+body[data-place="agora"]::after {
   background:
-    radial-gradient(ellipse at 50% -10%, rgba(227, 196, 108, 0.14), transparent 60%),
-    radial-gradient(ellipse at 100% 100%, rgba(120, 80, 30, 0.18), transparent 55%),
-    #0b0a0d;
+    linear-gradient(180deg, rgba(5, 6, 10, 0.4) 0%, rgba(5, 6, 10, 0.62) 35%, rgba(5, 6, 10, 0.85) 100%);
 }
 
 a { color: var(--accent); }
@@ -897,7 +896,7 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
 .board td:last-child, .board th:last-child { text-align: right; }
 .board .aura-cell { color: var(--aura); font-weight: 600; }
 
-/* ---- Market ---- */
+/* ---- Agora ---- */
 
 .purse-big { display: flex; align-items: baseline; gap: 10px; }
 .purse-big strong { font-family: var(--serif); font-size: 2.4rem; color: var(--gold); line-height: 1; text-shadow: 0 0 18px rgba(242, 193, 78, 0.35); }

@@ -10,12 +10,12 @@ export const copy = {
   places: {
     dungeon: "Dungeon",
     auraFarm: "Aura Farm",
-    market: "Market",
+    agora: "Agora",
     monastery: "Monastery",
     label: "Places",
     // Read out after "Monastery" when a fall is waiting; on screen it is a small dot.
     fallen: "a fall to reflect on",
-    // Read out after "Market" before the player's day 3; on screen it is a small lock.
+    // Read out after "Agora" before the player's day 3; on screen it is a small lock.
     locked: "not open yet",
   },
   header: {
@@ -134,7 +134,7 @@ export const copy = {
     cracks: (cracks, gilded) =>
       cracks === 0 ? "No cracks in the armour." : `${cracks} cracks in the armour, ${gilded} of them gilded.`,
     equipped: "Equipped",
-    nothingEquipped: "Nothing equipped. The Market sells gear.",
+    nothingEquipped: "Nothing equipped. The Agora sells gear.",
     silhouette: "Silhouette",
     silhouetteLabel: (n) => `Silhouette ${n}`,
     stats: "Stats",
@@ -182,12 +182,12 @@ export const copy = {
       409: "You are already in a guild.",
     },
   },
-  market: {
-    title: "Market",
+  agora: {
+    title: "Agora",
     subtitle: "Items, mostly for looks.",
     gold: "Gold",
     closed: (opensOnDay, dayNumber) =>
-      `The Market opens on your day ${opensOnDay}. Today is day ${dayNumber}.`,
+      `The Agora opens on your day ${opensOnDay}. Today is day ${dayNumber}.`,
     // One item's slot, as in "Weapon: a greatsword ..."
     slot: {
       WEAPON: "Weapon",
@@ -198,7 +198,7 @@ export const copy = {
       GEAR: "Gear",
       EFFECT: "Effect",
     },
-    // The groups of the Market.
+    // The groups of the Agora.
     slots: {
       WEAPON: "Weapons",
       SHIELD: "Shields",

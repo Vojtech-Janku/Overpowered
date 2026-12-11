@@ -85,7 +85,7 @@
 
       const gear = document.getElementById("gear");
       gear.replaceChildren(...status.equipped.map((item) => el("li", {},
-        el("span", { className: "slot" }, copy.market.slot[item.slot] ?? item.slot),
+        el("span", { className: "slot" }, copy.agora.slot[item.slot] ?? item.slot),
         el("span", {}, item.description))));
       if (status.equipped.length === 0) gear.append(el("li", { className: "empty" }, t.nothingEquipped));
 

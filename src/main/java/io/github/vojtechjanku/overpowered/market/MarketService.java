@@ -17,6 +17,7 @@ import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
 /**
+ * The market, called the Agora on the pages; the code keeps the plain word.
  * Gear for gold, looks only. Gold is a ledger like XP: the balance is the sum of gold_event, so
  * every coin can be explained, and a purchase is one more (negative) row.
  */
@@ -84,7 +85,7 @@ public class MarketService {
         playerLock.lock(userId);
         if (!isOpen(dayNumberOf(users.findById(userId).orElseThrow()))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "The Market opens on your day %d".formatted(Rewards.MARKET_OPENS_ON_DAY));
+                    "The Agora opens on your day %d".formatted(Rewards.MARKET_OPENS_ON_DAY));
         }
         ItemView item = item(userId, itemId);
         long gold = goldOf(userId);

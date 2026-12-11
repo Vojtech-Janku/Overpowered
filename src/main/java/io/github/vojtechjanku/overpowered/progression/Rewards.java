@@ -74,8 +74,8 @@ public final class Rewards {
     /** Aura for a flex's author per kudos from a guildmate, only on a flex that earned Aura itself. */
     public static final int KUDOS_AURA = 1;
 
-    // --- The Market -----------------------------------------------------------------------------
+    // --- The Agora (the market) -------------------------------------------------------------------
 
-    /** The player's day on which the Market opens; the day of registering is day 1. */
+    /** The player's day on which the Agora (the market) opens; the day of registering is day 1. */
     public static final int MARKET_OPENS_ON_DAY = 3;
 }
