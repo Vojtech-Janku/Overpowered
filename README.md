@@ -10,8 +10,11 @@ stats level up, style earns **Aura**, and a guild of friends fights a weekly rai
 Built with **Java 25, Spring Boot 4, PostgreSQL 18, Flyway, Docker and Testcontainers**, with a
 plain-JavaScript installable web app as the frontend.
 
-**Status:** the MVP is playable end to end, and CI is green. Still to come: a seeded demo user,
-screenshots, an architecture diagram and a query-performance write-up (see [Roadmap](#roadmap)).
+<p>
+  <img src="docs/screenshots/register.png" width="32%" alt="Registration: a username, a password and a class">
+  <img src="docs/screenshots/status.png" width="32%" alt="The status window: aura, stats and today's habits">
+  <img src="docs/screenshots/guild.png" width="32%" alt="The guild page: the weekly boss and the aura leaderboard">
+</p>
 
 ## What you can do
 
@@ -42,7 +45,11 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open <http://localhost:8080> and register.
+Open <http://localhost:8080> and log in as **`demo`** with the password **`demo123`**: a player
+with two weeks of history, a guild, and today's habits left for you to check off. Or register
+your own.
+
+The demo players come from the `demo` Spring profile, which only `compose.yaml` switches on.
 
 ## Develop
 
@@ -55,10 +62,16 @@ Needs JDK 25 and Docker (Testcontainers starts Postgres for the tests).
 
 The first build downloads the Chromium that the end-to-end tests drive (`playwrightInstall`).
 
+While the app runs, **Swagger UI** documents the API at <http://localhost:8080/swagger-ui.html>.
+The docs are public, the API is not: log in to the app first, then "Try it out" works for the
+`GET` requests. The others also need a CSRF token, from `GET /api/auth/csrf`.
+
+`./gradlew screenshots` retakes the pictures above.
+
 ## The engineering stories
 
 The domain is small on purpose, so the interesting part is how the backend stays correct under
-retries, concurrency and time zones. Each story has, or will have, a test that proves it.
+retries, concurrency and time zones.
 
 ### 1. Idempotent submission
 
@@ -68,11 +81,19 @@ A phone on a bad connection retries, and a player double-taps. Every activity ca
 a no-op: the server answers `200` with the original activity instead of `201`, and XP is paid
 once. It's the same idea as the `Idempotency-Key` header in payment APIs.
 
-- Code: `activity/ActivityService.java`; the client half is the "Log activity" form in
-  `static/index.html`, which keeps the id until the server confirms it.
-- Tests: `ActivityFlowIntegrationTest.repeatedRequestReturnsTheOriginalAndGivesXpOnce`,
-  `RaidHitIntegrationTest.aRetriedActivityDoesNotHitTwice`.
-- In progress: a test of two identical requests racing in parallel.
+Two identical requests at the same moment would both find nothing and both insert. So logging
+an activity first locks the player's row (`SELECT ... FOR UPDATE`): the second request waits for
+the first to commit, and then finds its activity.
+
+- Code: [`ActivityService`](src/main/java/io/github/vojtechjanku/overpowered/activity/ActivityService.java);
+  the client half is the "Log activity" form in
+  [`index.html`](src/main/resources/static/index.html), which keeps the id until the server
+  confirms it.
+- Tests: a retry returns the original and pays once in
+  [`ActivityFlowIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/activity/ActivityFlowIntegrationTest.java),
+  and hits the boss once in
+  [`RaidHitIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/guild/RaidHitIntegrationTest.java).
+- In progress: a test of identical requests racing in parallel.
 
 ### 2. Atomic raid damage
 
@@ -89,10 +110,10 @@ The row lock serialises concurrent hits, and only the one statement that takes t
 `0` come back, so exactly one hit gets the killing blow and its Aura. A partial unique index
 (one `killing_blow` row per raid) makes a second one impossible to save.
 
-- Code: `guild/RaidService.java`.
-- Tests: `RaidHitIntegrationTest` (damage per activity, retries, taps).
-- In progress: the concurrency test, N threads hitting at once and asserting the final HP and
-  exactly one killing blow.
+- Code: [`RaidService`](src/main/java/io/github/vojtechjanku/overpowered/guild/RaidService.java).
+- Tests: [`RaidConcurrencyIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/guild/RaidConcurrencyIntegrationTest.java)
+  has eight players hit at once. No damage is lost, and a boss that dies takes exactly one
+  killing blow.
 
 ### 3. Timezone-correct daily reset
 
@@ -101,9 +122,13 @@ their local date and closes the day that ended: Aura for a perfect day, Aura los
 one. `UNIQUE (habit_id, period_start)` and a unique key on period-based Aura events make reruns
 harmless, so the job can run every 15 minutes. Time comes from an injected `Clock`.
 
-- Code: `habit/DailyResetJob.java`, `habit/HabitService.java`, `config/TimeConfig.java`.
-- Tests: the generator and completion in `HabitFlowIntegrationTest`, per-habit streaks in
-  `StreakIntegrationTest`.
+- Code: [`DailyResetJob`](src/main/java/io/github/vojtechjanku/overpowered/habit/DailyResetJob.java),
+  [`HabitService`](src/main/java/io/github/vojtechjanku/overpowered/habit/HabitService.java),
+  [`TimeConfig`](src/main/java/io/github/vojtechjanku/overpowered/config/TimeConfig.java).
+- Tests: creating and completing habits in
+  [`HabitFlowIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/habit/HabitFlowIntegrationTest.java),
+  streaks in
+  [`StreakIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/habit/StreakIntegrationTest.java).
 - In progress: tests with fixed clocks around midnight in two time zones.
 
 ### 4. Server-authoritative XP
@@ -114,16 +139,73 @@ submitted at all, and the frontend never computes a number: after every action i
 server for the status again. Levels and totals are derived from an append-only `xp_event`
 ledger, never stored twice.
 
-- Code: `activity/ActivityService.java`, `progression/`.
-- Tests: the caps in `ActivityFlowIntegrationTest`, the level curve in `LevelCurveTest`.
+- Code: [`ActivityService`](src/main/java/io/github/vojtechjanku/overpowered/activity/ActivityService.java),
+  [`StatusService`](src/main/java/io/github/vojtechjanku/overpowered/progression/StatusService.java),
+  [`LevelCurve`](src/main/java/io/github/vojtechjanku/overpowered/progression/LevelCurve.java).
+- Tests: the caps in
+  [`ActivityFlowIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/activity/ActivityFlowIntegrationTest.java),
+  the level curve in
+  [`LevelCurveTest`](src/test/java/io/github/vojtechjanku/overpowered/progression/LevelCurveTest.java).
 
 ### End to end
 
 Two Playwright tests drive a real Chromium against the app on a random port:
-`SixtySecondsEndToEndTest` walks the zero-setup path, and `GuildRaidEndToEndTest` has two
-players form a guild, with one player's habit showing up as damage on the other's screen.
+[`SixtySecondsEndToEndTest`](src/test/java/io/github/vojtechjanku/overpowered/e2e/SixtySecondsEndToEndTest.java)
+walks the zero-setup path, and
+[`GuildRaidEndToEndTest`](src/test/java/io/github/vojtechjanku/overpowered/e2e/GuildRaidEndToEndTest.java)
+has two players form a guild, with one player's habit showing up as damage on the other's screen.
+
+## Performance: one index
+
+The status window adds up a player's XP from the ledger every time it opens. To see how that
+holds up, [`perf/seed.sql`](perf/seed.sql) creates 2,000 players with 500 XP events each, a
+million rows. `EXPLAIN (ANALYZE, BUFFERS)` on the status query for one of those players:
+
+| | Before | After |
+| --- | --- | --- |
+| How it reads `xp_event` | `Parallel Seq Scan` | `Index Only Scan` |
+| Rows read and thrown away | about 1,000,000 | 0 |
+| 8 KB pages, whole query | 10,316 | **10** |
+| Execution time, on a laptop | 42 ms | **4.7 ms** |
+
+No index started with `user_id`, so finding 500 rows meant reading the whole table. (Postgres
+doesn't index a foreign key by itself.) The fix is one index, in
+[`V6`](src/main/resources/db/migration/V6__xp_event_user_stat_index.sql):
+
+```sql
+CREATE INDEX xp_event_user_stat ON xp_event (user_id, stat) INCLUDE (amount);
+```
+
+- **`user_id` first** puts one player's events side by side.
+- **`stat` second** also suits the leaderboard, which reads only the `AURA` events.
+- **`INCLUDE (amount)`** puts everything the query needs into the index, so Postgres doesn't
+  visit the table at all (`Heap Fetches: 0`).
+
+The price is some disk space and one more index entry for every XP event written.
 
 ## How it is put together
+
+```mermaid
+flowchart TB
+    subgraph browser["Browser"]
+        pages["Pages in plain JavaScript<br/>+ service worker"]
+    end
+    subgraph app["Spring Boot"]
+        security["Security filter chain<br/>session, CSRF"]
+        controllers["Controllers<br/>JSON API"]
+        services["Services<br/>the rules and the transactions"]
+        data["JPA for CRUD<br/>JdbcClient for SQL"]
+        jobs["Scheduled jobs<br/>daily reset, weekly raid"]
+        clock["Clock"]
+    end
+    db[("PostgreSQL")]
+    flyway["Flyway migrations"]
+
+    pages -->|"HTTP"| security --> controllers --> services --> data --> db
+    jobs --> services
+    clock -.->|"now"| services
+    flyway -.->|"owns the schema"| db
+```
 
 | Piece | Where | Why |
 | --- | --- | --- |
@@ -141,10 +223,5 @@ players form a guild, with one player's habit showing up as damage on the other'
 
 ## Roadmap
 
-- A seeded demo user, so `docker compose up` shows a lived-in account right away.
-- The open tests above: the parallel retry (story 1), the raid concurrency test (story 2) and
-  the midnight clock tests (story 3).
-- Performance: generate about a million XP events, run `EXPLAIN ANALYZE` on the status query,
-  add the right index, and document the before and after here.
-- OpenAPI docs (Swagger UI), screenshots and an architecture diagram.
+- The two open tests above: the parallel retry (story 1) and the midnight clocks (story 3).
 - Later: one-time quests, weekly habits, and guild notifications.
