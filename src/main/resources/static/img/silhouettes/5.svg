@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">
+  <title>Caped</title>
+  <g fill="#0b0c12" stroke="#0b0c12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M74 70 C56 140 34 210 14 272 L104 280 L126 70 Z"/>
+    <circle cx="102" cy="40" r="17"/>
+    <rect x="95" y="52" width="14" height="18" stroke="none"/>
+    <path d="M72 72 Q102 64 132 72 L126 150 Q102 156 78 150 Z"/>
+    <path d="M78 146 L126 146 L130 170 L74 170 Z"/>
+    <path d="M129 78 L148 120 L126 146" fill="none" stroke-width="15"/>
+    <path d="M89 166 L84 226 L78 280" fill="none" stroke-width="18"/>
+    <path d="M115 166 L122 226 L128 280" fill="none" stroke-width="18"/>
+    <ellipse cx="74" cy="286" rx="12" ry="6"/>
+    <ellipse cx="132" cy="286" rx="12" ry="6"/>
+  </g></svg>

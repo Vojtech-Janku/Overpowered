@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">
+  <title>Robed</title>
+  <g fill="#0b0c12" stroke="#0b0c12" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="100" cy="40" r="16"/>
+    <rect x="93" y="50" width="14" height="18" stroke="none"/>
+    <path d="M76 66 Q100 58 124 66 L134 124 L152 288 L48 288 L66 124 Z"/>
+    <path d="M78 70 Q60 112 52 150 L36 200 Q58 208 80 196 L88 118 Z" stroke-width="4"/>
+    <path d="M122 70 Q140 112 148 150 L164 200 Q142 208 120 196 L112 118 Z" stroke-width="4"/>
+  </g></svg>

@@ -1,0 +1,218 @@
+// The avatar on the Aura Farm: a placeholder silhouette until a real avatar is generated, the
+// class's aura around it, and the gilded cracks over its armour.
+//
+// Spec, Aura: "Aura shows directly on your avatar: brighter flames around a Fighter, more
+// rotating magic circles around a Sorcerer, cool illusions around a Bard." The effect is
+// pure CSS animation (app.css, section Avatar); prefers-reduced-motion stops it but keeps it.
+//
+// Cracks: every fall is a crack in the armour, every reflection fills one with gold.
+
+import { el } from "/js/ui.js";
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/**
+ * How strong the aura looks, from 0 to 1. Logarithmic, so the first days show a change and a
+ * veteran still has room to grow: Aura 10 is 0.35, 37 is 0.53, 100 is 0.67, 1000 and more 1.
+ */
+export function auraPower(aura) {
+  return Math.min(1, Math.log10(1 + Math.max(0, aura)) / 3);
+}
+
+/**
+ * Where the armour is on each silhouette, in the 200 x 300 viewBox the silhouette SVGs share.
+ * The cracks are drawn inside this box, then clipped to the figure's outline.
+ */
+const TORSO = {
+  1: { x: 78, y: 76, w: 44, h: 72 },
+  2: { x: 76, y: 76, w: 48, h: 72 },
+  3: { x: 76, y: 72, w: 48, h: 98 },
+  4: { x: 72, y: 80, w: 56, h: 100 },
+  5: { x: 80, y: 76, w: 44, h: 72 },
+  6: { x: 64, y: 80, w: 72, h: 76 },
+  7: { x: 87, y: 70, w: 26, h: 76 },
+  8: { x: 78, y: 130, w: 40, h: 62 },
+};
+
+/** Drawn at most; the caption still says the real number. */
+const MAX_CRACKS = 12;
+
+/** A small seeded random generator (mulberry32): the same crack looks the same on every load. */
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** One crack: a jagged line running down the armour, with a short branch. */
+function crackPath(box, rand) {
+  const clampX = (x) => Math.min(box.x + box.w, Math.max(box.x, x));
+  let x = box.x + box.w * (0.15 + rand() * 0.7);
+  let y = box.y + box.h * rand() * 0.45;
+  const points = [[x, y]];
+  const steps = 3 + Math.floor(rand() * 3);
+  for (let i = 0; i < steps; i++) {
+    x = clampX(x + (rand() - 0.5) * 16);
+    y = Math.min(box.y + box.h, y + 5 + rand() * 9);
+    points.push([x, y]);
+  }
+  const [bx, by] = points[1 + Math.floor(rand() * (points.length - 1))];
+  const side = rand() < 0.5 ? -1 : 1;
+  const branch = [[bx, by], [clampX(bx + side * (5 + rand() * 6)), by + 3 + rand() * 5],
+    [clampX(bx + side * (9 + rand() * 7)), by + 8 + rand() * 6]];
+  const line = (list) => list.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`).join(" ");
+  return `${line(points)} ${line(branch)}`;
+}
+
+function cracksLayer(silhouette, cracks, gilded) {
+  const box = TORSO[silhouette] ?? TORSO[1];
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 200 300");
+  svg.setAttribute("class", "cracks");
+  // Clipped to the figure, so a crack never runs off into the air.
+  svg.style.setProperty("--shape", `url("/img/silhouettes/${silhouette}.svg")`);
+  const shown = Math.min(cracks, MAX_CRACKS);
+  for (let i = 0; i < shown; i++) {
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", crackPath(box, seeded(silhouette * 1000 + i * 7919 + 1)));
+    path.setAttribute("class", i < gilded ? "crack gilded" : "crack");
+    svg.append(path);
+  }
+  return svg;
+}
+
+/** A random number from {@code rand} between lo and hi, rounded for a tidy style attribute. */
+const between = (rand, lo, hi) => Math.round((lo + rand() * (hi - lo)) * 100) / 100;
+
+/** Fighter: flames rising around the figure, taller and brighter with Aura, and embers. */
+function flames(power, rand) {
+  const count = 5 + Math.round(power * 8);
+  const back = el("div", { className: "flames back" });
+  const front = el("div", { className: "flames front" });
+  for (let i = 0; i < count; i++) {
+    const x = 18 + (64 * i) / (count - 1);
+    const centre = 1 - Math.abs(x - 50) / 50; // taller in the middle
+    const height = (14 + power * 50) * (0.6 + centre * 0.55) * between(rand, 0.8, 1.15);
+    back.append(el("span", {
+      className: "flame",
+      style: `--x:${x}%;--h:${height.toFixed(1)}%;--w:${between(rand, 16, 24)}%;` +
+        `--d:${between(rand, -1.5, 0)}s;--s:${between(rand, 0.7, 1.4)}s`,
+    }));
+  }
+  for (let i = 0; i < Math.ceil(count / 2); i++) {
+    front.append(el("span", {
+      className: "flame",
+      style: `--x:${between(rand, 22, 78)}%;--h:${(10 + power * 16).toFixed(1)}%;--w:${between(rand, 10, 15)}%;` +
+        `--d:${between(rand, -1.5, 0)}s;--s:${between(rand, 0.6, 1.1)}s`,
+    }));
+  }
+  const embers = el("div", { className: "embers" });
+  for (let i = 0; i < 3 + Math.round(power * 14); i++) {
+    embers.append(el("span", {
+      className: "ember",
+      style: `--x:${between(rand, 15, 85)}%;--d:${between(rand, -4, 0)}s;--s:${between(rand, 2.5, 4.5)}s`,
+    }));
+  }
+  return { behind: [back, embers], inFront: [front] };
+}
+
+/** One magic circle: rings, a ring of ticks and a star of {@code points} points (an odd number). */
+function magicCircle(points) {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "-50 -50 100 100");
+  const add = (tag, attrs) => {
+    const node = document.createElementNS(SVG, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    svg.append(node);
+  };
+  add("circle", { r: 48, class: "ring" });
+  add("circle", { r: 43, class: "ticks" });
+  add("circle", { r: 36, class: "ring thin" });
+  // A star polygon {points/2}: every vertex joined to the next but one. With an odd number of
+  // points that visits every vertex in one closed line.
+  const step = 2;
+  const vertex = (i) => {
+    const angle = (i * 2 * Math.PI) / points - Math.PI / 2;
+    return `${(36 * Math.cos(angle)).toFixed(2)},${(36 * Math.sin(angle)).toFixed(2)}`;
+  };
+  const order = [];
+  for (let i = 0, k = 0; i < points; i++, k = (k + step) % points) order.push(vertex(k));
+  add("polygon", { points: order.join(" "), class: "star" });
+  add("circle", { r: 14, class: "ring thin" });
+  return svg;
+}
+
+/** Sorcerer: rotating magic circles, one more for every step of Aura, and one on the ground. */
+function circles(power) {
+  const count = 1 + Math.round(power * 4);
+  const halo = el("div", { className: "circles" });
+  for (let i = 0; i < count; i++) {
+    const ring = el("div", {
+      className: "circle",
+      style: `--size:${42 + i * 20}%;--s:${14 + i * 6}s;--dir:${i % 2 ? "reverse" : "normal"}`,
+    });
+    ring.append(magicCircle(5 + 2 * i));
+    halo.append(ring);
+  }
+  const ground = el("div", { className: "ground" });
+  ground.append(magicCircle(5 + 2 * count));
+  return { behind: [halo], inFront: [ground] };
+}
+
+/** Bard: illusions of the figure drifting at its sides, more of them with Aura, and prisms. */
+function illusions(power, silhouette, rand) {
+  const count = 1 + Math.floor(power * 2.5);
+  const layer = el("div", { className: "illusions" });
+  for (let i = 1; i <= count; i++) {
+    for (const side of [-1, 1]) {
+      layer.append(el("div", {
+        className: "illusion",
+        dataset: { side },
+        style: `--shape:url("/img/silhouettes/${silhouette}.svg");--off:${side * (10 + i * 12)}%;` +
+          `--o:${(0.5 / i).toFixed(2)};--d:${between(rand, -6, 0)}s;--s:${between(rand, 5, 8)}s`,
+      }));
+    }
+  }
+  const prisms = el("div", { className: "prisms" });
+  for (let i = 0; i < 4 + Math.round(power * 10); i++) {
+    prisms.append(el("span", {
+      className: "prism",
+      style: `--x:${between(rand, 8, 92)}%;--y:${between(rand, 10, 85)}%;` +
+        `--d:${between(rand, -6, 0)}s;--s:${between(rand, 4, 7)}s;--z:${between(rand, 0.6, 1.4)}`,
+    }));
+  }
+  return { behind: [layer, prisms], inFront: [] };
+}
+
+/**
+ * The avatar stage for a status: { classCode, silhouette, aura, cracks, gilded }.
+ * {@code label} is what a screen reader hears instead of the picture.
+ */
+export function avatarStage({ classCode, silhouette, aura, cracks, gilded }, label) {
+  const power = auraPower(aura);
+  const rand = seeded(silhouette * 31 + 7);
+  const effect = classCode === "SORCERER" ? circles(power)
+    : classCode === "BARD" ? illusions(power, silhouette, rand)
+    : flames(power, rand);
+
+  const body = el("div", { className: "body" },
+    el("img", { className: "figure", src: `/img/silhouettes/${silhouette}.svg`, alt: "" }));
+  body.append(cracksLayer(silhouette, cracks, gilded));
+
+  return el("div", {
+    className: "avatar",
+    role: "img",
+    ariaLabel: label,
+    dataset: { class: classCode },
+    style: `--power:${power.toFixed(2)}`,
+  },
+  el("div", { className: "glow", ariaHidden: "true" }),
+  el("div", { className: "fx", ariaHidden: "true" }, effect.behind),
+  body,
+  el("div", { className: "fx front", ariaHidden: "true" }, effect.inFront));
+}
