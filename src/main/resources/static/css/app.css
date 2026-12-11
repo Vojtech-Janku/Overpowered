@@ -71,7 +71,7 @@ body::after {
 /* The Agora's art is a bright day, so its veil is darker, for the text on top. */
 body[data-place="agora"]::after {
   background:
-    linear-gradient(180deg, rgba(5, 6, 10, 0.4) 0%, rgba(5, 6, 10, 0.62) 35%, rgba(5, 6, 10, 0.85) 100%);
+    linear-gradient(180deg, rgba(5, 6, 10, 0.25) 0%, rgba(5, 6, 10, 0.5) 35%, rgba(5, 6, 10, 0.8) 100%);
 }
 
 a { color: var(--accent); }
