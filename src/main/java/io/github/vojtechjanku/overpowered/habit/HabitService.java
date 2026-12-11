@@ -141,12 +141,22 @@ public class HabitService {
         generateFor(userId, today);
     }
 
-    /** Switching off keeps today's instance; the generator skips the habit from tomorrow. */
+    /**
+     * Switching off keeps today's instance; the generator skips the habit from tomorrow.
+     * Switching on puts the habit on today's list at once, without waiting for the daily reset.
+     */
     @Transactional
     public Habit setActive(Long userId, Long habitId, boolean active) {
         Habit habit = habits.findById(habitId).filter(h -> h.getUserId().equals(userId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit"));
-        habit.setActive(active); // dirty checking writes it on commit, no save needed
+        habit.setActive(active);
+        if (active) {
+            // Dirty checking would write the change only on commit, and the generator's SQL runs
+            // before that: without the flush it would still see the habit as switched off.
+            habits.flush();
+            LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
+            generateFor(userId, today);
+        }
         return habit;
     }
 
