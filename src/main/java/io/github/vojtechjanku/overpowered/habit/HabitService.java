@@ -290,6 +290,9 @@ public class HabitService {
 
     @Transactional
     public void rollOver(Long userId) {
+        // The same lock a completion takes: one still running from before midnight finishes
+        // first, so the day is judged with it, not against it.
+        playerLock.lock(userId);
         LocalDate today = users.findById(userId).orElseThrow().today(clock);
         LocalDate yesterday = today.minusDays(1);
         OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);

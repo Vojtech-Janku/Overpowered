@@ -28,6 +28,12 @@ public final class Rewards {
 
     /** Quests that pay per player's day; later ones still complete, but pay nothing and do not hit. */
     public static final int PAID_QUESTS_PER_DAY = 10;
+    /**
+     * Habits that pay per player's day; later ones still complete, but pay nothing and do not
+     * hit. Without it, switching a habit off and creating a new one would add a paid habit to
+     * today's list again and again.
+     */
+    public static final int PAID_HABITS_PER_DAY = 10;
     /** Most habits a player can have switched on at once. */
     public static final int MAX_ACTIVE_HABITS = 10;
     /** Most quests a player can have open at once. */
@@ -65,7 +71,7 @@ public final class Rewards {
     public static final int FLEX_AURA = 2;
     /** Flexes that pay Aura per player's day; later ones are posted but pay nothing. */
     public static final int PAID_FLEXES_PER_DAY = 3;
-    /** Aura for a flex's author per kudos from a guildmate. */
+    /** Aura for a flex's author per kudos from a guildmate, only on a flex that earned Aura itself. */
     public static final int KUDOS_AURA = 1;
 
     // --- The Market -----------------------------------------------------------------------------

@@ -138,6 +138,7 @@ public class FlexService {
                     SELECT f.user_id, 'AURA', :amount, 'KUDOS', f.id, :giverId, :now
                     FROM flex f
                     WHERE f.id = :flexId
+                      AND EXISTS (SELECT 1 FROM xp_event p WHERE p.flex_id = f.id AND p.source = 'FLEX')
                     """)
                     .param("amount", Rewards.KUDOS_AURA)
                     .param("giverId", userId)

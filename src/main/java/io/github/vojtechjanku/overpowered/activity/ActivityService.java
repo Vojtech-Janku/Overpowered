@@ -148,8 +148,10 @@ public class ActivityService {
         int dexBonus = levelOf(before.dexterity()) / Rewards.DEX_LEVELS_PER_BONUS_GOLD;
         Difficulty difficulty = completion.difficulty();
         return switch (completion.kind()) {
-            case HABIT -> new Pay(difficulty.xpFor(completion.stats()), difficulty.gold() + dexBonus, 0);
-            case QUEST -> questsOn(userId, completion.day()) < Rewards.PAID_QUESTS_PER_DAY
+            case HABIT -> doneOn(userId, ActivityKind.HABIT, completion.day()) < Rewards.PAID_HABITS_PER_DAY
+                    ? new Pay(difficulty.xpFor(completion.stats()), difficulty.gold() + dexBonus, 0)
+                    : Pay.NOTHING;
+            case QUEST -> doneOn(userId, ActivityKind.QUEST, completion.day()) < Rewards.PAID_QUESTS_PER_DAY
                     ? new Pay(difficulty.xpFor(completion.stats()), difficulty.gold() + dexBonus, 0)
                     : Pay.NOTHING;
             case MISSION -> new Pay(List.of(new StatXp(completion.stats().iterator().next(), Rewards.MISSION_XP)),
@@ -159,10 +161,11 @@ public class ActivityService {
         };
     }
 
-    /** Quests already done on the player's day. Under the player's lock, so two can't both be the 10th. */
-    private int questsOn(long userId, LocalDate day) {
-        return jdbc.sql("SELECT COUNT(*) FROM activity WHERE user_id = :userId AND kind = 'QUEST' AND day = :day")
+    /** Habits or quests already done on the player's day. Under the player's lock, so two can't both be the 10th. */
+    private int doneOn(long userId, ActivityKind kind, LocalDate day) {
+        return jdbc.sql("SELECT COUNT(*) FROM activity WHERE user_id = :userId AND kind = :kind AND day = :day")
                 .param("userId", userId)
+                .param("kind", kind.name())
                 .param("day", day)
                 .query(Integer.class)
                 .single();

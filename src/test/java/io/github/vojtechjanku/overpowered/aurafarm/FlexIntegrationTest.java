@@ -119,6 +119,22 @@ class FlexIntegrationTest {
     }
 
     @Test
+    void kudosOnAFlexThatEarnedNoAuraPaysNoAuraEither() throws Exception {
+        var author = players.register("FIGHTER");
+        var mate = players.register("BARD");
+        players.newGuild(author, mate);
+        for (int i = 1; i <= 3; i++) {
+            flex(author, "Paid " + i);
+        }
+        long unpaid = flex(author, "Over the day's limit");
+
+        kudos(mate, unpaid).andExpect(status().isOk()).andExpect(jsonPath("$.kudos").value(1));
+
+        // Without this, two friends could farm Aura with hundreds of unpaid flexes.
+        assertThat(players.totalXp(author, "AURA")).isEqualTo(3 * 2);
+    }
+
+    @Test
     void kudosOnYourOwnFlexIsRefused() throws Exception {
         var author = players.register("FIGHTER");
         long flexId = flex(author, "Look at me");
