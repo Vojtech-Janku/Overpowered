@@ -1,174 +1,436 @@
+/* Overpowered: one stylesheet for every page. No framework, no build step.
+ *
+ * Every page is a place of the spec. <body data-place="..."> picks the place's concept art and
+ * accent colour; the art sits behind a dark veil, and the content sits on translucent panels.
+ * One column on phones, two from 900px. */
+
 :root {
   color-scheme: dark;
-  --bg: #070b14;
-  --panel: rgba(14, 26, 48, 0.88);
-  --edge: #3fa9f5;
-  --glow: rgba(63, 169, 245, 0.35);
-  --text: #dbe9ff;
-  --muted: #8aa4c8;
-  --danger: #ff6b7a;
-  --ok: #5ee6a8;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg: #06070b;
+  --text: #efe9de;
+  --muted: #aaa49a;
+  --line: rgba(255, 255, 255, 0.13);
+  --line-strong: rgba(255, 255, 255, 0.24);
+  --panel: rgba(11, 11, 17, 0.68);
+  --panel-solid: rgba(9, 9, 14, 0.9);
+  --field: rgba(0, 0, 0, 0.38);
+  --accent: #e9a948;
+  --accent-ink: #160f04;
+  --gold: #f2c14e;
+  --aura: #cfb3ff;
+  --ok: #7ad9a1;
+  --danger: #ff8080;
+  --hp: #d9534f;
+  --radius: 12px;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --stat-STR: #ff9466;
+  --stat-INT: #7fbcff;
+  --stat-CHA: #ff8fcf;
+  --stat-DEX: #82e3ab;
+  --stat-TEN: #e8c66f;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.45;
 }
+
+/* The places: their art and accent. */
+body[data-place="dungeon"] { --art: url("/img/places/dungeon.jpg"); --accent: #e9a948; --art-pos: 50% 40%; }
+body[data-place="aura-farm"] { --art: url("/img/places/aura-farm.jpg"); --accent: #bc9bff; --art-pos: 50% 30%; }
+body[data-place="agora"] { --art: url("/img/places/agora.webp"); --accent: #e3c46c; --art-pos: 50% 35%; }
+body[data-place="monastery"] { --art: url("/img/places/monastery.webp"); --accent: #bfcadb; --art-pos: 70% 40%; }
 
 * { box-sizing: border-box; }
 
+html { background: var(--bg); }
+
+/* No background on body: it would paint over the art layers below (z-index -1). */
 body {
   margin: 0;
   min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: radial-gradient(ellipse at top, #10203d 0%, var(--bg) 70%);
+  min-height: 100dvh;
   color: var(--text);
+  overflow-x: hidden;
 }
 
-.window {
-  width: min(100%, 380px);
-  padding: 24px;
-  background: var(--panel);
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-  box-shadow: 0 0 24px var(--glow), inset 0 0 12px var(--glow);
+/* The art and the veil are fixed layers behind everything; a fixed pseudo-element instead of
+   background-attachment: fixed, which iOS Safari ignores. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+body::before {
+  background: var(--art, none) var(--art-pos, center) / cover no-repeat, var(--bg);
+}
+body::after {
+  background:
+    linear-gradient(180deg, rgba(5, 6, 10, 0.12) 0%, rgba(5, 6, 10, 0.45) 35%, rgba(5, 6, 10, 0.78) 100%);
+}
+/* The Agora's art is a bright day, so its veil is darker, for the text on top. */
+body[data-place="agora"]::after {
+  background:
+    linear-gradient(180deg, rgba(5, 6, 10, 0.25) 0%, rgba(5, 6, 10, 0.5) 35%, rgba(5, 6, 10, 0.8) 100%);
 }
 
-.window h1 {
-  margin: 0 0 4px;
-  font-size: 1rem;
-  letter-spacing: 0.3em;
-  text-align: center;
-  text-transform: uppercase;
+a { color: var(--accent); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.window .subtitle {
-  margin: 0 0 20px;
-  color: var(--muted);
-  font-size: 0.85rem;
-  text-align: center;
-}
+/* ---- Forms and buttons ---- */
 
 form { display: grid; gap: 14px; }
 
 label { display: grid; gap: 6px; font-size: 0.85rem; color: var(--muted); }
 
-input, select {
+input, select, textarea {
+  width: 100%;
+  min-width: 0;
   padding: 10px 12px;
   font: inherit;
   color: var(--text);
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid #284a73;
-  border-radius: 4px;
+  background: var(--field);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
 }
+textarea { resize: vertical; min-height: 4.5em; }
+input::placeholder, textarea::placeholder { color: #8d887f; }
 
-input:focus, select:focus { outline: none; border-color: var(--edge); box-shadow: 0 0 8px var(--glow); }
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
 
 button {
-  padding: 10px 12px;
+  padding: 10px 14px;
   font: inherit;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--bg);
-  background: var(--edge);
-  border: none;
-  border-radius: 4px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 1px solid transparent;
+  border-radius: 8px;
   cursor: pointer;
 }
+button:hover { filter: brightness(1.12); }
+button:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+button:disabled { opacity: 0.5; cursor: default; filter: none; }
 
-button:hover { filter: brightness(1.15); }
+button.ghost {
+  color: var(--text);
+  background: transparent;
+  border-color: var(--line-strong);
+}
+button.small { padding: 6px 12px; font-size: 0.85rem; }
+button.icon { width: 34px; padding: 6px 0; font-size: 1.1rem; line-height: 1; }
 
-.alt { margin: 18px 0 0; font-size: 0.85rem; text-align: center; color: var(--muted); }
+button.link {
+  padding: 0;
+  color: var(--accent);
+  background: none;
+  border: none;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-decoration: underline;
+}
 
-a { color: var(--edge); }
+button.danger {
+  width: 100%;
+  margin-top: 18px;
+  color: var(--danger);
+  background: transparent;
+  border-color: var(--danger);
+}
 
-[data-message] { margin: 0 0 14px; font-size: 0.9rem; text-align: center; }
+[data-message] { margin: 0 0 14px; font-size: 0.9rem; }
 [data-message][data-kind="error"] { color: var(--danger); }
 [data-message][data-kind="ok"] { color: var(--ok); }
+
+.empty { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.muted { color: var(--muted); }
+
+/* ---- Log in and register: one centred window over the Dungeon art ---- */
+
+body.auth { display: grid; place-items: center; padding: 16px; }
+
+.window {
+  width: min(100%, 400px);
+  padding: 26px 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.window h1 {
+  margin: 0 0 4px;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.window .subtitle { margin: 0 0 20px; color: var(--muted); font-size: 0.9rem; text-align: center; }
+.window [data-message] { text-align: center; }
+.alt { margin: 18px 0 0; font-size: 0.9rem; text-align: center; color: var(--muted); }
+
+fieldset.classes { margin: 0; padding: 0; border: none; display: grid; gap: 6px; min-width: 0; }
+fieldset.classes legend { padding: 0; margin-bottom: 6px; font-size: 0.85rem; color: var(--muted); }
 
 .picklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 
 .pick {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
-  padding: 10px 12px;
+  padding: 12px;
   color: var(--text);
-  border: 1px solid #284a73;
-  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
   cursor: pointer;
 }
-
-.pick:has(input:checked) { border-color: var(--edge); box-shadow: 0 0 8px var(--glow); }
-.pick input { margin-top: 3px; accent-color: var(--edge); }
-.pick span { display: grid; gap: 2px; }
-.pick small { color: var(--muted); }
-
-button:disabled { opacity: 0.5; cursor: default; filter: none; }
-
-/* Logged-in pages: status, habits, guild. */
-
-.window.wide { width: min(100%, 460px); }
-
-.window h2 {
-  margin: 22px 0 10px;
-  font-size: 0.75rem;
-  letter-spacing: 0.25em;
-  text-transform: uppercase;
-  color: var(--edge);
+.pick:has(input:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, rgba(0, 0, 0, 0.3));
 }
+.pick input { width: auto; margin-top: 4px; accent-color: var(--accent); }
+.pick > span { display: grid; gap: 4px; }
+.pick strong { font-family: var(--serif); font-size: 1.05rem; letter-spacing: 0.04em; }
+.pick small { color: var(--muted); font-size: 0.85rem; }
+.pick .main-stat { display: flex; gap: 6px; align-items: center; font-size: 0.78rem; color: var(--muted); }
 
-.window h3 { margin: 14px 0 8px; font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+/* ---- The top bar: the places, Aura, gold, logout ---- */
 
-.nav {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  margin: -8px 0 18px;
-  font-size: 0.85rem;
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(6, 7, 11, 0.74);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
-.nav a { text-decoration: none; color: var(--muted); }
-.nav a[aria-current="page"] { color: var(--edge); }
-.nav .logout { margin-left: auto; display: block; }
-
-button.link {
-  padding: 0;
-  background: none;
-  color: var(--edge);
-  font-weight: 400;
-  letter-spacing: normal;
-  text-transform: none;
-  text-decoration: underline;
-}
-
-button.danger { margin-top: 24px; width: 100%; background: transparent; color: var(--danger); border: 1px solid var(--danger); }
-
-.aura { display: grid; justify-items: center; margin: 4px 0 8px; }
-.aura .label { font-size: 0.75rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
-.aura strong { font-size: 2.6rem; line-height: 1.1; color: var(--edge); text-shadow: 0 0 16px var(--glow); }
-
-.stat {
+.topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 8px 16px;
   display: grid;
-  grid-template-columns: 3.5em 3.5em 1fr;
-  gap: 2px 8px;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "brand places purse";
+  gap: 6px 16px;
   align-items: center;
-  margin: 6px 0;
-  font-size: 0.85rem;
 }
-.stat .code { font-weight: 700; letter-spacing: 0.1em; }
-.stat small { grid-column: 3; color: var(--muted); font-size: 0.75rem; }
+.brand {
+  grid-area: brand;
+  font-family: var(--serif);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--text);
+}
+.places { grid-area: places; display: flex; gap: 4px; justify-content: center; min-width: 0; }
+.places a {
+  position: relative;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  text-align: center;
+  text-decoration: none;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.places a:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.places a[aria-current="page"] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.places .marker {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e8edf5;
+  box-shadow: 0 0 6px rgba(232, 237, 245, 0.8);
+}
+/* A small padlock beside a place that is not open yet. */
+.places a.locked { color: var(--muted, #9aa3b2); }
+.places .lock {
+  display: inline-block;
+  width: 9px;
+  height: 11px;
+  margin-left: 5px;
+  vertical-align: -1px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 11'%3E%3Cpath d='M1.5 4.5V3a3 3 0 0 1 6 0v1.5H9V11H0V4.5zM3 4.5h3V3a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 11'%3E%3Cpath d='M1.5 4.5V3a3 3 0 0 1 6 0v1.5H9V11H0V4.5zM3 4.5h3V3a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.purse { grid-area: purse; display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.pill { display: inline-flex; gap: 5px; align-items: baseline; font-size: 0.9rem; white-space: nowrap; }
+.pill-label { font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.aura-pill strong { color: var(--aura); text-shadow: 0 0 10px rgba(207, 179, 255, 0.5); }
+.gold-pill strong { color: var(--gold); }
+.logout { display: block; }
+.logout button { font-size: 0.85rem; color: var(--muted); }
+
+@media (max-width: 760px) {
+  .topbar-inner {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "brand purse" "places places";
+    padding: 8px 12px 6px;
+  }
+  .places { justify-content: stretch; }
+  .places a { flex: 1 1 0; padding: 8px 2px; font-size: 0.84rem; }
+}
+@media (max-width: 400px) {
+  .brand { font-size: 0.78rem; letter-spacing: 0.12em; }
+  .purse { gap: 8px; }
+  .places a { font-size: 0.78rem; }
+}
+
+/* ---- A place: its title over the art, then the panels ---- */
+
+.place { max-width: 1120px; margin: 0 auto; padding: 0 16px 96px; }
+
+.place-head { padding: 44px 0 22px; }
+.place-head h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(1.9rem, 6vw, 2.8rem);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9), 0 0 30px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.place-head p { margin: 4px 0 0; color: #d6d0c5; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95); }
+
+.columns { display: flex; flex-direction: column; gap: 16px; }
+.col { display: contents; }
+
+@media (min-width: 900px) {
+  .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+}
+
+/* On phones the columns melt into one list; `order` puts the panels in phone order. */
+@media (max-width: 899px) {
+  [data-order="1"] { order: 1; }
+  [data-order="2"] { order: 2; }
+  [data-order="3"] { order: 3; }
+  [data-order="4"] { order: 4; }
+  [data-order="5"] { order: 5; }
+}
+
+.panel {
+  min-width: 0;
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.panel > h2, .panel summary h2, .panel-title {
+  margin: 0 0 12px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.panel h3 { margin: 16px 0 8px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+
+details.panel > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+}
+details.panel > summary::-webkit-details-marker { display: none; }
+details.panel > summary h2 { margin: 0; }
+details.panel > summary::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform 0.15s;
+}
+details.panel[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+details.panel[open] > summary { margin-bottom: 14px; }
+
+/* ---- Small pieces: chips, tags, bars, badges ---- */
+
+.chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.chip {
+  padding: 1px 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--chip, var(--text));
+  border: 1px solid color-mix(in srgb, var(--chip, var(--text)) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chip, var(--text)) 10%, transparent);
+}
+[data-stat="STR"] { --chip: var(--stat-STR); }
+[data-stat="INT"] { --chip: var(--stat-INT); }
+[data-stat="CHA"] { --chip: var(--stat-CHA); }
+[data-stat="DEX"] { --chip: var(--stat-DEX); }
+[data-stat="TEN"] { --chip: var(--stat-TEN); }
+
+.tag { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.tag[data-difficulty="MEDIUM"] { color: #d9c9a6; }
+.tag[data-difficulty="HARD"] { color: #ffb08a; }
+
+.meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 0.8rem; color: var(--muted); }
 
 progress {
   width: 100%;
   height: 8px;
   appearance: none;
-  border: 1px solid #284a73;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
   overflow: hidden;
 }
-progress::-webkit-progress-bar { background: rgba(0, 0, 0, 0.35); }
-progress::-webkit-progress-value { background: var(--edge); box-shadow: 0 0 8px var(--glow); }
-progress::-moz-progress-bar { background: var(--edge); }
+progress::-webkit-progress-bar { background: rgba(0, 0, 0, 0.4); }
+progress::-webkit-progress-value { background: var(--bar, var(--accent)); box-shadow: 0 0 8px var(--bar, var(--accent)); }
+progress::-moz-progress-bar { background: var(--bar, var(--accent)); }
+progress.hp { --bar: var(--hp); height: 12px; }
+
+.badge { flex: none; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.badge.done { color: var(--ok); }
+.badge.failed { color: var(--danger); }
+
+/* ---- Lists of rows ---- */
 
 .rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 
@@ -178,31 +440,600 @@ progress::-moz-progress-bar { background: var(--edge); }
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
-  border: 1px solid #284a73;
-  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
-.row > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.row small, .row-meta { color: var(--muted); font-size: 0.8rem; }
-.row[data-status="DONE"] { border-color: var(--ok); }
-.row.kill { border-color: var(--danger); }
-.row button { flex: none; padding: 8px 14px; }
-.row input[type="checkbox"] { flex: none; width: 20px; height: 20px; accent-color: var(--edge); }
+.row > .main { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.row .actions { display: flex; gap: 6px; flex: none; }
+.row[data-status="DONE"] { opacity: 0.72; }
+.row[data-status="DONE"] strong { text-decoration: line-through; text-decoration-color: var(--muted); }
 
-.badge { flex: none; font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; }
-.badge.done { color: var(--ok); }
-.badge.failed { color: var(--danger); }
+/* Today's habit: the whole row is the button, a big target for a thumb. */
+.task {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+button.task:hover { filter: none; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, rgba(0, 0, 0, 0.3)); }
+.task .check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+}
+button.task:hover .check { border-color: var(--accent); }
+.task .main { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.task strong { font-weight: 600; }
+.task[data-status="DONE"] .check {
+  border-color: var(--ok);
+  background: var(--ok) center / 14px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%23061008' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.task[data-status="DONE"] strong { text-decoration: line-through; text-decoration-color: var(--muted); color: var(--muted); }
+.task[data-status="FAILED"] .check { border-color: var(--danger); }
+.task .badge { margin-left: auto; }
 
-.empty { color: var(--muted); font-size: 0.85rem; }
+/* ---- The one-line add form ---- */
 
-.invite code { font-size: 1.05rem; letter-spacing: 0.15em; color: var(--text); }
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.quick-title { flex: 1 1 100%; display: block; }
+.quick .seg, .quick .toggles {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.quick .seg { border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.quick .toggles { gap: 4px; flex-wrap: wrap; }
+.quick fieldset label { position: relative; display: block; cursor: pointer; }
+.quick fieldset input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.quick fieldset span {
+  display: block;
+  padding: 7px 9px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.quick .seg label + label span { border-left: 1px solid var(--line-strong); }
+.quick .seg input:checked + span { color: var(--accent-ink); background: var(--accent); }
+.quick .toggles span {
+  padding: 7px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+.quick .toggles input:checked + span {
+  color: #0c0c10;
+  background: var(--chip);
+  border-color: var(--chip);
+}
+.quick fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.quick .add { margin-left: auto; padding: 8px 16px; }
+
+@media (min-width: 560px) {
+  .quick { flex-wrap: nowrap; }
+  .quick-title { flex: 1 1 auto; }
+  .quick .add { margin-left: 0; }
+}
+/* In a half-width column the form needs two lines again. */
+@media (min-width: 900px) {
+  .quick { flex-wrap: wrap; }
+  .quick-title { flex: 1 1 100%; }
+  .quick .add { margin-left: auto; }
+}
+
+/* ---- Dungeon ---- */
+
+.mission .head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.mission .kind {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.mission p.text { margin: 0 0 14px; font-family: var(--serif); font-size: 1.12rem; line-height: 1.45; }
+.mission .foot { display: flex; justify-content: flex-end; }
+
+.boss-name { margin: 0; font-family: var(--serif); font-size: 1.35rem; font-weight: 600; letter-spacing: 0.03em; }
+.boss-tagline { margin: 6px 0 10px; color: #cfc8bc; font-size: 0.92rem; font-style: italic; }
+.boss-vice { margin: 0 0 12px; font-size: 0.85rem; color: var(--muted); }
+.boss-vice strong { color: var(--text); font-weight: 600; }
+.hp-line { display: flex; justify-content: space-between; margin: 6px 0 0; font-size: 0.82rem; color: var(--muted); }
+.raid-status { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ok); }
+.hits .row { padding: 8px 12px; font-size: 0.9rem; }
+.hits .row.kill { border-color: var(--gold); box-shadow: 0 0 12px rgba(242, 193, 78, 0.25); }
+.hits small { color: var(--muted); }
+
+/* A switch: a checkbox with role="switch". */
+input[role="switch"] {
+  flex: none;
+  appearance: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+input[role="switch"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #cfcac0;
+  transition: transform 0.15s;
+}
+input[role="switch"]:checked { background: var(--accent); border-color: var(--accent); }
+input[role="switch"]:checked::before { transform: translateX(20px); background: #fff; }
+
+/* ---- Aura Farm ---- */
+
+.avatar {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  max-height: 520px;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse 60% 12% at 50% 93%, rgba(0, 0, 0, 0.55), transparent),
+    radial-gradient(ellipse at 50% 60%, rgba(255, 255, 255, 0.04), rgba(0, 0, 0, 0.45) 75%);
+  isolation: isolate;
+}
+.avatar .body {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  height: 80%;
+  aspect-ratio: 2 / 3;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.avatar .figure,
+.avatar .cracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.avatar .figure {
+  filter: drop-shadow(0 0 calc(2px + var(--power) * 9px) var(--rim, #fff));
+}
+.avatar .cracks {
+  -webkit-mask: var(--shape) center / 100% 100% no-repeat;
+  mask: var(--shape) center / 100% 100% no-repeat;
+}
+.crack {
+  fill: none;
+  stroke: rgba(150, 160, 185, 0.55);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.crack.gilded {
+  stroke: #ffd36a;
+  stroke-width: 2.2;
+  filter: drop-shadow(0 0 2px #ffb627);
+}
+.avatar .glow {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 90%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(calc(0.65 + var(--power) * 0.55));
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow-1) 0%, var(--glow-2) 40%, transparent 70%);
+  opacity: calc(0.3 + var(--power) * 0.7);
+  z-index: 0;
+}
+.avatar .fx { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.avatar .fx.front { z-index: 3; }
+
+.avatar[data-class="FIGHTER"] { --rim: #ff8a3d; --glow-1: rgba(255, 150, 60, 0.55); --glow-2: rgba(200, 60, 10, 0.25); }
+.avatar[data-class="SORCERER"] { --rim: #7fe0ff; --glow-1: rgba(110, 200, 255, 0.45); --glow-2: rgba(110, 70, 255, 0.22); }
+.avatar[data-class="BARD"] { --rim: #ff9be8; --glow-1: rgba(255, 130, 220, 0.4); --glow-2: rgba(90, 230, 230, 0.2); }
+
+/* Fighter: fire that wraps the body. .envelope sits exactly where the figure does; each
+   .cloak is the silhouette grown on every side, and its .tongues climb it. The blur is on
+   the wrapper, so it softens the masked shape instead of being cut off by the mask. */
+.envelope {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  height: 80%;
+  aspect-ratio: 2 / 3;
+  transform: translateX(-50%);
+}
+.cloak-wrap {
+  position: absolute;
+  inset: 0;
+  filter: blur(var(--b));
+  opacity: var(--o);
+  mix-blend-mode: screen;
+}
+/* The silhouette grown by --r on every side: nine copies of it, shifted around the figure and
+   added together, so thin arms and legs get as much fire as the shoulders. It is also stretched
+   upwards from the feet (--ky), so the fire rises above the head. */
+.cloak {
+  --rn: calc(var(--r) * -1);
+  --rd: calc(var(--r) * 0.7);
+  --rdn: calc(var(--r) * -0.7);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform-origin: 50% 96%;
+  transform: scaleY(var(--ky));
+  -webkit-mask-image: var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape);
+  mask-image: var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape);
+  -webkit-mask-position: 0 0, var(--r) 0, var(--rn) 0, 0 var(--r), 0 var(--rn), var(--rd) var(--rd), var(--rdn) var(--rd), var(--rd) var(--rdn), var(--rdn) var(--rdn);
+  mask-position: 0 0, var(--r) 0, var(--rn) 0, 0 var(--r), 0 var(--rn), var(--rd) var(--rd), var(--rdn) var(--rd), var(--rd) var(--rdn), var(--rdn) var(--rdn);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.cloak-fill { position: absolute; inset: 0; background: var(--c); }
+/* The fire's texture: noise stretched upwards into streaks, cut to tongues of flame. It tiles
+   without a seam (stitchTiles), and the layer is twice as tall as the cloak and climbs by exactly
+   one tile, so the loop has no seam either. A tile is twice as tall as it is wide: 120% of a 2:3
+   box makes its height 0.8 of its width in percent. */
+.tongues {
+  position: absolute;
+  left: -10%;
+  width: 120%;
+  top: 0;
+  height: 200%;
+  background: var(--c);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='200'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.05 0.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  4.2 0 0 0 -1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E") 0 0 / var(--t) calc(var(--t) * 0.8) repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='200'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.05 0.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  4.2 0 0 0 -1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E") 0 0 / var(--t) calc(var(--t) * 0.8) repeat;
+  animation: climb var(--s) linear var(--d) infinite;
+}
+@keyframes climb {
+  to { transform: translateY(calc(var(--t) * -0.8)); }
+}
+.embers { position: absolute; inset: 0; }
+.ember {
+  position: absolute;
+  left: var(--x);
+  bottom: 10%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffd27a;
+  box-shadow: 0 0 6px #ff8a2a;
+  opacity: 0;
+  animation: rise var(--s) linear var(--d) infinite;
+}
+@keyframes rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(14px, -320px); opacity: 0; }
+}
+
+/* Sorcerer: magic circles behind the figure, and one on the ground. */
+.circles { position: absolute; inset: 0; }
+.circle {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: var(--size);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+.circle svg, .ground svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: spin var(--s, 20s) linear infinite;
+  animation-direction: var(--dir, normal);
+}
+.circle svg *, .ground svg * {
+  fill: none;
+  stroke: #8fe3ff;
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+.circle svg, .ground svg {
+  filter: drop-shadow(0 0 3px #59c8ff) drop-shadow(0 0 8px rgba(130, 90, 255, 0.6));
+  opacity: calc(0.45 + var(--power) * 0.55);
+}
+.circle svg .ticks, .ground svg .ticks { stroke-dasharray: 1 5; stroke-width: 3; }
+.circle svg .thin, .ground svg .thin { stroke-width: 0.6; opacity: 0.8; }
+.circle svg .star, .ground svg .star { stroke: #c5a8ff; }
+.ground {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 78%;
+  aspect-ratio: 1;
+  transform: translate(-50%, 44%) perspective(500px) rotateX(74deg);
+  --s: 24s;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Bard: coloured illusions of the figure drifting at its sides, and floating prisms. */
+.illusions { position: absolute; inset: 0; }
+.illusion {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  height: 80%;
+  aspect-ratio: 2 / 3;
+  transform: translateX(calc(-50% + var(--off)));
+  background: var(--tint);
+  -webkit-mask: var(--shape) center / 100% 100% no-repeat;
+  mask: var(--shape) center / 100% 100% no-repeat;
+  opacity: calc(var(--o) * (0.45 + var(--power) * 0.55));
+  filter: blur(3px);
+  mix-blend-mode: screen;
+  animation: shimmer var(--s) ease-in-out var(--d) infinite;
+}
+/* A colour split: warm ghosts on one side, cold on the other. */
+.illusion[data-side="-1"] { --tint: linear-gradient(180deg, #ff9fe6, #d27bff); }
+.illusion[data-side="1"] { --tint: linear-gradient(180deg, #8ff6ff, #6fb2ff); }
+@keyframes shimmer {
+  0%, 100% { transform: translateX(calc(-50% + var(--off))); filter: hue-rotate(0deg) blur(3px); }
+  50% { transform: translateX(calc(-50% + var(--off) * 0.5)) translateY(-2%); filter: hue-rotate(60deg) blur(5px); }
+}
+.prisms { position: absolute; inset: 0; }
+.prism {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 8px;
+  height: 14px;
+  background: linear-gradient(135deg, #fff, #9ef4ff 40%, #ff8fe0);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  opacity: calc(0.35 + var(--power) * 0.55);
+  transform: scale(var(--z));
+  animation: float var(--s) ease-in-out var(--d) infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(var(--z)); }
+  50% { transform: translateY(-18px) rotate(180deg) scale(var(--z)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar * { animation: none !important; transition: none !important; }
+}
+
+.avatar-caption { margin: 12px 0 0; text-align: center; }
+.avatar-caption .name { display: block; font-family: var(--serif); font-size: 1.35rem; font-weight: 600; letter-spacing: 0.05em; }
+.avatar-caption .sub { font-size: 0.88rem; color: var(--muted); }
+.avatar-caption .aura-number { color: var(--aura); font-weight: 700; }
+
+.gear { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gear li { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px; font-size: 0.88rem; }
+.gear .slot { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+
+.silhouettes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 520px) { .silhouettes { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.silhouettes button {
+  padding: 4px;
+  aspect-ratio: 2 / 3;
+  /* Light behind the dark figures, so they read like the avatar does against its aura. */
+  background: radial-gradient(ellipse at 50% 55%, #f3e9ff 0%, #b79cf0 38%, rgba(60, 40, 110, 0.5) 75%);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.silhouettes button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.silhouettes img { display: block; width: 100%; height: 100%; }
+
+.stat {
+  display: grid;
+  grid-template-columns: 3.2em 3.6em minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: center;
+  margin: 8px 0;
+  font-size: 0.88rem;
+}
+.stat .code { font-weight: 700; letter-spacing: 0.08em; color: var(--chip); }
+.stat .name { grid-column: 3; font-size: 0.75rem; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.stat progress { --bar: var(--chip); }
+
+.flex-form { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 4px; }
+.flex-form label { flex: 1; }
+.flex-count { display: block; margin: 0 0 14px; text-align: right; font-size: 0.75rem; color: var(--muted); }
+
+.feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.flex-item {
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.flex-item.mine { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.flex-item header { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 0.85rem; }
+.flex-item header small { color: var(--muted); }
+.flex-item p { margin: 6px 0 10px; overflow-wrap: anywhere; }
+.flex-item footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+.flex-item .earned { color: var(--aura); }
+.kudos[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); opacity: 1; }
+
+.invite { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 6px; }
+.invite code { font-size: 1.1rem; letter-spacing: 0.15em; color: var(--text); }
+.guild-name { margin: 0; font-family: var(--serif); font-size: 1.25rem; font-weight: 600; }
+.guild-forms { display: grid; gap: 18px; }
+.guild-forms form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 
 .board { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-.board th, .board td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #284a73; }
+.board th, .board td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--line); }
 .board th { color: var(--muted); font-weight: 400; font-size: 0.75rem; }
 .board td:last-child, .board th:last-child { text-align: right; }
+.board .aura-cell { color: var(--aura); font-weight: 600; }
 
-section form { margin-bottom: 4px; }
+/* ---- Agora ---- */
 
-/* The class cards on the register page: a radio group styled like the starter pick. */
-fieldset.classes { margin: 0; padding: 0; border: none; display: grid; gap: 6px; }
-fieldset.classes legend { padding: 0; margin-bottom: 6px; font-size: 0.85rem; color: var(--muted); }
+.purse-big { display: flex; align-items: baseline; gap: 10px; }
+.purse-big strong { font-family: var(--serif); font-size: 2.4rem; color: var(--gold); line-height: 1; text-shadow: 0 0 18px rgba(242, 193, 78, 0.35); }
+.purse-big span { font-size: 0.75rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+
+.slots { display: grid; gap: 12px; }
+.slot summary small { margin-left: auto; color: var(--muted); font-size: 0.8rem; }
+.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.item[data-equipped="true"] { border-color: var(--accent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 25%, transparent); }
+.item .desc { margin: 0; overflow-wrap: anywhere; }
+.item .buff { margin: 4px 0 0; font-size: 0.85rem; font-style: italic; color: var(--accent); }
+.item .side { display: grid; gap: 6px; justify-items: end; }
+.item .price { font-size: 0.85rem; color: var(--gold); white-space: nowrap; }
+.item .badge { color: var(--ok); }
+.item .slot-name { display: block; margin-bottom: 2px; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+
+/* ---- Monastery: quiet ---- */
+
+body[data-place="monastery"] .place-head h1 { letter-spacing: 0.2em; font-weight: 500; }
+body[data-place="monastery"] button:not(.link):not(.ghost) { letter-spacing: 0.04em; font-weight: 600; }
+
+.reflection label { color: #d6d0c5; font-size: 0.92rem; }
+.reflection .lead { margin: 0 0 16px; color: #d6d0c5; }
+.reflection .note { margin: 0; font-size: 0.85rem; color: var(--muted); }
+
+.breath {
+  display: grid;
+  place-items: center;
+  height: 240px;
+  margin: 6px 0 14px;
+}
+/* The circle and its words share one grid cell: the circle grows, the words keep their size. */
+.breath > * { grid-area: 1 / 1; }
+.breath-circle {
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  border: 1px solid rgba(220, 228, 240, 0.45);
+  background: radial-gradient(circle, rgba(205, 218, 238, 0.28), rgba(205, 218, 238, 0.04) 70%);
+  box-shadow: 0 0 40px rgba(205, 218, 238, 0.12);
+  transform: scale(0.45);
+  transition: transform 4s ease-in-out, opacity 4s ease-in-out;
+}
+.breath-circle[data-phase="in"] { transform: scale(1); transition-duration: 4s; }
+.breath-circle[data-phase="out"] { transform: scale(0.45); transition-duration: 6s; }
+.breath-label { font-size: 1rem; letter-spacing: 0.08em; color: #e6ebf3; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
+@media (prefers-reduced-motion: reduce) {
+  /* No growing and shrinking: the words and a slow change of light do the guiding. */
+  .breath-circle, .breath-circle[data-phase] { transform: none; transition: opacity 3s ease-in-out; }
+  .breath-circle[data-phase="out"] { opacity: 0.55; }
+}
+
+.timer { display: grid; gap: 14px; }
+.durations { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: none; }
+.durations legend { padding: 0; margin-bottom: 8px; font-size: 0.85rem; color: var(--muted); }
+.durations label { position: relative; display: block; cursor: pointer; }
+.durations input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.durations span {
+  display: block;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+.durations input:checked + span { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.durations input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Staring into a wall: a plain, quiet surface over the whole page, nothing on it but a faint
+   clock and a way out in one corner. A little grain, so it reads as a wall and not a blank screen. */
+.wall {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.05), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5  0 0 0 0 0.48  0 0 0 0 0.45  0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    #8c8781;
+}
+.wall[hidden] { display: none; }
+.wall-corner {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.wall-clock {
+  margin: 0;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(40, 38, 35, 0.45);
+}
+.wall .ghost { color: rgba(40, 38, 35, 0.7); border-color: rgba(40, 38, 35, 0.3); background: transparent; }
+body.at-the-wall { overflow: hidden; }
+.buttons { display: flex; gap: 8px; justify-content: center; }
+.practice-note { margin: 0 0 12px; font-size: 0.85rem; color: var(--muted); }
+
+.reflections { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.reflections li { padding: 12px; background: rgba(0, 0, 0, 0.22); border: 1px solid var(--line); border-radius: 10px; }
+.reflections h3 { margin: 0 0 8px; color: var(--text); font-family: var(--serif); font-size: 1rem; font-weight: 500; }
+.reflections dl { margin: 0; display: grid; gap: 6px; font-size: 0.9rem; }
+.reflections dt { font-size: 0.75rem; color: var(--muted); }
+.reflections dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.reflections li.empty { padding: 0; background: none; border: none; }
+
+/* ---- The toast ---- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 30;
+  max-width: calc(100% - 32px);
+  width: max-content;
+  padding: 12px 18px;
+  transform: translateX(-50%);
+  font-weight: 600;
+  text-align: center;
+  color: var(--text);
+  background: var(--panel-solid);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 18px color-mix(in srgb, var(--accent) 25%, transparent);
+  animation: pop 0.2s ease-out;
+}
+.toast[data-kind="error"] { border-color: var(--danger); color: #ffd0d0; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
+.toast[data-kind="kill"] { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 28px rgba(242, 193, 78, 0.45); }
+@keyframes pop { from { transform: translate(-50%, 8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

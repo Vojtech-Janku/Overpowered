@@ -13,6 +13,6 @@ class OpenApiConfig {
         return new OpenAPI().info(new Info()
                 .title("Overpowered API")
                 .version("0.1.0")
-                .description("RPG habit tracker: habits, activities, XP and guild raids."));
+                .description("RPG habit tracker: habits, quests, missions, XP, gold and guild raids."));
     }
 }

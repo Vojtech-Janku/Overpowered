@@ -3,17 +3,19 @@
 [![CI](https://github.com/Vojtech-Janku/Overpowered/actions/workflows/ci.yml/badge.svg)](https://github.com/Vojtech-Janku/Overpowered/actions/workflows/ci.yml)
 
 A real-life RPG habit tracker you can start using in under a minute. Register with a username
-and a password, pick a class, press **Start**, and today's habits are waiting. Real activities
-(a run, push-ups, practice) earn XP, stats level up, style earns **Aura**, and a guild of friends
-fights a weekly raid boss together.
+and a password, pick a class, and today's habits are waiting. Habits and one-time quests earn XP
+and gold, stats level up, style earns **Aura**, and a guild of friends fights a weekly raid boss
+together.
 
 **Stack:** Java 25, Spring Boot 4, PostgreSQL 18, Flyway, Docker, Testcontainers and Playwright,
-with a plain-JavaScript frontend. About 120 automated tests run on every push.
+with a plain-JavaScript frontend. About 150 automated tests run on every push.
 
 <p>
-  <img src="docs/screenshots/register.png" width="32%" alt="Registration: a username, a password and a class">
-  <img src="docs/screenshots/status.png" width="32%" alt="The status window: aura, stats and today's habits">
-  <img src="docs/screenshots/guild.png" width="32%" alt="The guild page: the weekly boss and the aura leaderboard">
+  <img src="docs/screenshots/dungeon.png" width="49%" alt="The Dungeon: today's mission, habits, quests and the guild's boss of the week">
+  <img src="docs/screenshots/aura-farm.png" width="49%" alt="The Aura Farm: the avatar with its aura, stats, flexes and the guild">
+  <img src="docs/screenshots/agora.png" width="49%" alt="The Agora: the market, gear for the avatar, bought with gold">
+  <img src="docs/screenshots/monastery.png" width="49%" alt="The Monastery: a reflection after a fall, or breathing and staring into a wall">
+  <img src="docs/screenshots/register.png" width="49%" alt="Registration: a username, a password and a class">
 </p>
 
 ## Run it
@@ -26,7 +28,7 @@ docker compose up --build
 ```
 
 Open <http://localhost:8080> and log in as **`demo`** with the password **`demo123`**: a player
-with two weeks of history, a guild, and today's habits left for you to check off. Or register
+with ten days of history, a guild, and today's habits left for you to check off. Or register
 your own player.
 
 ## What it does
@@ -35,11 +37,13 @@ your own player.
   starter habits, already ticked.
 - **One-tap habits.** One tap checks off a habit and pays its XP. Habits can be switched off,
   you can add your own, and each one keeps its own streak.
-- **Activities.** Anything else can be logged too (a 5 km run, 30 minutes of study). It pays XP,
-  completes a matching habit and damages the guild's boss.
+- **Quests and today's mission.** A one-time quest is a title, a difficulty and the stats it
+  trains. It pays XP and gold and damages the guild's boss. Everyone gets the same mission each day.
 - **Levels and Aura.** Each stat levels up on a growing curve. Aura can't be logged: it is earned
-  by style (a perfect day, twice a habit's amount, a killing blow) and lost on a day with nothing
-  checked off.
+  by style (a perfect day, today's mission, a flex, kudos, a killing blow) and lost on a day with
+  nothing checked off.
+- **Agora and Monastery.** From the third day, gold buys gear for the avatar in the Agora, the
+  market. After a fall, a reflection in the Monastery wins some Aura back; skipping it wins nothing.
 - **Guilds and raids.** Friends join a guild with an invite code and fight a weekly boss whose HP
   grows with the guild. A leaderboard ranks the members by Aura.
 
@@ -51,16 +55,17 @@ below is proved by a test.
 
 ### 1. A retried request counts once
 
-A phone on a bad connection retries, and a player double-taps. Every activity carries a
-`clientRequestId`, a UUID the client creates once per submission and sends again on a retry. The
-server answers a repeat with `200` and the original activity instead of `201`, and pays XP once.
-It's the same idea as the `Idempotency-Key` header in payment APIs.
+A phone on a bad connection retries, and a player double-taps. Every completion gets a request
+key that the server derives from what was completed (`quest:42`, `mission:2026-12-11`), stored as a
+UUID in `client_request_id`. A repeat finds the first completion and gets the same answer, the
+reward rebuilt from the ledger rows, and XP and gold are paid once. It's the same idea as the
+`Idempotency-Key` header in payment APIs.
 
-Logging an activity first locks the player's row (`SELECT ... FOR UPDATE`). Two identical requests
+Completing anything first locks the player's row (`SELECT ... FOR UPDATE`). Two identical requests
 arriving together would otherwise both find nothing and both insert; now the second waits and
 then finds the first one's activity. `UNIQUE (user_id, client_request_id)` is the backstop.
 
-Code: [ActivityService]. Tests: [ActivityFlowIntegrationTest] for a retry,
+Code: [ActivityService]. Tests: [QuestFlowIntegrationTest] for a retry,
 [ActivityRaceIntegrationTest] for eight identical requests at once.
 
 ### 2. Concurrent hits on one boss
@@ -93,13 +98,13 @@ midnight in Prague while it is still evening in New York, and runs the job twice
 
 ### 4. The server decides every number
 
-No endpoint grants XP or Aura. Clients submit an activity or tap a habit; the server checks it
-against caps per activity and per day and works out the XP. The frontend never computes a
+No endpoint grants XP or Aura. Clients tap a habit or complete a quest; the server works out the
+XP and gold from its difficulty, and pays for at most 10 quests a day. The frontend never computes a
 number: after every action it asks for the status again. Levels and totals are derived from an
 append-only `xp_event` ledger and never stored a second time.
 
-Code: [ActivityService], [StatusService], [LevelCurve]. Tests: the caps in
-[ActivityFlowIntegrationTest], the curve in [LevelCurveTest].
+Code: [ActivityService], [StatusService], [LevelCurve]. Tests: the daily limit in
+[QuestFlowIntegrationTest], the curve in [LevelCurveTest].
 
 ### 5. One index for the status window
 
@@ -190,7 +195,7 @@ Needs JDK 25, Docker, and the `.env` file from above.
 - It installs as an app on a phone or desktop only from `localhost` or over HTTPS, and it needs
   the server: there is no offline mode.
 - Habits are daily, and a player is in one guild at a time.
-- Next: one-time quests, weekly habits and guild notifications.
+- Next: weekly habits and guild notifications.
 
 [ActivityService]: src/main/java/io/github/vojtechjanku/overpowered/activity/ActivityService.java
 [RaidService]: src/main/java/io/github/vojtechjanku/overpowered/guild/RaidService.java
@@ -200,7 +205,7 @@ Needs JDK 25, Docker, and the `.env` file from above.
 [LevelCurve]: src/main/java/io/github/vojtechjanku/overpowered/progression/LevelCurve.java
 [migration V6]: src/main/resources/db/migration/V6__xp_event_user_stat_index.sql
 [perf/seed.sql]: perf/seed.sql
-[ActivityFlowIntegrationTest]: src/test/java/io/github/vojtechjanku/overpowered/activity/ActivityFlowIntegrationTest.java
+[QuestFlowIntegrationTest]: src/test/java/io/github/vojtechjanku/overpowered/quest/QuestFlowIntegrationTest.java
 [ActivityRaceIntegrationTest]: src/test/java/io/github/vojtechjanku/overpowered/activity/ActivityRaceIntegrationTest.java
 [RaidConcurrencyIntegrationTest]: src/test/java/io/github/vojtechjanku/overpowered/guild/RaidConcurrencyIntegrationTest.java
 [DailyResetIntegrationTest]: src/test/java/io/github/vojtechjanku/overpowered/habit/DailyResetIntegrationTest.java

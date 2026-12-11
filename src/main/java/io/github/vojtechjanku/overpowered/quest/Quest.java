@@ -1,0 +1,111 @@
+package io.github.vojtechjanku.overpowered.quest;
+
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import io.github.vojtechjanku.overpowered.progression.Difficulty;
+import io.github.vojtechjanku.overpowered.progression.Stat;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Table;
+
+/** A quest: something done once. Open until done; a done quest stays as a record. */
+@Entity
+@Table(name = "quest")
+public class Quest {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column
+    private Long userId;
+
+    @Column
+    private String title;
+
+    @Enumerated(EnumType.STRING)
+    @Column
+    private Difficulty difficulty;
+
+    /** OPEN or DONE. */
+    @Column
+    private String status;
+
+    /** The ticked stats, rows of quest_stat. Eager: a quest is never shown without them. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "quest_stat", joinColumns = @JoinColumn(name = "quest_id"))
+    @Column(name = "stat_code")
+    @Enumerated(EnumType.STRING)
+    private Set<Stat> stats = new HashSet<>();
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column
+    private Instant completedAt;
+
+    public Quest(Long userId, String title, Difficulty difficulty, Set<Stat> stats, Instant createdAt) {
+        this.userId = userId;
+        this.title = title;
+        this.difficulty = difficulty;
+        this.stats = new HashSet<>(stats);
+        this.status = "OPEN";
+        this.createdAt = createdAt;
+    }
+
+    protected Quest() { }
+
+    public void complete(Instant at) {
+        this.status = "DONE";
+        this.completedAt = at;
+    }
+
+    public boolean isOpen() {
+        return status.equals("OPEN");
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public Difficulty getDifficulty() {
+        return difficulty;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    /** In stat order, STR first. */
+    public List<Stat> getStats() {
+        return stats.stream().sorted().toList();
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getCompletedAt() {
+        return completedAt;
+    }
+}

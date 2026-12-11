@@ -3,6 +3,7 @@ package io.github.vojtechjanku.overpowered.guild;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -93,6 +94,14 @@ public class GuildService {
     public GuildResponse guildOf(long userId) {
         Guild guild = guilds.findById(membershipOf(userId).getGuildId()).orElseThrow();
         return GuildResponse.of(guild, members.countByGuildId(guild.getId()));
+    }
+
+    /** The player's guild, or empty: for the status, where no guild is not an error. */
+    @Transactional(readOnly = true)
+    public Optional<GuildResponse> findGuildOf(long userId) {
+        return members.findById(userId)
+                .flatMap(m -> guilds.findById(m.getGuildId()))
+                .map(guild -> GuildResponse.of(guild, members.countByGuildId(guild.getId())));
     }
 
     /**

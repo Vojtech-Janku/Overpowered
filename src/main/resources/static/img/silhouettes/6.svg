@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">
+  <title>Broad</title>
+  <g fill="#0b0c12" stroke="#0b0c12" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="100" cy="42" r="17"/>
+    <rect x="89" y="52" width="22" height="22" stroke="none"/>
+    <path d="M52 78 Q100 60 148 78 L140 162 Q100 172 60 162 Z"/>
+    <circle cx="56" cy="88" r="18"/>
+    <circle cx="144" cy="88" r="18"/>
+    <path d="M54 92 L50 124" fill="none" stroke-width="26"/>
+    <path d="M146 92 L150 124" fill="none" stroke-width="26"/>
+    <rect x="44" y="108" width="112" height="30" rx="15"/>
+    <path d="M64 158 L136 158 L140 180 L60 180 Z"/>
+    <path d="M84 174 L80 228 L77 278" fill="none" stroke-width="26"/>
+    <path d="M116 174 L120 228 L123 278" fill="none" stroke-width="26"/>
+    <ellipse cx="74" cy="286" rx="16" ry="7"/>
+    <ellipse cx="126" cy="286" rx="16" ry="7"/>
+  </g></svg>

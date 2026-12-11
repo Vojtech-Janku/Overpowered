@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overpowered · Monastery</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
+</head>
+<!-- The Monastery: after a fall, a reflection that wins some Aura back; otherwise breathing
+     and staring into a wall. The one place without jokes. -->
+<body data-place="monastery">
+  <header class="topbar"></header>
+  <main class="place">
+    <div class="place-head">
+      <h1 data-copy="title"></h1>
+      <p data-copy="subtitle"></p>
+    </div>
+    <p data-message hidden></p>
+    <div class="columns">
+      <div class="col" id="practice"></div>
+      <div class="col">
+        <section class="panel">
+          <h2 data-copy="past"></h2>
+          <ul class="reflections" id="reflections"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script type="module">
+    import { api } from "/js/api.js";
+    import { copy } from "/js/copy.js";
+    import {
+      applyCopy, el, formatDay, messageFor, mountNav, refreshHeader, rewardText, showLoadFailure, toast,
+    } from "/js/ui.js";
+
+    const t = copy.monastery;
+    applyCopy("monastery");
+
+    async function load() {
+      const monastery = await api.get("/api/monastery");
+      document.getElementById("practice").replaceChildren(...(monastery.fallenDay
+        ? [reflectionPanel(monastery)]
+        : [breathingPanel(monastery), wallPanel(monastery)]));
+      renderReflections(monastery.reflections);
+    }
+
+    // ---- After a fall: the reflection ----
+
+    function reflectionPanel(monastery) {
+      // The lesson holds what happened as well, so it gets more room than the reminder.
+      const field = (name, label, maxLength, rows) => el("label", {}, label,
+        el("textarea", { name, required: true, maxLength, rows }));
+      const button = el("button", { type: "submit" }, t.submit);
+      // Skipping wins nothing back; it only stops the Monastery asking about this fall.
+      const skip = el("button", {
+        type: "button",
+        className: "ghost",
+        onclick: async () => {
+          button.disabled = skip.disabled = true;
+          try {
+            await api.post("/api/monastery/skips", { fallDay: monastery.fallenDay });
+            toast(t.skipped);
+            await Promise.allSettled([load(), refreshHeader()]);
+          } catch (error) {
+            toast(messageFor(error, t.errors), "error");
+            button.disabled = skip.disabled = false;
+          }
+        },
+      }, t.skip);
+      const form = el("form", {
+        className: "reflection",
+        onsubmit: async (event) => {
+          event.preventDefault();
+          const body = { fallDay: monastery.fallenDay };
+          for (const name of ["lesson", "reminder"]) {
+            body[name] = form.elements[name].value.trim();
+            if (!body[name]) {
+              form.elements[name].value = "";
+              form.elements[name].reportValidity();
+              return;
+            }
+          }
+          button.disabled = skip.disabled = true;
+          try {
+            const { reward } = await api.post("/api/monastery/reflections", body);
+            toast(`${t.reflected} ${rewardText(reward)}`);
+            await Promise.allSettled([load(), refreshHeader()]);
+          } catch (error) {
+            toast(messageFor(error, t.errors), "error");
+            button.disabled = skip.disabled = false;
+          }
+        },
+      },
+      el("p", { className: "lead" }, t.reflectionIntro(formatDay(monastery.fallenDay))),
+      field("lesson", t.lesson, 1000, 5),
+      field("reminder", t.reminder, 500, 3),
+      el("p", { className: "note" }, t.auraBack(monastery.auraBack)),
+      button,
+      skip);
+      return el("section", { className: "panel" }, el("h2", {}, t.reflection), form);
+    }
+
+    // ---- Otherwise: breathing, and staring into a wall ----
+
+    /** Only one practice runs at a time; this stops the running one. */
+    let stopRunning = null;
+
+    /** The line under a practice: what the first practice of the day pays, or that it is paid. */
+    function practiceNote(monastery) {
+      return el("p", { className: "practice-note", role: "status" },
+        monastery.practiceDoneToday ? t.practiceDone : t.practiceFirst(monastery.practiceXp));
+    }
+
+    /** Runs {@code tick(elapsedMs)} until {@code durationMs} has passed, then {@code done()}. */
+    function runFor(durationMs, tick, done) {
+      const start = Date.now();
+      // Measured from the clock, not counted in ticks: a phone throttles timers in the background.
+      const timer = setInterval(() => {
+        const elapsed = Date.now() - start;
+        if (elapsed >= durationMs) {
+          stop();
+          done();
+        } else {
+          tick(elapsed);
+        }
+      }, 200);
+      let wakeLock = null;
+      // Keeps a phone's screen on while the practice runs, where the browser allows it.
+      navigator.wakeLock?.request("screen").then((lock) => { wakeLock = lock; }).catch(() => {});
+      function stop() {
+        clearInterval(timer);
+        wakeLock?.release().catch(() => {});
+        stopRunning = null;
+      }
+      tick(0);
+      stopRunning = stop;
+      return stop;
+    }
+
+    async function finishPractice(kind, minutes, note) {
+      try {
+        const { paid, reward } = await api.post("/api/monastery/practice", { kind, minutes });
+        note.textContent = paid ? `${t.finished} ${rewardText(reward)}` : t.finished;
+        refreshHeader();
+      } catch (error) {
+        note.textContent = messageFor(error);
+      }
+    }
+
+    function breathingPanel(monastery) {
+      const circle = el("div", { className: "breath-circle", ariaHidden: "true" });
+      const words = el("p", { className: "breath-label", ariaLive: "polite" }, t.ready);
+      const note = practiceNote(monastery);
+      const begin = el("button", { type: "button" }, t.begin);
+      const stop = el("button", { type: "button", className: "ghost", hidden: true }, t.stop);
+      const reset = () => {
+        delete circle.dataset.phase;
+        words.textContent = t.ready;
+        begin.hidden = false;
+        stop.hidden = true;
+      };
+
+      begin.addEventListener("click", () => {
+        stopRunning?.();
+        begin.hidden = true;
+        stop.hidden = false;
+        // One minute: six breaths of four seconds in and six seconds out.
+        runFor(60_000, (elapsed) => {
+          const phase = elapsed % 10_000 < 4_000 ? "in" : "out";
+          if (circle.dataset.phase !== phase) {
+            circle.dataset.phase = phase;
+            words.textContent = phase === "in" ? t.breatheIn : t.breatheOut;
+          }
+        }, async () => {
+          reset();
+          words.textContent = t.finished;
+          await finishPractice("BREATHING", 1, note);
+        });
+      });
+      stop.addEventListener("click", () => {
+        stopRunning?.();
+        reset();
+      });
+
+      return el("section", { className: "panel" },
+        el("h2", {}, t.breathing),
+        el("p", { className: "muted" }, t.breathingIntro),
+        el("div", { className: "breath" }, circle, words),
+        note,
+        el("div", { className: "buttons" }, begin, stop));
+    }
+
+    /**
+     * Staring into a wall: stop, do nothing, and let yourself be bored, which leaves room for new
+     * thoughts. While it runs a plain wall covers the page, with only a faint clock and a way out.
+     */
+    function wallPanel(monastery) {
+      const durations = el("fieldset", { className: "durations" },
+        el("legend", {}, t.duration),
+        [5, 10, 15, 20].map((minutes, i) => el("label", {},
+          el("input", { type: "radio", name: "minutes", value: minutes, checked: i === 0 }),
+          el("span", {}, t.minutes(minutes)))));
+      const note = practiceNote(monastery);
+      const begin = el("button", { type: "button" }, t.begin);
+      const clock = el("p", { className: "wall-clock", role: "timer" });
+      const stop = el("button", { type: "button", className: "ghost" }, t.stop);
+      const wall = el("div", {
+        className: "wall",
+        role: "dialog",
+        ariaModal: "true",
+        ariaLabel: t.wall,
+        hidden: true,
+      }, el("div", { className: "wall-corner" }, clock, stop));
+      // On <body>, not in the panel: the panel's backdrop blur would make a fixed child cover
+      // only the panel. A redraw of the page replaces the old wall instead of adding another.
+      document.querySelector("body > .wall")?.remove();
+      document.body.append(wall);
+      const chosen = () => Number(durations.querySelector("input:checked").value);
+      const show = (ms) => {
+        const seconds = Math.ceil(ms / 1000);
+        clock.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+      };
+      const close = () => {
+        wall.hidden = true;
+        document.body.classList.remove("at-the-wall");
+        begin.focus();
+      };
+
+      begin.addEventListener("click", () => {
+        stopRunning?.();
+        const minutes = chosen();
+        wall.hidden = false;
+        document.body.classList.add("at-the-wall");
+        stop.focus();
+        runFor(minutes * 60_000, (elapsed) => show(minutes * 60_000 - elapsed), async () => {
+          close();
+          navigator.vibrate?.(200);
+          await finishPractice("WALL", minutes, note);
+        });
+      });
+      const quit = () => {
+        stopRunning?.();
+        close();
+      };
+      stop.addEventListener("click", quit);
+      wall.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") quit();
+      });
+
+      return el("section", { className: "panel" },
+        el("h2", {}, t.wall),
+        el("p", { className: "muted" }, t.wallIntro),
+        el("div", { className: "timer" }, durations, note, el("div", { className: "buttons" }, begin)));
+    }
+
+    // ---- Past reflections ----
+
+    function renderReflections(reflections) {
+      const list = document.getElementById("reflections");
+      list.replaceChildren(...reflections.map((r) => el("li", {},
+        el("h3", {}, t.fallOf(formatDay(r.fallDay))),
+        el("dl", {},
+          el("dt", {}, t.lesson), el("dd", {}, r.lesson),
+          el("dt", {}, t.reminder), el("dd", {}, r.reminder)))));
+      if (reflections.length === 0) list.append(el("li", { className: "empty" }, t.noPast));
+    }
+
+    try {
+      await mountNav("monastery");
+      await load();
+    } catch (error) {
+      showLoadFailure(error);
+    }
+  </script>
+</body>
+</html>

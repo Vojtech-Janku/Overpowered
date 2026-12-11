@@ -19,29 +19,38 @@ SELECT 'perf_' || n, '!', 'Perf ' || n, 'Europe/Prague', now() - interval '1 yea
        (ARRAY['FIGHTER', 'SORCERER', 'BARD'])[n % 3 + 1]
 FROM generate_series(1, 2000) n;
 
--- 500 activities each, spread over the last year. ORDER BY the time mixes the players' rows
--- together on disk, as in real use. Inserted player by player, each player's rows would lie side
--- by side, and that would flatter the measurements.
-INSERT INTO activity (user_id, activity_type_code, amount, client_request_id, created_at)
-SELECT user_id, 'RUN', 1, gen_random_uuid(), created_at
+-- Today's mission on each of the last 250 days, done at a random time of that day. ORDER BY the
+-- time mixes the players' rows together on disk, as in real use. Inserted player by player, each
+-- player's rows would lie side by side, and that would flatter the measurements.
+INSERT INTO activity (user_id, kind, title, day, client_request_id, created_at)
+SELECT user_id, 'MISSION', 'Perf mission', day, gen_random_uuid(), created_at
 FROM (
-    SELECT u.id AS user_id, now() - random() * interval '365 days' AS created_at
-    FROM app_user u, generate_series(1, 500)
+    SELECT u.id AS user_id, d.day,
+           d.day::timestamp AT TIME ZONE 'Europe/Prague' + random() * interval '1 day' AS created_at
+    FROM app_user u,
+         LATERAL (SELECT current_date - n AS day FROM generate_series(1, 250) n) d
     WHERE u.username LIKE 'perf\_%'
 ) a
 ORDER BY created_at;
 
--- One XP event per activity, dealt out evenly over the stats, AURA included (the leaderboard
--- needs it). An activity pays aura only as OVERKILL.
+-- Two XP events per mission, as ActivityService writes them: 15 XP to one stat, dealt out
+-- evenly over the five, and 3 Aura (the leaderboard sums it).
 INSERT INTO xp_event (user_id, stat, amount, source, activity_id, created_at)
-SELECT a.user_id, s.code, 10, CASE s.code WHEN 'AURA' THEN 'OVERKILL' ELSE 'ACTIVITY' END,
-       a.id, a.created_at
+SELECT a.user_id, x.stat, x.amount, x.source, a.id, a.created_at
 FROM activity a
 JOIN app_user u ON u.id = a.user_id
-JOIN (
-    SELECT code, ROW_NUMBER() OVER (ORDER BY code) - 1 AS n, COUNT(*) OVER () AS total
-    FROM stat
-) s ON s.n = a.id % s.total
+CROSS JOIN LATERAL (VALUES
+    ((ARRAY['STR', 'INT', 'CHA', 'DEX', 'TEN'])[a.id % 5 + 1], 15, 'ACTIVITY'),
+    ('AURA', 3, 'MISSION')
+) x (stat, amount, source)
+WHERE u.username LIKE 'perf\_%'
+ORDER BY a.created_at;
+
+-- And the gold each mission dropped.
+INSERT INTO gold_event (user_id, amount, source, activity_id, created_at)
+SELECT a.user_id, 5, 'ACTIVITY', a.id, a.created_at
+FROM activity a
+JOIN app_user u ON u.id = a.user_id
 WHERE u.username LIKE 'perf\_%'
 ORDER BY a.created_at;
 

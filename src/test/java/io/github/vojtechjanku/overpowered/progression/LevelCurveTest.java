@@ -59,7 +59,7 @@ class LevelCurveTest {
 
     @Test
     void firstLevelComesWithOneTypicalActivity() {
-        // A 5 km run gives 50 XP; level 1 should be within reach of the first day.
+        // A HARD quest gives 50 XP; level 1 should be within reach of the first day.
         assertThat(LevelCurve.totalXpFor(1)).isBetween(1L, 100L);
     }
 }

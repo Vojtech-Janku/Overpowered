@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#070b14">
   <script type="module" src="/js/pwa.js"></script>
 </head>
-<body>
+<body class="auth" data-place="dungeon">
   <main class="window">
     <h1 data-copy="title"></h1>
     <p class="subtitle" data-copy="subtitle"></p>
@@ -34,7 +34,7 @@
   <script type="module">
     import { addCsrfField, postJson, showMessage } from "/js/auth.js";
     import { copy } from "/js/copy.js";
-    import { applyCopy, el } from "/js/ui.js";
+    import { applyCopy, el, statChips } from "/js/ui.js";
 
     applyCopy("register");
     const t = copy.register;
@@ -42,6 +42,7 @@
     form.elements.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     // The class list comes from the player_class table, so a new class needs no change here.
+    // Each card shows the class's thesis and the stat its habits and quests train by default.
     const res = await fetch("/api/classes");
     if (res.ok) {
       const classes = await res.json();
@@ -51,7 +52,9 @@
             // `required` on one radio of a group makes the whole group required.
             el("input", { type: "radio", name: "classCode", value: playerClass.code, required: i === 0 }),
             el("span", {}, el("strong", {}, playerClass.name),
-              playerClass.tagline && el("small", {}, playerClass.tagline))))));
+              playerClass.tagline && el("small", {}, playerClass.tagline),
+              playerClass.mainStat && el("span", { className: "main-stat" },
+                t.mainStat, statChips([playerClass.mainStat])))))));
     } else {
       showMessage(t.classesFailed(res.status), "error");
     }
@@ -71,8 +74,9 @@
 
     // Logs the new player in with the credentials they just typed: an ordinary form POST to
     // Spring Security's /login filter, the same request the login page sends. Spring answers
-    // with a redirect to "/", which the browser follows. A fresh CSRF field, because the token
-    // must belong to this session.
+    // with a redirect to "/", the Dungeon, where the class's starter habits already wait (the
+    // server adds them at registration). A fresh CSRF field, because the token must belong to
+    // this session.
     async function logIn(username, password) {
       const login = document.createElement("form");
       login.method = "post";

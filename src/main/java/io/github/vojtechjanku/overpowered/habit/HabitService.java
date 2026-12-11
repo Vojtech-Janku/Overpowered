@@ -1,13 +1,15 @@
 package io.github.vojtechjanku.overpowered.habit;
 
-import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
+import java.sql.Array;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
-import java.util.UUID;
+import java.util.Set;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -17,69 +19,84 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import io.github.vojtechjanku.overpowered.activity.ActivityService;
+import io.github.vojtechjanku.overpowered.activity.ActivityService.Completion;
 import io.github.vojtechjanku.overpowered.habit.HabitController.HabitRequest;
-import io.github.vojtechjanku.overpowered.habit.HabitController.StarterHabitResponse;
+import io.github.vojtechjanku.overpowered.progression.Difficulty;
+import io.github.vojtechjanku.overpowered.progression.Reward;
+import io.github.vojtechjanku.overpowered.progression.Rewards;
+import io.github.vojtechjanku.overpowered.progression.Stat;
+import io.github.vojtechjanku.overpowered.user.AppUser;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
+import io.github.vojtechjanku.overpowered.user.PlayerClassRepository;
+import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
-@Service 
+@Service
 public class HabitService {
 
     private final HabitRepository habits;
     private final HabitInstanceRepository habitInstances;
     private final AppUserRepository users;
+    private final PlayerClassRepository classes;
     private final ActivityService activityService;
+    private final PlayerLock playerLock;
     private final JdbcClient jdbc;
     private final Clock clock;
 
-    private static final int PERFECT_DAY_AURA = 10;
-    private static final int MISSED_DAY_AURA = -5;
-
-	public HabitService(HabitRepository habits, HabitInstanceRepository habitInstances, 
-                        AppUserRepository users, ActivityService activityService, JdbcClient jdbc, Clock clock) {
+	public HabitService(HabitRepository habits, HabitInstanceRepository habitInstances, AppUserRepository users,
+                        PlayerClassRepository classes, ActivityService activityService, PlayerLock playerLock,
+                        JdbcClient jdbc, Clock clock) {
         this.habits = habits;
         this.habitInstances = habitInstances;
         this.users = users;
+        this.classes = classes;
         this.activityService = activityService;
+        this.playerLock = playerLock;
         this.jdbc = jdbc;
         this.clock = clock;
     }
 
     record DayResult(int total, int done) { }
 
+    /** A completed habit as the client sees it: today's item and what it paid. */
+    public record HabitCompletion(TodayHabit habit, Reward reward) { }
+
     /**
-     * A player's own habit. The type must exist, and the threshold must fit the type's day cap,
-     * or the habit could never be completed (and one tap a day would mint XP up to any amount).
+     * A player's own habit, on today's list at once. Under the player's lock, so two requests at
+     * the same moment cannot both be the tenth active habit.
      */
     @Transactional
-    public Habit create(Long userId, HabitRequest request) {
-        String unit = jdbc.sql("SELECT unit FROM activity_type WHERE code = :code")
-                .param("code", request.activityTypeCode())
-                .query(String.class)
-                .optional()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Unknown activity type '%s'".formatted(request.activityTypeCode())));
+    public Habit create(long userId, HabitRequest request) {
+        playerLock.lock(userId);
+        AppUser user = users.findById(userId).orElseThrow();
+        requireRoomForAnotherActiveHabit(userId);
 
-        // The column default doesn't apply: the entity writes every column, null included.
-        BigDecimal threshold = request.threshold() == null ? BigDecimal.ONE : request.threshold();
-        BigDecimal dayCap = ActivityService.DAY_CAPS.get(unit);
-        if (threshold.compareTo(dayCap) > 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "A habit can ask for at most %s %s a day".formatted(dayCap, unit));
-        }
-
-        var habit = new Habit(userId, request.title(), request.description(), request.activityTypeCode(),
-                threshold, "DAILY", true, clock.instant());
+        var habit = new Habit(userId, request.title().strip(), request.difficulty(),
+                statsOrMainStat(request.stats(), user), true, clock.instant());
         Habit saved;
         try {
             saved = habits.saveAndFlush(habit);
         } catch( DataIntegrityViolationException e ) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, 
-                "You already have a habit called '%s'".formatted(request.title()));
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "You already have a habit called '%s'".formatted(habit.getTitle()));
         }
 
-        LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
-        generateFor(userId, today);
+        generateFor(userId, user.today(clock));
         return saved;
+    }
+
+    /** No stat ticked means the stat of the player's class: a habit always trains something. */
+    private Set<Stat> statsOrMainStat(Set<Stat> stats, AppUser user) {
+        if (stats != null && !stats.isEmpty()) {
+            return stats;
+        }
+        return Set.of(classes.findById(user.getClassCode()).orElseThrow().getMainStat());
+    }
+
+    private void requireRoomForAnotherActiveHabit(long userId) {
+        if (habits.countByUserIdAndActiveTrue(userId) >= Rewards.MAX_ACTIVE_HABITS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "At most %d habits can be active".formatted(Rewards.MAX_ACTIVE_HABITS));
+        }
     }
 
     public void generateFor(Long userId, LocalDate today) {
@@ -95,93 +112,103 @@ public class HabitService {
                 .update();
     }
 
-    public List<StarterHabitResponse> starterHabitsFor(Long userId) {
-        var result = jdbc.sql("""
-            SELECT sh.title, sh.description, sh.activity_type_code, sh.threshold
-            FROM starter_habit as sh JOIN app_user usr ON usr.class_code = sh.class_code
-            WHERE usr.id=:userId
-        """)
-        .param("userId", userId)
-        .query(StarterHabitResponse.class)
-        .list();
-        return result;
-    }
-
-    private void checkTitlesInPack(Long userId, List<String> titles) {
-        List<String> found = jdbc.sql("""
-            SELECT sh.title
-            FROM starter_habit as sh JOIN app_user usr ON usr.class_code = sh.class_code
-            WHERE usr.id=:userId AND sh.title IN (:titles)
-        """)
-        .param("userId", userId)
-        .param("titles", titles)
-        .query(String.class)
-        .list();
-        List<String> unknown = titles.stream().filter(title -> !found.contains(title)).toList();
-        if(!unknown.isEmpty()) 
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, 
-                    "Not a starter habit of your class: %s".formatted(unknown));
-    }
-
-    @Transactional 
-    public void addStarterHabits(Long userId, List<String> titles) {
-        checkTitlesInPack(userId, titles);
+    /**
+     * Copies the class's starter habits to a new player, with the stats each one trains, and puts
+     * them on today's list. A starter habit without stats gets the class's main stat (LEFT JOIN
+     * and COALESCE), so no habit trains nothing. ON CONFLICT: running it twice changes nothing.
+     */
+    @Transactional
+    public void addStarterHabits(AppUser user) {
         jdbc.sql("""
-            INSERT INTO habit (user_id, title, description, activity_type_code, threshold, created_at)
-            SELECT :userId, sh.title, sh.description, sh.activity_type_code, sh.threshold, :now
-            FROM starter_habit as sh JOIN app_user usr ON usr.class_code = sh.class_code
-            WHERE usr.id=:userId AND sh.title IN (:titles)
-            ON CONFLICT DO NOTHING    
+            INSERT INTO habit (user_id, title, description, difficulty, created_at)
+            SELECT :userId, sh.title, sh.description, sh.difficulty, :now
+            FROM starter_habit sh
+            WHERE sh.class_code = :classCode
+            ON CONFLICT DO NOTHING
             """)
-            .param("userId", userId)
+            .param("userId", user.getId())
+            .param("classCode", user.getClassCode())
             .param("now", clock.instant().atOffset(ZoneOffset.UTC))
-            .param("titles", titles)
             .update();
-        LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
-        generateFor(userId, today);
+        jdbc.sql("""
+            INSERT INTO habit_stat (habit_id, stat_code)
+            SELECT h.id, COALESCE(shs.stat_code, c.main_stat)
+            FROM habit h
+            JOIN starter_habit sh ON sh.class_code = :classCode AND sh.title = h.title
+            JOIN player_class c ON c.code = sh.class_code
+            LEFT JOIN starter_habit_stat shs ON shs.class_code = sh.class_code AND shs.title = sh.title
+            WHERE h.user_id = :userId
+            ON CONFLICT DO NOTHING
+            """)
+            .param("userId", user.getId())
+            .param("classCode", user.getClassCode())
+            .update();
+        generateFor(user.getId(), user.today(clock));
     }
 
     /**
      * Switching off keeps today's instance; the generator skips the habit from tomorrow.
-     * Switching on puts the habit on today's list at once, without waiting for the daily reset.
+     * Switching on puts the habit on today's list at once, without waiting for the daily reset,
+     * and counts against the limit of active habits like a new one.
      */
     @Transactional
     public Habit setActive(Long userId, Long habitId, boolean active) {
+        playerLock.lock(userId);
         Habit habit = habits.findById(habitId).filter(h -> h.getUserId().equals(userId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit"));
+        if (active && !habit.getActive()) {
+            requireRoomForAnotherActiveHabit(userId);
+        }
         habit.setActive(active);
         if (active) {
             // Dirty checking would write the change only on commit, and the generator's SQL runs
             // before that: without the flush it would still see the habit as switched off.
             habits.flush();
-            LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
-            generateFor(userId, today);
+            generateFor(userId, users.findById(userId).orElseThrow().today(clock));
         }
         return habit;
     }
 
-    @Transactional 
-    public TodayHabit complete(Long userId, Long instanceId) {
+    /**
+     * Checks off one of today's habits and pays for it. Done already: the same answer again,
+     * with the reward rebuilt from what was paid the first time.
+     *
+     * <p>The lock comes first, so the instance is read after any other completion of it has
+     * finished: a second tap sees DONE, never a stale OPEN.
+     */
+    @Transactional
+    public HabitCompletion complete(Long userId, Long instanceId) {
+        playerLock.lock(userId);
         HabitInstance instance = habitInstances.findById(instanceId).filter(i -> i.getUserId().equals(userId))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit today"));
 		Habit habit = habits.findById(instance.getHabitId()).orElseThrow();
-        LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
+        LocalDate today = users.findById(userId).orElseThrow().today(clock);
 
-        if ( instance.getStatus().equals("DONE") ) {
-            return view(userId, instanceId, today);
-        } else if (instance.getStatus().equals("FAILED")) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, 
+        if (instance.getStatus().equals("FAILED")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Habit instance is already marked as FAILED");
         } else if (instance.getStatus().equals("OPEN") && !instance.getPeriodStart().equals(today)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance is not for today");
         }
 
-        UUID requestId = UUID.nameUUIDFromBytes(
-            ("habit-instance:" + instanceId).getBytes(StandardCharsets.UTF_8)
-        );            
-        activityService.log(userId, habit.getActivityTypeCode(), habit.getThreshold(), requestId, instanceId);
-        // Read back with SQL: the match changed the row behind JPA's back, so `instance` is stale.
-        return view(userId, instanceId, today);
+        // DONE falls through: the activity service finds the activity it recorded then.
+        var result = activityService.complete(userId, Completion.habit(instanceId, habit.getTitle(),
+                habit.getDifficulty(), habit.getStats(), instance.getPeriodStart()));
+        if (result.created()) {
+            int opened = jdbc.sql("""
+                    UPDATE habit_instance SET status = 'DONE', completed_at = :at
+                    WHERE id = :id AND status = 'OPEN'
+                    """)
+                    .param("at", result.activity().getCreatedAt().atOffset(ZoneOffset.UTC))
+                    .param("id", instanceId)
+                    .update();
+            // DONE without an activity of its own: before V8, a logged activity could complete a
+            // habit by matching it. That habit was paid then; the exception rolls this payment back.
+            if (opened == 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance is already done");
+            }
+        }
+        return new HabitCompletion(view(userId, instanceId, today), result.reward());
 	}
 
     /**
@@ -204,22 +231,36 @@ public class HabitService {
             )
             """;
 
-    /** One instance as the client sees it: the habit's fields, the status and the streak. */
+    /** One instance as the client sees it: the habit's fields, its stats in order, the status and the streak. */
     private static final String VIEW = STREAKS + """
-            SELECT i.id AS instance_id, h.title, h.activity_type_code, h.threshold, i.status,
-                   COALESCE(s.length, 0) AS streak
+            SELECT i.id AS instance_id, h.id AS habit_id, h.title, h.difficulty, i.status,
+                   COALESCE(s.length, 0) AS streak,
+                   ARRAY(SELECT hs.stat_code FROM habit_stat hs JOIN stat st ON st.code = hs.stat_code
+                         WHERE hs.habit_id = h.id ORDER BY st.position) AS stats
             FROM habit_instance i
             JOIN habit h ON h.id = i.habit_id
             LEFT JOIN streaks s ON s.habit_id = i.habit_id
             """;
 
+    /** By hand, not a record mapper: the stats come as a SQL array. */
+    private static TodayHabit toTodayHabit(ResultSet rs, int rowNum) throws SQLException {
+        return new TodayHabit(rs.getLong("instance_id"), rs.getLong("habit_id"), rs.getString("title"),
+                Difficulty.valueOf(rs.getString("difficulty")), stats(rs.getArray("stats")),
+                rs.getString("status"), rs.getInt("streak"));
+    }
+
+    private static List<Stat> stats(Array array) throws SQLException {
+        return Arrays.stream((String[]) array.getArray()).map(Stat::valueOf).toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<TodayHabit> todayInstances(Long userId) {
-        LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
+        LocalDate today = users.findById(userId).orElseThrow().today(clock);
         return jdbc.sql(VIEW + "WHERE i.user_id = :userId AND i.period_start = :today ORDER BY h.title")
                 .param("userId", userId)
                 .param("today", today)
                 .param("yesterday", today.minusDays(1))
-                .query(TodayHabit.class)
+                .query(HabitService::toTodayHabit)
                 .list();
     }
 
@@ -228,11 +269,11 @@ public class HabitService {
                 .param("userId", userId)
                 .param("instanceId", instanceId)
                 .param("yesterday", today.minusDays(1))
-                .query(TodayHabit.class)
+                .query(HabitService::toTodayHabit)
                 .single();
     }
 
-    private void awardAura(Long userId, Integer amount, String source, 
+    private void awardAura(Long userId, Integer amount, String source,
                     LocalDate yesterday, OffsetDateTime now) {
         jdbc.sql("""
             INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
@@ -247,16 +288,19 @@ public class HabitService {
         .update();
     }
 
-    @Transactional 
+    @Transactional
     public void rollOver(Long userId) {
-        LocalDate today = LocalDate.now(clock.withZone(users.findById(userId).orElseThrow().getTimezone()));
+        // The same lock a completion takes: one still running from before midnight finishes
+        // first, so the day is judged with it, not against it.
+        playerLock.lock(userId);
+        LocalDate today = users.findById(userId).orElseThrow().today(clock);
         LocalDate yesterday = today.minusDays(1);
         OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
 
         jdbc.sql("""
-            UPDATE habit_instance 
-            SET status = 'FAILED' 
-            WHERE user_id = :userId 
+            UPDATE habit_instance
+            SET status = 'FAILED'
+            WHERE user_id = :userId
             AND status = 'OPEN'
             AND period_start < :today
         """)
@@ -265,9 +309,9 @@ public class HabitService {
         .update();
 
         DayResult result = jdbc.sql("""
-            SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'DONE') AS done 
-            FROM habit_instance 
-            WHERE user_id = :userId 
+            SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'DONE') AS done
+            FROM habit_instance
+            WHERE user_id = :userId
             AND period_start = :yesterday
         """)
         .param("userId", userId)
@@ -276,9 +320,10 @@ public class HabitService {
         .single();
 
         if (result.total() > 0 && result.done() == result.total()) {
-            awardAura(userId, PERFECT_DAY_AURA, "PERFECT_DAY", yesterday, now);
+            awardAura(userId, Rewards.PERFECT_DAY_AURA, "PERFECT_DAY", yesterday, now);
         } else if (result.total() > 0 && result.done() == 0) {
-            awardAura(userId, MISSED_DAY_AURA, "MISSED_DAY", yesterday, now);
+            // A fall: a crack in the avatar's armour, until a reflection in the Monastery gilds it.
+            awardAura(userId, Rewards.MISSED_DAY_AURA, "MISSED_DAY", yesterday, now);
         }
 
         generateFor(userId, today);

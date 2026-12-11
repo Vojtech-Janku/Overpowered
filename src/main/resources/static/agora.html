@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overpowered · Agora</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
+</head>
+<!-- The Agora, the market square: gear for the avatar, for gold. Looks only, no stats. Opens on the third day. -->
+<body data-place="agora">
+  <header class="topbar"></header>
+  <main class="place">
+    <div class="place-head">
+      <h1 data-copy="title"></h1>
+      <p data-copy="subtitle"></p>
+    </div>
+    <p data-message hidden></p>
+    <div class="columns" id="market"></div>
+  </main>
+  <script type="module">
+    import { api } from "/js/api.js";
+    import { copy } from "/js/copy.js";
+    import { applyCopy, el, messageFor, mountNav, refreshHeader, showLoadFailure, toast } from "/js/ui.js";
+
+    const t = copy.agora;
+    applyCopy("agora");
+
+    // Which slots are unfolded, so a purchase (which redraws the list) keeps them open.
+    const openSlots = new Set();
+
+    async function load() {
+      render(await api.get("/api/market"));
+    }
+
+    function render(market) {
+      const box = document.getElementById("market");
+      if (!market.open) {
+        box.replaceChildren(el("section", { className: "panel" },
+          el("p", { className: "empty" }, t.closed(market.opensOnDay, market.dayNumber))));
+        return;
+      }
+
+      // The server sends the items in slot order, so the first appearance orders the groups.
+      const slots = new Map();
+      for (const item of market.items) {
+        if (!slots.has(item.slot)) slots.set(item.slot, []);
+        slots.get(item.slot).push(item);
+      }
+      const equipped = market.items.filter((item) => item.equipped);
+
+      box.replaceChildren(
+        el("div", { className: "col" },
+          el("section", { className: "panel" },
+            el("h2", {}, t.gold),
+            el("p", { className: "purse-big" }, el("strong", {}, market.gold))),
+          el("section", { className: "panel" },
+            el("h2", {}, t.equipped),
+            equipped.length === 0
+              ? el("p", { className: "empty" }, t.nothingEquipped)
+              : el("ul", { className: "items" }, equipped.map((item) => itemRow(item, true))))),
+        el("div", { className: "col slots" }, [...slots].map(([slot, items]) => {
+          const details = el("details", { className: "panel slot", open: openSlots.has(slot) },
+            el("summary", {},
+              el("h2", {}, t.slots[slot] ?? slot),
+              el("small", {}, t.owned(items.filter((item) => item.owned).length, items.length))),
+            el("ul", { className: "items" }, items.map((item) => itemRow(item))));
+          details.addEventListener("toggle", () => {
+            if (details.open) openSlots.add(slot);
+            else openSlots.delete(slot);
+          });
+          return details;
+        })));
+    }
+
+    /** One item; {@code withSlot} names its slot too, for the Equipped list. */
+    function itemRow(item, withSlot = false) {
+      let side;
+      if (!item.owned) {
+        side = [el("span", { className: "price" }, t.price(item.price)),
+          el("button", { type: "button", className: "small", onclick: (event) => act(event.currentTarget, item, "buy") }, t.buy)];
+      } else if (item.equipped) {
+        side = [el("span", { className: "badge" }, t.equippedBadge),
+          el("button", { type: "button", className: "small ghost", onclick: (event) => act(event.currentTarget, item, "unequip") }, t.unequip)];
+      } else {
+        side = [el("span", { className: "badge muted" }, t.ownedBadge),
+          el("button", { type: "button", className: "small ghost", onclick: (event) => act(event.currentTarget, item, "equip") }, t.equip)];
+      }
+      return el("li", { className: "item", dataset: { owned: item.owned, equipped: item.equipped } },
+        el("div", {},
+          withSlot && el("span", { className: "slot-name" }, t.slot[item.slot] ?? item.slot),
+          el("p", { className: "desc" }, item.description),
+          item.buff && el("p", { className: "buff" }, item.buff)),
+        el("div", { className: "side" }, side));
+    }
+
+    /** Buys, equips or unequips an item, then redraws the Agora and the gold in the header. */
+    async function act(button, item, action) {
+      button.disabled = true;
+      try {
+        await api.post(`/api/market/items/${item.id}/${action}`);
+        if (action === "buy") toast(t.bought);
+        await Promise.allSettled([load(), refreshHeader()]);
+      } catch (error) {
+        toast(messageFor(error, action === "buy" ? t.errors : {}), "error");
+        button.disabled = false;
+      }
+    }
+
+    try {
+      await mountNav("agora");
+      await load();
+    } catch (error) {
+      showLoadFailure(error);
+    }
+  </script>
+</body>
+</html>

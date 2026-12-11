@@ -1,18 +1,9 @@
 package io.github.vojtechjanku.overpowered.habit;
 
-import org.springframework.web.bind.annotation.RestController;
-
-import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
-import io.swagger.v3.oas.annotations.Operation;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
-
-import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -20,17 +11,24 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.RestController;
 
+import io.github.vojtechjanku.overpowered.habit.HabitService.HabitCompletion;
+import io.github.vojtechjanku.overpowered.progression.Difficulty;
+import io.github.vojtechjanku.overpowered.progression.Stat;
+import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
-
-
-@RestController 
+@RestController
 public class HabitController {
 
     private final HabitRepository habits;
     private final HabitService service;
-    
+
     public HabitController(HabitRepository habits, HabitService service) {
         this.habits = habits;
         this.service = service;
@@ -42,6 +40,7 @@ public class HabitController {
         return habits.findByUserIdOrderByTitle(me.id()).stream().map(HabitResponse::of).toList();
     }
 
+    /** A new habit in one line. Same title: 409. Already 10 active: 400. */
     @PostMapping("/api/me/habits")
     @ResponseStatus(HttpStatus.CREATED)
     public HabitResponse createHabit(@Valid @RequestBody HabitRequest request,
@@ -49,61 +48,34 @@ public class HabitController {
         return HabitResponse.of(service.create(me.id(), request));
     }
 
-    /////////
-
-    @GetMapping("/api/habits")
-    public List<TodayHabit> todayInstances(@AuthenticationPrincipal AppUserPrincipal me) {
-        var result = service.todayInstances(me.id());
-        return result;
-    }
-
-    @Operation(summary = "Complete one of today's habits")
-    @PostMapping("/api/habits/{instanceId}/complete") 
-    public TodayHabit tap(@PathVariable Long instanceId, @AuthenticationPrincipal AppUserPrincipal me) {
-        return service.complete( me.id(), instanceId );
-    }
-
-    //////////////
-
     @PatchMapping("/api/me/habits/{id}")
     public HabitResponse setActive(@PathVariable Long id, @Valid @RequestBody HabitPatch body,
                                    @AuthenticationPrincipal AppUserPrincipal me) {
         return HabitResponse.of(service.setActive(me.id(), id, body.active()));
     }
 
-    ///////////////
+    @GetMapping("/api/habits")
+    public List<TodayHabit> todayInstances(@AuthenticationPrincipal AppUserPrincipal me) {
+        return service.todayInstances(me.id());
+    }
 
-    @GetMapping("/api/me/starter-habits")
-    public List<StarterHabitResponse> getStarterHabits(@AuthenticationPrincipal AppUserPrincipal me) {
-        return service.starterHabitsFor(me.id());
+    @Operation(summary = "Complete one of today's habits")
+    @PostMapping("/api/habits/{instanceId}/complete")
+    public HabitCompletion complete(@PathVariable Long instanceId, @AuthenticationPrincipal AppUserPrincipal me) {
+        return service.complete(me.id(), instanceId);
     }
-    
-    @PostMapping("/api/me/starter-habits")
-    public List<HabitResponse> setStarterHabits(@Valid @RequestBody StarterHabitsRequest request,
-                                                @AuthenticationPrincipal AppUserPrincipal me) {
-        service.addStarterHabits(me.id(), request.titles());
-        return habits.findByUserIdAndActiveTrue(me.id()).stream().map(HabitResponse::of).toList();
-    }
-    
-    
-    record HabitResponse(Long id, Long userId, String title, String activityTypeCode, BigDecimal threshold,
-            String frequency, Boolean active) {
+
+    record HabitResponse(Long id, String title, Difficulty difficulty, List<Stat> stats, boolean active) {
 
         static HabitResponse of(Habit habit) {
-            return new HabitResponse(habit.getId(), habit.getUserId(), habit.getTitle(), habit.getActivityTypeCode(), 
-                            habit.getThreshold(), habit.getFrequency(), habit.getActive());
+            return new HabitResponse(habit.getId(), habit.getTitle(), habit.getDifficulty(), habit.getStats(),
+                    habit.getActive());
         }
     }
 
-    /** {@code threshold} may be left out for a yes/no habit; it then means 1. */
-    record HabitRequest(@NotBlank @Size(max = 64) String title, @Size(max = 256) String description,
-                        @NotBlank String activityTypeCode, @Positive BigDecimal threshold) {}
+    /** {@code stats} may be left out or empty: the habit then trains the class's main stat. */
+    record HabitRequest(@NotBlank @Size(max = 64) String title, @NotNull Difficulty difficulty,
+                        Set<@NotNull Stat> stats) { }
 
-    record HabitPatch(@NotNull Boolean active) {}
-
-    public record StarterHabitResponse(String title, String description, 
-                                String activityTypeCode, BigDecimal threshold) {}
-
-    record StarterHabitsRequest(@NotEmpty List<String> titles) {}
-
+    record HabitPatch(@NotNull Boolean active) { }
 }

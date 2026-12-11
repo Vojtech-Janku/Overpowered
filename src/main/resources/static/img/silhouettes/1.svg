@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">
+  <title>Standing</title>
+  <g fill="#0b0c12" stroke="#0b0c12" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="100" cy="40" r="17"/>
+    <rect x="93" y="52" width="14" height="18" stroke="none"/>
+    <path d="M70 72 Q100 64 130 72 L124 150 Q100 156 76 150 Z"/>
+    <path d="M76 146 L124 146 L128 170 L72 170 Z"/>
+    <path d="M73 78 L63 130 L59 178" fill="none" stroke-width="15"/>
+    <path d="M127 78 L137 130 L141 178" fill="none" stroke-width="15"/>
+    <circle cx="59" cy="182" r="8"/>
+    <circle cx="141" cy="182" r="8"/>
+    <path d="M87 166 L85 226 L83 280" fill="none" stroke-width="18"/>
+    <path d="M113 166 L115 226 L117 280" fill="none" stroke-width="18"/>
+    <ellipse cx="79" cy="286" rx="12" ry="6"/>
+    <ellipse cx="121" cy="286" rx="12" ry="6"/>
+  </g></svg>

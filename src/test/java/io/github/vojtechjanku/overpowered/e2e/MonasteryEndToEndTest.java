@@ -1,0 +1,124 @@
+package io.github.vojtechjanku.overpowered.e2e;
+
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.AriaRole;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/**
+ * The Monastery: after a fall, a reflection wins some Aura back and fills a crack with gold, or
+ * the player skips it for nothing; without a fall, breathing and staring into a wall, of which the
+ * first of the day trains Tenacity.
+ */
+class MonasteryEndToEndTest extends EndToEndTest {
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Test
+    void aReflectionAfterAFallWinsAuraBack() {
+        String username = uniqueUsername("fallen");
+        Page page = register(username, "Fighter");
+        fellYesterday(username);
+        page.reload();
+
+        // The fall cost 5 Aura and left a crack; the top bar marks the Monastery.
+        assertThat(page.locator("[data-aura]")).hasText("-5");
+        Locator monastery = page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Monastery, a fall to reflect on"));
+        assertThat(monastery).isVisible();
+
+        goTo(page, "Monastery");
+        // Two questions: what happened together with the lesson, and the goal.
+        assertThat(page.locator("form.reflection textarea")).hasCount(2);
+        page.getByLabel("What happened, and what do you take from it?")
+                .fill("Worked late and went to bed without doing anything. Do the habits in the morning.");
+        page.getByLabel("What are you working for?").fill("To be strong enough for the mountains.");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Finish the reflection")).click();
+
+        assertThat(toast(page)).hasText("The reflection is written. +3 Aura");
+        assertThat(page.locator("[data-aura]")).hasText("-2");
+        assertThat(page.locator(".places .marker")).hasCount(0);
+        assertThat(page.locator("#reflections")).containsText("Do the habits in the morning.");
+        // With the fall atoned, the Monastery offers its quiet practices instead.
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Breathing"))).isVisible();
+
+        // On the Aura Farm the crack is gilded.
+        goTo(page, "Aura Farm");
+        assertThat(page.locator(".avatar .crack.gilded")).hasCount(1);
+    }
+
+    @Test
+    void aReflectionCanBeSkippedForNoAura() {
+        String username = uniqueUsername("skipper");
+        Page page = register(username, "Bard");
+        fellYesterday(username);
+        page.navigate(url("/monastery.html"));
+
+        assertThat(page.locator("form.reflection")).containsText("Skipping it returns none.");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Skip the reflection")).click();
+
+        assertThat(toast(page)).hasText("Skipped. The crack stays.");
+        assertThat(page.locator("[data-aura]")).hasText("-5");
+        assertThat(page.locator(".places .marker")).hasCount(0);
+        assertThat(page.locator("form.reflection")).hasCount(0);
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Breathing"))).isVisible();
+        assertThat(page.locator("#reflections")).containsText("No reflections yet.");
+
+        // The crack stays plain, without gold.
+        goTo(page, "Aura Farm");
+        assertThat(page.locator(".avatar .crack")).hasCount(1);
+        assertThat(page.locator(".avatar .crack.gilded")).hasCount(0);
+    }
+
+    /** The timers run on Playwright's fake clock: a minute and five minutes pass in an instant. */
+    @Test
+    void theFirstPracticeOfTheDayTrainsTenacityAndTheNextOneNothing() {
+        Page page = register(uniqueUsername("calm"), "Sorcerer");
+        page.clock().install();
+        page.navigate(url("/monastery.html"));
+        Locator breathing = page.locator("section").filter(new Locator.FilterOptions().setHasText("Breathing"));
+        Locator wallPanel = page.locator("section").filter(new Locator.FilterOptions().setHasText("Stare into a wall"));
+        Locator wall = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("Stare into a wall"));
+
+        breathing.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
+        page.clock().runFor(1_000);
+        assertThat(breathing).containsText("Breathe in");
+        page.clock().runFor(60_000);
+        assertThat(breathing.locator(".practice-note")).hasText("Finished. +5 TEN");
+
+        // The wall covers the page while it runs; Stop leaves it without counting anything.
+        wallPanel.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
+        assertThat(wall).isVisible();
+        // The whole screen, not only the panel it was started from.
+        assertEquals(page.viewportSize().width, wall.boundingBox().width, 1);
+        assertEquals(page.viewportSize().height, wall.boundingBox().height, 1);
+        wall.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Stop")).click();
+        assertThat(wall).isHidden();
+
+        wallPanel.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
+        page.clock().runFor(5 * 60_000 + 1_000);
+        assertThat(wall).isHidden();
+        assertThat(wallPanel.locator(".practice-note")).hasText("Finished.");
+    }
+
+    /** A fall is a MISSED_DAY Aura event for that day, as the daily reset writes it. */
+    private void fellYesterday(String username) {
+        LocalDate yesterday = LocalDate.now(ZoneId.of("Europe/Prague")).minusDays(1);
+        jdbc.sql("""
+                INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
+                SELECT id, 'AURA', -5, 'MISSED_DAY', :day, now() FROM app_user WHERE username = :username
+                """)
+                .param("day", yesterday)
+                .param("username", username)
+                .update();
+    }
+}

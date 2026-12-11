@@ -25,7 +25,7 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/login.html", "/register.html", "/css/**", "/js/**").permitAll()
+                        .requestMatchers("/login.html", "/register.html", "/css/**", "/js/**", "/img/**").permitAll()
                         // The PWA files: the browser fetches them without a session, and a
                         // redirect to the login page instead would make the app uninstallable.
                         .requestMatchers("/manifest.webmanifest", "/sw.js", "/icons/**", "/favicon.ico").permitAll()

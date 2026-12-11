@@ -6,16 +6,22 @@ import java.nio.file.Path;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.ReducedMotion;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * Not a test: takes the README's screenshots, as the demo player on a phone-sized screen.
- * Left out of the build; run it with {@code ./gradlew screenshots}.
+ * Not a test: takes the README's screenshots, as the demo player on a desktop screen: the
+ * register page and the four places. Left out of the build; run it with
+ * {@code ./gradlew screenshots}.
+ *
+ * <p>The window, not the whole page, so each place's art fills the background. Reduced motion
+ * stills the avatar's aura, so a retake only differs where the data does.
  */
 @Tag("screenshots")
 @ActiveProfiles("demo")
@@ -23,11 +29,11 @@ class ScreenshotsTest extends EndToEndTest {
 
     @Test
     void takeScreenshots() {
-        try (BrowserContext phone = browser.newContext(new Browser.NewContextOptions()
+        try (BrowserContext desktop = browser.newContext(new Browser.NewContextOptions()
                 .setTimezoneId("Europe/Prague")
-                .setViewportSize(390, 844)
-                .setDeviceScaleFactor(2))) {
-            Page page = phone.newPage();
+                .setViewportSize(1280, 800)
+                .setReducedMotion(ReducedMotion.REDUCE))) {
+            Page page = desktop.newPage();
 
             page.navigate(url("/register.html"));
             assertThat(page.getByRole(AriaRole.RADIO)).hasCount(3);
@@ -38,12 +44,25 @@ class ScreenshotsTest extends EndToEndTest {
             page.getByLabel("Password").fill("demo123");
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Log in")).click();
             page.waitForURL(url("/"));
-            assertThat(page.locator(".row").first()).isVisible();
-            save(page, "status");
+            assertThat(openHabits(page).first()).isVisible();
+            assertThat(page.locator(".boss-name")).not().isEmpty();
+            save(page, "dungeon");
 
-            page.navigate(url("/guild.html"));
+            goTo(page, "Aura Farm");
             assertThat(page.locator(".board tbody tr")).hasCount(3);
-            save(page, "guild");
+            assertThat(page.locator(".feed > li").first()).isVisible();
+            save(page, "aura-farm");
+
+            // The Head slot holds the demo player's horned helmet, the one item with a buff.
+            goTo(page, "Agora");
+            page.locator("details.slot summary").filter(new Locator.FilterOptions().setHasText("Head")).click();
+            assertThat(page.locator(".item .buff").first()).isVisible();
+            save(page, "agora");
+
+            // The demo player's second fall is still open: the reflection.
+            goTo(page, "Monastery");
+            assertThat(page.getByLabel("What happened, and what do you take from it?")).isVisible();
+            save(page, "monastery");
         }
     }
 

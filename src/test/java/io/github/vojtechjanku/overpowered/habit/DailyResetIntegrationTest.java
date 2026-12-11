@@ -36,7 +36,7 @@ import org.springframework.test.web.servlet.ResultActions;
  *
  * <pre>
  * Moment (UTC)        Prague (UTC+1)    New York (UTC-5)
- * Nov 23, 12:00       Nov 23, 13:00     Nov 23, 07:00     both register and pick
+ * Nov 23, 12:00       Nov 23, 13:00     Nov 23, 07:00     both register
  * Nov 23, 23:30       Nov 24, 00:30     Nov 23, 18:30     the job runs
  * </pre>
  */
@@ -109,7 +109,7 @@ class DailyResetIntegrationTest {
         assertThat(auraEvents(userId, "PERFECT_DAY")).containsExactly(10);
         assertThat(auraEvents(userId, "MISSED_DAY")).isEmpty();
         mvc.perform(get("/api/me/status").session(player))
-                .andExpect(jsonPath("$.stats[?(@.code == 'AURA')].totalXp").value(10));
+                .andExpect(jsonPath("$.aura").value(10));
     }
 
     @Test
@@ -148,14 +148,32 @@ class DailyResetIntegrationTest {
     }
 
     @Test
-    void theDayCapStartsAgainAtLocalMidnight() throws Exception {
+    void theQuestPayLimitStartsAgainAtLocalMidnight() throws Exception {
         var player = newPlayer("Europe/Prague");
-
-        run(player, "50").andExpect(status().isCreated());
-        run(player, "1").andExpect(status().isBadRequest());
+        for (int i = 0; i < 10; i++) {
+            doQuest(player).andExpect(jsonPath("$.reward.xp[0].amount").value(10));
+        }
+        doQuest(player).andExpect(jsonPath("$.reward.xp").isEmpty());
 
         clock.set(LATE); // 00:30 the next day in Prague
-        run(player, "1").andExpect(status().isCreated());
+        doQuest(player).andExpect(jsonPath("$.reward.xp[0].amount").value(10));
+    }
+
+    @Test
+    void theMissionIsOnePerLocalDay() throws Exception {
+        var player = newPlayer("Europe/Prague");
+        String nov23 = missionText(player);
+        completeMission(player).andExpect(jsonPath("$.mission.day").value("2026-11-23"));
+        completeMission(player).andExpect(jsonPath("$.mission.done").value(true));
+
+        clock.set(LATE);
+        mvc.perform(get("/api/missions/today").session(player))
+                .andExpect(jsonPath("$.day").value("2026-11-24"))
+                .andExpect(jsonPath("$.done").value(false));
+        completeMission(player).andExpect(jsonPath("$.reward.aura").value(3));
+
+        assertThat(auraEvents(userIdOf(player), "MISSION")).containsExactly(3, 3);
+        assertThat(missionText(player)).isNotEqualTo(nov23);
     }
 
     // --- Helpers ------------------------------------------------------------------------------
@@ -191,24 +209,33 @@ class DailyResetIntegrationTest {
         return mvc.perform(post("/api/habits/{id}/complete", instanceId).session(player).with(csrf()));
     }
 
-    private ResultActions run(MockHttpSession player, String km) throws Exception {
-        return mvc.perform(post("/api/activities").session(player).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"activityTypeCode": "RUN", "amount": %s, "clientRequestId": "%s"}
-                        """.formatted(km, UUID.randomUUID())));
-    }
-
-    /** A Bard in the given timezone who picked the whole pack: two habits, OPEN for their local today. */
-    private MockHttpSession newPlayerWithBothHabits(String timezone) throws Exception {
-        var player = newPlayer(timezone);
-        mvc.perform(post("/api/me/starter-habits").session(player).with(csrf())
+    /** Creates an EASY quest and completes it at once. */
+    private ResultActions doQuest(MockHttpSession player) throws Exception {
+        var created = mvc.perform(post("/api/me/quests").session(player).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"titles": ["Write a poem", "Draw something"]}
-                                """))
+                                {"title": "%s", "difficulty": "EASY"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Number id = JsonPath.read(created, "$.id");
+        return mvc.perform(post("/api/me/quests/{id}/complete", id.longValue()).session(player).with(csrf()))
                 .andExpect(status().isOk());
-        return player;
+    }
+
+    private ResultActions completeMission(MockHttpSession player) throws Exception {
+        return mvc.perform(post("/api/missions/today/complete").session(player).with(csrf()))
+                .andExpect(status().isOk());
+    }
+
+    private String missionText(MockHttpSession player) throws Exception {
+        var today = mvc.perform(get("/api/missions/today").session(player)).andReturn();
+        return JsonPath.read(today.getResponse().getContentAsString(), "$.text");
+    }
+
+    /** A Bard in the given timezone: registration gives two habits, OPEN for their local today. */
+    private MockHttpSession newPlayerWithBothHabits(String timezone) throws Exception {
+        return newPlayer(timezone);
     }
 
     private MockHttpSession newPlayer(String timezone) throws Exception {

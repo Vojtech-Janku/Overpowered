@@ -1,7 +1,10 @@
 package io.github.vojtechjanku.overpowered.user;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -38,6 +41,10 @@ public class AppUser {
 
     @Column(nullable = false)
     private String classCode;
+
+    /** Which placeholder silhouette the avatar uses, 1 to 8 (V10). */
+    @Column(nullable = false)
+    private short silhouette = 1;
 
     /** For JPA only. */
     protected AppUser() {
@@ -79,5 +86,24 @@ public class AppUser {
 
     public String getClassCode() {
         return classCode;
+    }
+
+    public int getSilhouette() {
+        return silhouette;
+    }
+
+    public void setSilhouette(int silhouette) {
+        this.silhouette = (short) silhouette;
+    }
+
+    /** The player's local date at this moment: their "today" for habits, limits and the Market. */
+    public LocalDate today(Clock clock) {
+        return LocalDate.now(clock.withZone(getTimezone()));
+    }
+
+    /** Which day of the game {@code today} is for the player: 1 on the day they registered. */
+    public int dayNumber(LocalDate today) {
+        LocalDate registered = createdAt.atZone(getTimezone()).toLocalDate();
+        return (int) ChronoUnit.DAYS.between(registered, today) + 1;
     }
 }

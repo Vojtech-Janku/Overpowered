@@ -12,9 +12,9 @@ import com.microsoft.playwright.options.AriaRole;
 import org.junit.jupiter.api.Test;
 
 /**
- * The frontend's second half, end to end: two players form a guild with an invite code, one
- * checks off a habit, and the other sees that hit on the guild's boss and both on the
- * leaderboard. Story 2's damage, seen through the pages.
+ * Playing together, end to end: two players form a guild in the Aura Farm with an invite
+ * code, one completes a habit in the Dungeon, and the other sees that hit on the guild's boss
+ * of the week and both of them on the leaderboard.
  *
  * <p>Two players need two {@code BrowserContext}s: each has its own cookies, so its own
  * session. Two pages of one context would be one player in two tabs.
@@ -22,43 +22,47 @@ import org.junit.jupiter.api.Test;
 class GuildRaidEndToEndTest extends EndToEndTest {
 
     @Test
-    void aHabitCheckedOffByOneMemberHitsTheBossTheOtherMemberSees() {
+    void aHabitCompletedByOneMemberHitsTheBossTheOtherMemberSees() {
         String aliceName = uniqueUsername("alice");
         String bobName = uniqueUsername("bob");
-        Page alice = registerAndStart(aliceName, "Fighter");
-        Page bob = registerAndStart(bobName, "Bard");
+        Page alice = register(aliceName, "Fighter");
+        Page bob = register(bobName, "Bard");
+
+        // No guild, no boss: the Dungeon points to the Aura Farm.
+        assertThat(alice.locator("#raid")).containsText("Bosses are fought by a guild.");
 
         // Alice founds the guild and reads its invite code off the page.
-        alice.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Guild").setExact(true)).click();
+        Page.GetByRoleOptions create = new Page.GetByRoleOptions().setName("Create");
+        goTo(alice, "Aura Farm");
         alice.getByLabel("Guild name").fill("Night Watch");
-        alice.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create")).click();
+        alice.getByRole(AriaRole.BUTTON, create).click();
         Locator inviteCode = alice.locator(".invite code");
         assertThat(inviteCode).hasText(Pattern.compile("^\\w{8}$"));
         String code = inviteCode.textContent();
 
         // Bob joins with it.
-        bob.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Guild").setExact(true)).click();
+        goTo(bob, "Aura Farm");
         bob.getByLabel("Invite code").fill(code);
         bob.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Join")).click();
-        assertThat(bob.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Night Watch")))
-                .isVisible();
+        assertThat(bob.locator(".guild-name")).hasText("Night Watch");
 
-        // Bob checks off a habit on his status window: that activity's XP is the damage.
-        bob.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Status")).click();
-        Locator bobsHabit = bob.locator(".row").first();
-        bobsHabit.getByRole(AriaRole.BUTTON).click();
-        assertThat(bobsHabit).hasAttribute("data-status", "DONE");
+        // Bob completes a habit in the Dungeon: that activity's XP is the damage.
+        goTo(bob, "Dungeon");
+        openHabits(bob).first().click();
+        assertThat(toast(bob)).containsText(Pattern.compile("\\d+ damage"));
 
-        // Alice reloads the guild page: Bob's hit is there, the boss is below full HP, and the
-        // leaderboard has both of them.
-        alice.reload();
-        Locator hits = alice.locator(".row").filter(new Locator.FilterOptions().setHasText(bobName));
+        // Alice opens the Dungeon: Bob's hit is there and the boss is below full HP.
+        goTo(alice, "Dungeon");
+        assertThat(alice.locator(".boss-name")).not().isEmpty();
+        Locator hits = alice.locator(".hits .row").filter(new Locator.FilterOptions().setHasText(bobName));
         assertThat(hits).hasCount(1);
-        Locator hpBar = alice.locator("progress");
+        Locator hpBar = alice.locator("progress.hp");
         double max = Double.parseDouble(hpBar.getAttribute("max"));
         double left = ((Number) hpBar.evaluate("bar => bar.value")).doubleValue();
         assertThat(left).isLessThan(max);
 
+        // And the leaderboard in the Aura Farm has both of them.
+        goTo(alice, "Aura Farm");
         Locator board = alice.locator(".board tbody tr");
         assertThat(board).hasCount(2);
         assertThat(board.filter(new Locator.FilterOptions().setHasText(aliceName))).hasCount(1);
@@ -71,16 +75,16 @@ class GuildRaidEndToEndTest extends EndToEndTest {
      */
     @Test
     void theInviteCodeCanBeCopiedWithoutTheClipboardApi() {
-        Page page = registerAndStart(uniqueUsername("copy"), "Fighter");
+        Page page = register(uniqueUsername("copy"), "Fighter");
         page.addInitScript("Object.defineProperty(navigator, 'clipboard', { value: undefined })");
-        page.navigate(url("/guild.html"));
+        page.navigate(url("/aura-farm.html"));
         page.getByLabel("Guild name").fill("Copycats");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create")).click();
         String code = page.locator(".invite code").textContent();
 
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Copy")).click();
 
-        assertThat(page.locator("[data-message]")).hasText("Copied.");
+        assertThat(toast(page)).hasText("Copied.");
         // Paste it somewhere: the only way to see what really is on the clipboard.
         page.evaluate("() => { const box = document.createElement('input'); box.id = 'paste';"
                 + " document.body.append(box); box.focus(); }");

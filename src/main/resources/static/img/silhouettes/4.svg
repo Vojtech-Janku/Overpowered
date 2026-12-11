@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">
+  <title>Hooded</title>
+  <g fill="#0b0c12" stroke="#0b0c12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M100 12 Q126 24 128 60 Q120 74 100 76 Q80 74 72 60 Q74 24 100 12 Z"/>
+    <path d="M72 58 Q100 72 128 58 L140 112 L150 280 L122 286 L108 272 L100 284 L92 272 L78 286 L50 280 L60 112 Z"/>
+    <ellipse cx="86" cy="288" rx="10" ry="5"/>
+    <ellipse cx="114" cy="288" rx="10" ry="5"/>
+  </g></svg>
