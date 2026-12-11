@@ -3,7 +3,7 @@
 // It caches ONLY static files (CSS, JS, icons). Pages and /api always go to the network:
 // index.html needs a login, and a cached page, or a cached redirect to the login page, would
 // show a player stale data or lock them out. Bump CACHE when the cached files change shape.
-const CACHE = "overpowered-shell-v1";
+const CACHE = "overpowered-shell-v2";
 const SHELL = [
   "/css/app.css",
   "/js/api.js",
@@ -37,8 +37,11 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        // Good answers only: a saved 404 or 500 would come back as the file when offline.
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        }
         return response;
       })
       .catch(() => caches.match(event.request)));
