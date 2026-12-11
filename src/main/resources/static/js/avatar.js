@@ -89,36 +89,55 @@ function cracksLayer(silhouette, cracks, gilded) {
 /** A random number from {@code rand} between lo and hi, rounded for a tidy style attribute. */
 const between = (rand, lo, hi) => Math.round((lo + rand() * (hi - lo)) * 100) / 100;
 
-/** Fighter: flames rising around the figure, taller and brighter with Aura, and embers. */
-function flames(power, rand) {
-  const count = 5 + Math.round(power * 8);
-  const back = el("div", { className: "flames back" });
-  const front = el("div", { className: "flames front" });
-  for (let i = 0; i < count; i++) {
-    const x = 18 + (64 * i) / (count - 1);
-    const centre = 1 - Math.abs(x - 50) / 50; // taller in the middle
-    const height = (14 + power * 50) * (0.6 + centre * 0.55) * between(rand, 0.8, 1.15);
-    back.append(el("span", {
-      className: "flame",
-      style: `--x:${x}%;--h:${height.toFixed(1)}%;--w:${between(rand, 16, 24)}%;` +
-        `--d:${between(rand, -1.5, 0)}s;--s:${between(rand, 0.7, 1.4)}s`,
-    }));
+/**
+ * Fighter: fire that wraps the whole body, the way an aura surrounds a figure that is all power.
+ * Each layer is the figure's own silhouette grown on every side (and stretched upwards, so the
+ * fire rises above the head), filled with streaks of flame that climb it. The figure on top
+ * hides the middle, so what shows is fire along the whole outline. More Aura: larger, brighter,
+ * more layers, and a thin veil of fire over the body itself.
+ */
+function envelope(power, silhouette, rand) {
+  const shape = `--shape:url("/img/silhouettes/${silhouette}.svg")`;
+  const layer = ({ grow, ky, color, blur, opacity, tile, speed }) => el("div", {
+    className: "cloak-wrap",
+    style: `--b:${blur.toFixed(1)}px;--o:${opacity.toFixed(2)}`,
+  }, el("div", {
+    className: "cloak",
+    style: `${shape};--r:${grow.toFixed(1)}px;--ky:${ky.toFixed(3)}`,
+  }, el("div", {
+    className: tile ? "tongues" : "cloak-fill",
+    style: `--c:${color};--t:${tile ?? 0}%;--s:${speed ?? 0}s;--d:${between(rand, -2, 0)}s`,
+  })));
+
+  // grow: how far the fire reaches out from the body, in pixels; ky: how much higher it rises.
+  const behind = el("div", { className: "envelope" },
+    // A soft glow that hugs the body, under the flames.
+    layer({ grow: 5 + power * 8, ky: 1.03 + power * 0.05, color: "#ff6a1a",
+      blur: 6 + power * 6, opacity: 0.35 + power * 0.5 }),
+    layer({ grow: 9 + power * 14, ky: 1.06 + power * 0.2, color: "#ff4d12",
+      blur: 2, opacity: 0.6 + power * 0.4, tile: 60, speed: 1.8 }));
+  if (power >= 0.3) {
+    behind.append(layer({ grow: 6 + power * 9, ky: 1.04 + power * 0.12, color: "#ff9a2e",
+      blur: 1.5, opacity: 0.6 + power * 0.4, tile: 45, speed: 1.3 }));
   }
-  for (let i = 0; i < Math.ceil(count / 2); i++) {
-    front.append(el("span", {
-      className: "flame",
-      style: `--x:${between(rand, 22, 78)}%;--h:${(10 + power * 16).toFixed(1)}%;--w:${between(rand, 10, 15)}%;` +
-        `--d:${between(rand, -1.5, 0)}s;--s:${between(rand, 0.6, 1.1)}s`,
-    }));
+  if (power >= 0.6) {
+    behind.append(layer({ grow: 3 + power * 4, ky: 1.02 + power * 0.05, color: "#ffe08a",
+      blur: 1, opacity: 0.8, tile: 35, speed: 1 }));
   }
+
+  // A thin veil of fire over the body itself, so the fire wraps it rather than stands behind it.
+  const front = el("div", { className: "envelope" },
+    layer({ grow: 1, ky: 1.01, color: "#ff8a2a", blur: 3,
+      opacity: 0.04 + power * 0.16, tile: 40, speed: 1.4 }));
+
   const embers = el("div", { className: "embers" });
-  for (let i = 0; i < 3 + Math.round(power * 14); i++) {
+  for (let i = 0; i < 2 + Math.round(power * 10); i++) {
     embers.append(el("span", {
       className: "ember",
-      style: `--x:${between(rand, 15, 85)}%;--d:${between(rand, -4, 0)}s;--s:${between(rand, 2.5, 4.5)}s`,
+      style: `--x:${between(rand, 25, 75)}%;--d:${between(rand, -4, 0)}s;--s:${between(rand, 2.5, 4.5)}s`,
     }));
   }
-  return { behind: [back, embers], inFront: [front] };
+  return { behind: [behind, embers], inFront: [front] };
 }
 
 /** One magic circle: rings, a ring of ticks and a star of {@code points} points (an odd number). */
@@ -198,7 +217,7 @@ export function avatarStage({ classCode, silhouette, aura, cracks, gilded }, lab
   const rand = seeded(silhouette * 31 + 7);
   const effect = classCode === "SORCERER" ? circles(power)
     : classCode === "BARD" ? illusions(power, silhouette, rand)
-    : flames(power, rand);
+    : envelope(power, silhouette, rand);
 
   const body = el("div", { className: "body" },
     el("img", { className: "figure", src: `/img/silhouettes/${silhouette}.svg`, alt: "" }));

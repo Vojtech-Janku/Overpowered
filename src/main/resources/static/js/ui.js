@@ -26,7 +26,7 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
-/** The places, in nav order. Market and the Monastery marker depend on the status. */
+/** The places, in nav order. The Market's lock and the Monastery's marker depend on the status. */
 const PLACES = [
   ["dungeon", "/", "dungeon"],
   ["aura-farm", "/aura-farm.html", "auraFarm"],
@@ -67,18 +67,23 @@ export async function mountNav(current) {
 
 function renderPlaces(status) {
   const current = document.querySelector(".topbar").dataset.current;
-  const links = PLACES
-    .filter(([key]) => key !== "market" || status?.marketOpen || current === "market")
-    .map(([key, href, label]) => {
-      // After a fall the Monastery gets a dot, and its name says why. An aria-label, not hidden
-      // text: the dot is positioned, and Chrome would read a stray space before the comma.
-      const marked = key === "monastery" && Boolean(status?.fallenDay);
-      return el("a", {
-        href,
-        ...(key === current ? { ariaCurrent: "page" } : {}),
-        ...(marked ? { ariaLabel: `${copy.places[label]}, ${copy.places.fallen}` } : {}),
-      }, copy.places[label], marked ? el("span", { className: "marker", ariaHidden: "true" }) : null);
-    });
+  const links = PLACES.map(([key, href, label]) => {
+    // After a fall the Monastery gets a dot, and its name says why. An aria-label, not hidden
+    // text: the dot is positioned, and Chrome would read a stray space before the comma.
+    const fallen = key === "monastery" && Boolean(status?.fallenDay);
+    // The Market is always in the bar, so a new player knows it exists, but locked until it
+    // opens on the player's third day. Its page says when.
+    const locked = key === "market" && status != null && !status.marketOpen;
+    const note = fallen ? copy.places.fallen : locked ? copy.places.locked : null;
+    return el("a", {
+      href,
+      ...(key === current ? { ariaCurrent: "page" } : {}),
+      ...(note ? { ariaLabel: `${copy.places[label]}, ${note}` } : {}),
+      ...(locked ? { className: "locked" } : {}),
+    }, copy.places[label],
+    fallen ? el("span", { className: "marker", ariaHidden: "true" }) : null,
+    locked ? el("span", { className: "lock", ariaHidden: "true" }) : null);
+  });
   document.querySelector(".topbar .places").replaceChildren(...links);
 }
 

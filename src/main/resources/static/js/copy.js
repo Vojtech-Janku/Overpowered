@@ -15,6 +15,8 @@ export const copy = {
     label: "Places",
     // Read out after "Monastery" when a fall is waiting; on screen it is a small dot.
     fallen: "a fall to reflect on",
+    // Read out after "Market" before the player's day 3; on screen it is a small lock.
+    locked: "not open yet",
   },
   header: {
     brand: "Overpowered",
@@ -227,8 +229,7 @@ export const copy = {
     subtitle: "A quiet place after a fall.",
     reflection: "Reflection",
     reflectionIntro: (day) => `You fell on ${day}. Stop here for a while before you go on.`,
-    whatHappened: "What happened?",
-    lesson: "What did you learn from it?",
+    lesson: "What happened, and what do you take from it?",
     reminder: "Why are you doing this? Remind yourself of your goal.",
     submit: "Finish the reflection",
     auraBack: (n) => `Finishing it returns ${n} Aura.`,
@@ -240,8 +241,8 @@ export const copy = {
     ready: "Ready",
     begin: "Begin",
     stop: "Stop",
-    meditation: "Meditation",
-    meditationIntro: "Sit still. Let the time pass.",
+    wall: "Stare into a wall",
+    wallIntro: "Stop. Do nothing, and let yourself be bored. That is where new ideas come from.",
     duration: "Duration",
     minutes: (n) => `${n} min`,
     practiceFirst: (xp) => `The first practice of the day trains Tenacity (+${xp} TEN).`,

@@ -72,11 +72,11 @@ class OwnHabitsIntegrationTest {
                 {"title": "Sketch", "difficulty": "EASY"}
                 """)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.stats", contains("DEX")));
+                .andExpect(jsonPath("$.stats", contains("CHA")));
         create(player, """
                 {"title": "Sketch again", "difficulty": "EASY", "stats": []}
                 """)
-                .andExpect(jsonPath("$.stats", contains("DEX")));
+                .andExpect(jsonPath("$.stats", contains("CHA")));
     }
 
     @Test

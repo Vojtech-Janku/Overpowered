@@ -90,8 +90,8 @@ class DemoDataLoader implements ApplicationRunner {
 
         // The first fall, 8 days ago, was gilded with a reflection the day after. The second one,
         // 4 days ago, is still open, so the Monastery shows the reflection form.
-        gildFall(demo.getId(), today.minusDays(8), "Worked late and went to bed without doing anything.",
-                "Do the habits in the morning, before work can take the evening.",
+        gildFall(demo.getId(), today.minusDays(8),
+                "Worked late and went to bed without doing anything. Next time the habits come in the morning, before work can take the evening.",
                 "Steel your body and overcome any obstacle.");
 
         pastQuest(demo.getId(), "Assemble the new bookshelf", Difficulty.HARD, Set.of(Stat.STR, Stat.DEX), today.minusDays(7));
@@ -274,15 +274,14 @@ class DemoDataLoader implements ApplicationRunner {
     }
 
     /** The reflection written the day after the fall, and the Aura it won back. */
-    private void gildFall(long userId, LocalDate fallDay, String whatHappened, String lesson, String reminder) {
+    private void gildFall(long userId, LocalDate fallDay, String lesson, String reminder) {
         OffsetDateTime at = fallDay.plusDays(1).atTime(21, 0).atZone(PRAGUE).toOffsetDateTime();
         jdbc.sql("""
-                INSERT INTO reflection (user_id, fall_day, what_happened, lesson, reminder, created_at)
-                VALUES (:userId, :fallDay, :whatHappened, :lesson, :reminder, :at)
+                INSERT INTO reflection (user_id, fall_day, lesson, reminder, created_at)
+                VALUES (:userId, :fallDay, :lesson, :reminder, :at)
                 """)
                 .param("userId", userId)
                 .param("fallDay", fallDay)
-                .param("whatHappened", whatHappened)
                 .param("lesson", lesson)
                 .param("reminder", reminder)
                 .param("at", at)

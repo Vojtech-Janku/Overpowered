@@ -8,6 +8,6 @@ public enum ActivityKind {
     QUEST,
     /** Today's mission. */
     MISSION,
-    /** A breathing or meditation practice in the Monastery. */
+    /** A practice in the Monastery: breathing, or staring into a wall. */
     PRACTICE
 }

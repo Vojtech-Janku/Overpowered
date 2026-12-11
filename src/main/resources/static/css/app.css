@@ -277,6 +277,18 @@ fieldset.classes legend { padding: 0; margin-bottom: 6px; font-size: 0.85rem; co
   background: #e8edf5;
   box-shadow: 0 0 6px rgba(232, 237, 245, 0.8);
 }
+/* A small padlock beside a place that is not open yet. */
+.places a.locked { color: var(--muted, #9aa3b2); }
+.places .lock {
+  display: inline-block;
+  width: 9px;
+  height: 11px;
+  margin-left: 5px;
+  vertical-align: -1px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 11'%3E%3Cpath d='M1.5 4.5V3a3 3 0 0 1 6 0v1.5H9V11H0V4.5zM3 4.5h3V3a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 11'%3E%3Cpath d='M1.5 4.5V3a3 3 0 0 1 6 0v1.5H9V11H0V4.5zM3 4.5h3V3a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 .purse { grid-area: purse; display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
 .pill { display: inline-flex; gap: 5px; align-items: baseline; font-size: 0.9rem; white-space: nowrap; }
 .pill-label { font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
@@ -656,41 +668,63 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
 .avatar[data-class="SORCERER"] { --rim: #7fe0ff; --glow-1: rgba(110, 200, 255, 0.45); --glow-2: rgba(110, 70, 255, 0.22); }
 .avatar[data-class="BARD"] { --rim: #ff9be8; --glow-1: rgba(255, 130, 220, 0.4); --glow-2: rgba(90, 230, 230, 0.2); }
 
-/* Fighter: flames. Each is a teardrop mask over a hot gradient; their round bottoms sit
-   below the stage's edge and under a glowing base, so only the tongues show. */
-.flames { position: absolute; inset: 0; }
-.flames.back::before {
-  content: "";
+/* Fighter: fire that wraps the body. .envelope sits exactly where the figure does; each
+   .cloak is the silhouette grown on every side, and its .tongues climb it. The blur is on
+   the wrapper, so it softens the masked shape instead of being cut off by the mask. */
+.envelope {
   position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: -10%;
-  height: calc(18% + var(--power) * 14%);
-  background: radial-gradient(ellipse at 50% 100%, rgba(255, 190, 80, 0.85), rgba(255, 100, 20, 0.45) 45%, transparent 72%);
-  filter: blur(6px);
-  opacity: calc(0.45 + var(--power) * 0.55);
-}
-.flame {
-  position: absolute;
-  bottom: -6%;
-  left: var(--x);
-  width: var(--w);
-  height: var(--h);
+  left: 50%;
+  bottom: 5%;
+  height: 80%;
+  aspect-ratio: 2 / 3;
   transform: translateX(-50%);
-  transform-origin: 50% 100%;
-  background: linear-gradient(0deg, #ffc04a 0%, #ffd873 16%, #ff9330 40%, rgba(255, 80, 15, 0.75) 68%, rgba(255, 40, 0, 0) 100%);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 40' preserveAspectRatio='none'%3E%3Cpath d='M10 0C12 9 20 15 20 27C20 35 15 40 10 40C5 40 0 35 0 27C0 19 7 15 8 6C9 10 10 12 10 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 40' preserveAspectRatio='none'%3E%3Cpath d='M10 0C12 9 20 15 20 27C20 35 15 40 10 40C5 40 0 35 0 27C0 19 7 15 8 6C9 10 10 12 10 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  filter: blur(2.5px) brightness(calc(0.75 + var(--power) * 0.5));
-  opacity: calc(0.5 + var(--power) * 0.4);
-  mix-blend-mode: screen;
-  animation: flicker var(--s) ease-in-out var(--d) infinite alternate;
 }
-.flames.front .flame { bottom: 2%; opacity: calc(0.4 + var(--power) * 0.4); }
-@keyframes flicker {
-  0% { transform: translateX(-50%) scale(1, 1) skewX(0deg); }
-  50% { transform: translateX(-50%) scale(0.88, 1.14) skewX(4deg); }
-  100% { transform: translateX(-50%) scale(1.06, 0.9) skewX(-4deg); }
+.cloak-wrap {
+  position: absolute;
+  inset: 0;
+  filter: blur(var(--b));
+  opacity: var(--o);
+  mix-blend-mode: screen;
+}
+/* The silhouette grown by --r on every side: nine copies of it, shifted around the figure and
+   added together, so thin arms and legs get as much fire as the shoulders. It is also stretched
+   upwards from the feet (--ky), so the fire rises above the head. */
+.cloak {
+  --rn: calc(var(--r) * -1);
+  --rd: calc(var(--r) * 0.7);
+  --rdn: calc(var(--r) * -0.7);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform-origin: 50% 96%;
+  transform: scaleY(var(--ky));
+  -webkit-mask-image: var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape);
+  mask-image: var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape), var(--shape);
+  -webkit-mask-position: 0 0, var(--r) 0, var(--rn) 0, 0 var(--r), 0 var(--rn), var(--rd) var(--rd), var(--rdn) var(--rd), var(--rd) var(--rdn), var(--rdn) var(--rdn);
+  mask-position: 0 0, var(--r) 0, var(--rn) 0, 0 var(--r), 0 var(--rn), var(--rd) var(--rd), var(--rdn) var(--rd), var(--rd) var(--rdn), var(--rdn) var(--rdn);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.cloak-fill { position: absolute; inset: 0; background: var(--c); }
+/* The fire's texture: noise stretched upwards into streaks, cut to tongues of flame. It tiles
+   without a seam (stitchTiles), and the layer is twice as tall as the cloak and climbs by exactly
+   one tile, so the loop has no seam either. A tile is twice as tall as it is wide: 120% of a 2:3
+   box makes its height 0.8 of its width in percent. */
+.tongues {
+  position: absolute;
+  left: -10%;
+  width: 120%;
+  top: 0;
+  height: 200%;
+  background: var(--c);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='200'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.05 0.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  4.2 0 0 0 -1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E") 0 0 / var(--t) calc(var(--t) * 0.8) repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='200'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.05 0.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  4.2 0 0 0 -1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E") 0 0 / var(--t) calc(var(--t) * 0.8) repeat;
+  animation: climb var(--s) linear var(--d) infinite;
+}
+@keyframes climb {
+  to { transform: translateY(calc(var(--t) * -0.8)); }
 }
 .embers { position: absolute; inset: 0; }
 .ember {
@@ -795,7 +829,7 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .avatar *, .med-ring { animation: none !important; transition: none !important; }
+  .avatar * { animation: none !important; transition: none !important; }
 }
 
 .avatar-caption { margin: 12px 0 0; text-align: center; }
@@ -941,27 +975,34 @@ body[data-place="monastery"] button:not(.link):not(.ghost) { letter-spacing: 0.0
 }
 .durations input:checked + span { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 .durations input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
-.clock {
+/* Staring into a wall: a plain, quiet surface over the whole page, nothing on it but a faint
+   clock and a way out in one corner. A little grain, so it reads as a wall and not a blank screen. */
+.wall {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.05), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5  0 0 0 0 0.48  0 0 0 0 0.45  0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    #8c8781;
+}
+.wall[hidden] { display: none; }
+.wall-corner {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.wall-clock {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 2.6rem;
+  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
-  text-align: center;
+  color: rgba(40, 38, 35, 0.45);
 }
-.med-ring {
-  width: 120px;
-  height: 120px;
-  margin: 0 auto;
-  border-radius: 50%;
-  border: 1px solid rgba(220, 228, 240, 0.4);
-  box-shadow: 0 0 30px rgba(205, 218, 238, 0.12), inset 0 0 30px rgba(205, 218, 238, 0.08);
-  animation: settle 8s ease-in-out infinite;
-}
-@keyframes settle {
-  0%, 100% { transform: scale(0.92); opacity: 0.6; }
-  50% { transform: scale(1); opacity: 1; }
-}
+.wall .ghost { color: rgba(40, 38, 35, 0.7); border-color: rgba(40, 38, 35, 0.3); background: transparent; }
+body.at-the-wall { overflow: hidden; }
 .buttons { display: flex; gap: 8px; justify-content: center; }
 .practice-note { margin: 0 0 12px; font-size: 0.85rem; color: var(--muted); }
 

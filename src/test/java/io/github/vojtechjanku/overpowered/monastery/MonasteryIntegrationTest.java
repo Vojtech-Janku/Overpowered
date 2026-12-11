@@ -125,19 +125,46 @@ class MonasteryIntegrationTest {
     }
 
     @Test
-    void aReflectionNeedsAllThreeAnswers() throws Exception {
+    void aReflectionNeedsBothAnswersWithinTheirLength() throws Exception {
         var player = players.register("BARD");
         fall(player, today.minusDays(1));
 
         mvc.perform(post("/api/monastery/reflections").session(player.session()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"fallDay": "%s", "whatHappened": "Overslept", "lesson": " ", "reminder": "Why"}
+                                {"fallDay": "%s", "lesson": " ", "reminder": "Why"}
                                 """.formatted(today.minusDays(1))))
                 .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/monastery/reflections").session(player.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fallDay": "%s", "lesson": "%s", "reminder": "Why"}
+                                """.formatted(today.minusDays(1), "x".repeat(1001))))
+                .andExpect(status().isBadRequest());
+        // The lesson holds what happened as well, so it gets twice the reminder's room.
+        mvc.perform(post("/api/monastery/reflections").session(player.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fallDay": "%s", "lesson": "%s", "reminder": "Why"}
+                                """.formatted(today.minusDays(1), "x".repeat(1000))))
+                .andExpect(status().isCreated());
     }
 
     // --- Practice -----------------------------------------------------------------------------
+
+    @Test
+    void staringIntoAWallIsAPracticeAndMeditationIsNoLongerOne() throws Exception {
+        var player = players.register("FIGHTER");
+
+        practice(player, "MEDITATION", 10).andExpect(status().isBadRequest());
+        practice(player, "WALL", 10).andExpect(status().isOk()).andExpect(jsonPath("$.paid").value(true));
+
+        String title = jdbc.sql("SELECT title FROM activity WHERE user_id = :userId AND kind = 'PRACTICE'")
+                .param("userId", player.id())
+                .query(String.class)
+                .single();
+        assertThat(title).isEqualTo("Stare into a wall, 10 min");
+    }
 
     @Test
     void theFirstPracticeOfTheDayPaysTenacityAndTheRestNothing() throws Exception {
@@ -149,7 +176,7 @@ class MonasteryIntegrationTest {
                 .andExpect(jsonPath("$.reward.xp[0].stat").value("TEN"))
                 .andExpect(jsonPath("$.reward.xp[0].amount").value(5))
                 .andExpect(jsonPath("$.reward.gold").value(0));
-        practice(player, "MEDITATION", 20)
+        practice(player, "WALL", 20)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paid").value(false))
                 .andExpect(jsonPath("$.reward.xp.length()").value(0));
@@ -201,8 +228,7 @@ class MonasteryIntegrationTest {
         return mvc.perform(post("/api/monastery/reflections").session(player.session()).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"fallDay": "%s", "whatHappened": "Worked late.", "lesson": "Do it in the morning.",
-                         "reminder": "Why I started."}
+                        {"fallDay": "%s", "lesson": "Do it in the morning.", "reminder": "Why I started."}
                         """.formatted(fallDay)));
     }
 

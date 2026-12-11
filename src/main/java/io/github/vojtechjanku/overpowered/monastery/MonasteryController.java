@@ -42,8 +42,7 @@ public class MonasteryController {
     @ResponseStatus(HttpStatus.CREATED)
     public ReflectionResult reflect(@Valid @RequestBody ReflectionRequest request,
                                     @AuthenticationPrincipal AppUserPrincipal me) {
-        return service.reflect(me.id(), request.fallDay(), request.whatHappened(), request.lesson(),
-                request.reminder());
+        return service.reflect(me.id(), request.fallDay(), request.lesson(), request.reminder());
     }
 
     @PostMapping("/api/monastery/practice")
@@ -52,9 +51,9 @@ public class MonasteryController {
         return service.practice(me.id(), request.kind(), request.minutes());
     }
 
+    /** {@code lesson} holds what happened and what the player takes from it, so it gets more room. */
     record ReflectionRequest(@NotNull LocalDate fallDay,
-                             @NotBlank @Size(max = 500) String whatHappened,
-                             @NotBlank @Size(max = 500) String lesson,
+                             @NotBlank @Size(max = 1000) String lesson,
                              @NotBlank @Size(max = 500) String reminder) { }
 
     record PracticeRequest(@NotNull PracticeKind kind, @NotNull @Min(1) @Max(60) Integer minutes) { }

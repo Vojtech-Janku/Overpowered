@@ -23,7 +23,7 @@ import io.github.vojtechjanku.overpowered.user.PlayerLock;
 /**
  * The quiet place after a fall. A fall is a MISSED_DAY Aura event; a reflection on it within the
  * window wins some Aura back as an ATONEMENT event with the same day, once per fall. Without a
- * fall to atone for, the Monastery offers breathing and meditation.
+ * fall to atone for, the Monastery offers breathing and staring into a wall.
  */
 @Service
 public class MonasteryService {
@@ -45,13 +45,25 @@ public class MonasteryService {
         this.clock = clock;
     }
 
-    public enum PracticeKind { BREATHING, MEDITATION }
+    /**
+     * BREATHING: a minute of guided breathing. WALL: staring into a wall, which means stopping
+     * and letting yourself be bored, so there is room for new thoughts.
+     */
+    public enum PracticeKind {
+        BREATHING("Breathing"), WALL("Stare into a wall");
+
+        private final String title;
+
+        PracticeKind(String title) {
+            this.title = title;
+        }
+    }
 
     public record MonasteryView(LocalDate fallenDay, int auraBack, boolean practiceDoneToday, int practiceXp,
                                 List<ReflectionView> reflections) { }
 
-    public record ReflectionView(LocalDate fallDay, String whatHappened, String lesson, String reminder,
-                                 OffsetDateTime createdAt) { }
+    /** {@code lesson} answers what happened and what the player takes from it; {@code reminder}, why they started. */
+    public record ReflectionView(LocalDate fallDay, String lesson, String reminder, OffsetDateTime createdAt) { }
 
     public record ReflectionResult(ReflectionView reflection, Reward reward) { }
 
@@ -62,7 +74,7 @@ public class MonasteryService {
     public MonasteryView monastery(long userId) {
         LocalDate today = users.findById(userId).orElseThrow().today(clock);
         List<ReflectionView> reflections = jdbc.sql("""
-                SELECT fall_day, what_happened, lesson, reminder, created_at
+                SELECT fall_day, lesson, reminder, created_at
                 FROM reflection
                 WHERE user_id = :userId
                 ORDER BY created_at DESC, id DESC
@@ -104,8 +116,7 @@ public class MonasteryService {
      * UNIQUE (user_id, fall_day) and the unique period index on xp_event are the backstop.
      */
     @Transactional
-    public ReflectionResult reflect(long userId, LocalDate fallDay, String whatHappened, String lesson,
-                                    String reminder) {
+    public ReflectionResult reflect(long userId, LocalDate fallDay, String lesson, String reminder) {
         playerLock.lock(userId);
         LocalDate today = users.findById(userId).orElseThrow().today(clock);
         if (!isUnatonedFallInWindow(userId, fallDay, today)) {
@@ -114,13 +125,12 @@ public class MonasteryService {
         }
         OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
         ReflectionView reflection = jdbc.sql("""
-                INSERT INTO reflection (user_id, fall_day, what_happened, lesson, reminder, created_at)
-                VALUES (:userId, :fallDay, :whatHappened, :lesson, :reminder, :now)
-                RETURNING fall_day, what_happened, lesson, reminder, created_at
+                INSERT INTO reflection (user_id, fall_day, lesson, reminder, created_at)
+                VALUES (:userId, :fallDay, :lesson, :reminder, :now)
+                RETURNING fall_day, lesson, reminder, created_at
                 """)
                 .param("userId", userId)
                 .param("fallDay", fallDay)
-                .param("whatHappened", whatHappened.strip())
                 .param("lesson", lesson.strip())
                 .param("reminder", reminder.strip())
                 .param("now", now)
@@ -139,13 +149,13 @@ public class MonasteryService {
     }
 
     /**
-     * A breathing or meditation practice. Only the first of the player's day is recorded and
+     * A practice: breathing, or staring into a wall. Only the first of the player's day is recorded and
      * pays; the activity service recognises every later one as a repeat of it.
      */
     @Transactional
     public PracticeResult practice(long userId, PracticeKind kind, int minutes) {
         LocalDate today = users.findById(userId).orElseThrow().today(clock);
-        String title = "%s, %d min".formatted(kind, minutes);
+        String title = "%s, %d min".formatted(kind.title, minutes);
         var result = activityService.complete(userId, Completion.practice(title, today));
         return result.created() ? new PracticeResult(true, result.reward()) : new PracticeResult(false, Reward.NOTHING);
     }

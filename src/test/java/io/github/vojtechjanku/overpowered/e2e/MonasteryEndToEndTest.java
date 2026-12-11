@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * The Monastery: after a fall, a reflection wins some Aura back and fills a crack with gold;
- * without one, breathing and meditation, of which the first of the day trains Tenacity.
+ * without one, breathing and staring into a wall, of which the first of the day trains Tenacity.
  */
 class MonasteryEndToEndTest extends EndToEndTest {
 
@@ -35,8 +35,10 @@ class MonasteryEndToEndTest extends EndToEndTest {
         assertThat(monastery).isVisible();
 
         goTo(page, "Monastery");
-        page.getByLabel("What happened?").fill("Worked late and went to bed without doing anything.");
-        page.getByLabel("What did you learn from it?").fill("Do the habits in the morning.");
+        // Two questions: what happened together with the lesson, and the goal.
+        assertThat(page.locator("form.reflection textarea")).hasCount(2);
+        page.getByLabel("What happened, and what do you take from it?")
+                .fill("Worked late and went to bed without doing anything. Do the habits in the morning.");
         page.getByLabel("Why are you doing this? Remind yourself of your goal.").fill("To be strong enough for the mountains.");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Finish the reflection")).click();
 
@@ -59,7 +61,8 @@ class MonasteryEndToEndTest extends EndToEndTest {
         page.clock().install();
         page.navigate(url("/monastery.html"));
         Locator breathing = page.locator("section").filter(new Locator.FilterOptions().setHasText("Breathing"));
-        Locator meditation = page.locator("section").filter(new Locator.FilterOptions().setHasText("Meditation"));
+        Locator wallPanel = page.locator("section").filter(new Locator.FilterOptions().setHasText("Stare into a wall"));
+        Locator wall = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("Stare into a wall"));
 
         breathing.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
         page.clock().runFor(1_000);
@@ -67,9 +70,16 @@ class MonasteryEndToEndTest extends EndToEndTest {
         page.clock().runFor(60_000);
         assertThat(breathing.locator(".practice-note")).hasText("Finished. +5 TEN");
 
-        meditation.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
+        // The wall covers the page while it runs; Stop leaves it without counting anything.
+        wallPanel.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
+        assertThat(wall).isVisible();
+        wall.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Stop")).click();
+        assertThat(wall).isHidden();
+
+        wallPanel.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
         page.clock().runFor(5 * 60_000 + 1_000);
-        assertThat(meditation.locator(".practice-note")).hasText("Finished.");
+        assertThat(wall).isHidden();
+        assertThat(wallPanel.locator(".practice-note")).hasText("Finished.");
     }
 
     /** A fall is a MISSED_DAY Aura event for that day, as the daily reset writes it. */

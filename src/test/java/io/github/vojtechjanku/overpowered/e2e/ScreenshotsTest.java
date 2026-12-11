@@ -61,7 +61,7 @@ class ScreenshotsTest extends EndToEndTest {
 
             // The demo player's second fall is still open: the reflection.
             goTo(page, "Monastery");
-            assertThat(page.getByLabel("What happened?")).isVisible();
+            assertThat(page.getByLabel("What happened, and what do you take from it?")).isVisible();
             save(page, "monastery");
         }
     }
