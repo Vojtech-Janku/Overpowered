@@ -1,16 +1,17 @@
 package io.github.vojtechjanku.overpowered.guild;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.UUID;
+import java.util.List;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.vojtechjanku.overpowered.TestPlayers;
+import io.github.vojtechjanku.overpowered.TestPlayers.Player;
 import io.github.vojtechjanku.overpowered.TestcontainersConfiguration;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,15 +20,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Every activity of a guild member hits the guild's raid with its XP as damage. A run
- * pays 10 VIT + 5 STR per km, so 5 km is 75 damage and a 3 km tap is 45.
+ * Everything a guild member does hits the guild's raid: the damage is the stat XP it paid plus
+ * the better of the member's STR and INT level. A new player is level 0 everywhere, so their
+ * damage is the XP: 50 for a HARD quest, 10 for an EASY habit.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -40,171 +39,183 @@ class RaidHitIntegrationTest {
     @Autowired
     JdbcClient jdbc;
 
+    TestPlayers players;
+
     @BeforeEach
-    void seedBoss() {
-        jdbc.sql("""
-                INSERT INTO boss (code, name, tagline, hp_per_member)
-                VALUES ('TEST_BOSS', 'Test boss', 'Exists so the tests have someone to hit.', 100)
-                ON CONFLICT DO NOTHING
-                """).update();
+    void setUp() {
+        players = new TestPlayers(mvc, jdbc);
     }
 
-    // --- The activity is saved ----------------------------------------------------------------
+    // --- No hit -------------------------------------------------------------------------------
 
     @Test
-    void aPlayerWithoutAGuildLogsNormally() throws Exception {
-        var loner = newPlayer();
+    void aPlayerWithoutAGuildIsPaidNormallyWithoutDamage() throws Exception {
+        var loner = players.register("FIGHTER");
 
-        run(loner, "5", UUID.randomUUID()).andExpect(status().isCreated());
+        players.doQuest(loner, "HARD", "[\"STR\"]")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.xp[0].amount").value(50))
+                .andExpect(jsonPath("$.reward.damage").value(0));
 
-        mvc.perform(get("/api/me/status").session(loner))
-                .andExpect(jsonPath("$.stats[?(@.code == 'VIT')].totalXp").value(50));
-    }
-
-    @Test
-    void aMembersActivityIsSavedWithItsXp() throws Exception {
-        var alice = newPlayer();
-        newGuild(alice);
-
-        run(alice, "5", UUID.randomUUID()).andExpect(status().isCreated());
-
-        mvc.perform(get("/api/me/status").session(alice))
-                .andExpect(jsonPath("$.stats[?(@.code == 'VIT')].totalXp").value(50));
+        mvc.perform(get("/api/me/raid").session(loner.session())).andExpect(status().isNoContent());
     }
 
     @Test
-    void anActivityThatPaysNoXpDoesNotHit() throws Exception {
-        var alice = newPlayer();
-        long guildId = newGuild(alice);
+    void aQuestPastTheDailyPayLimitDoesNotHit() throws Exception {
+        var alice = players.register("FIGHTER");
+        long guildId = players.newGuild(alice);
+        for (int i = 0; i < 10; i++) {
+            players.doQuest(alice, "EASY", "[\"STR\"]");
+        }
 
-        // 0.05 km pays 0.5 VIT and 0.25 STR, both rounded down to 0.
-        run(alice, "0.05", UUID.randomUUID()).andExpect(status().isCreated());
+        players.doQuest(alice, "HARD", "[\"STR\"]").andExpect(jsonPath("$.reward.damage").value(0));
 
-        assertThat(hitCount(guildId)).isZero();
+        assertThat(hitCount(guildId)).isEqualTo(10);
     }
 
-    // --- A hit ---------------------------------------------------------------------------------
+    // --- A hit --------------------------------------------------------------------------------
 
     @Test
-    void aMembersActivityHitsTheRaidWithItsXpAsDamage() throws Exception {
-        var alice = newPlayer();
-        long guildId = newGuild(alice);
+    void aMembersQuestHitsTheRaidWithItsXpAsDamage() throws Exception {
+        var alice = players.register("FIGHTER");
+        long guildId = players.newGuild(alice);
         int maxHp = maxHp(alice, guildId);
 
-        run(alice, "5", UUID.randomUUID()).andExpect(status().isCreated());
+        players.doQuest(alice, "HARD", "[\"STR\"]")
+                .andExpect(jsonPath("$.reward.damage").value(50))
+                .andExpect(jsonPath("$.reward.killingBlow").value(false));
 
-        mvc.perform(get("/api/guilds/{id}/raid", guildId).session(alice))
-                .andExpect(jsonPath("$.hpRemaining").value(maxHp - 75))
+        mvc.perform(get("/api/guilds/{id}/raid", guildId).session(alice.session()))
+                .andExpect(jsonPath("$.hpRemaining").value(maxHp - 50))
                 .andExpect(jsonPath("$.hits.length()").value(1))
-                .andExpect(jsonPath("$.hits[0].damage").value(75))
+                .andExpect(jsonPath("$.hits[0].damage").value(50))
                 .andExpect(jsonPath("$.hits[0].killingBlow").value(false));
     }
 
     @Test
     void everyMembersActivityHits() throws Exception {
-        var alice = newPlayer();
-        var bob = newPlayer();
-        long guildId = newGuild(alice, bob);
+        var alice = players.register("FIGHTER");
+        var bob = players.register("FIGHTER");
+        long guildId = players.newGuild(alice, bob);
         int maxHp = maxHp(alice, guildId);
 
-        run(alice, "5", UUID.randomUUID());
-        run(bob, "2", UUID.randomUUID());
+        players.doQuest(alice, "HARD", "[\"STR\"]");
+        players.doQuest(bob, "MEDIUM", "[\"STR\"]");
 
-        mvc.perform(get("/api/guilds/{id}/raid", guildId).session(bob))
-                .andExpect(jsonPath("$.hpRemaining").value(maxHp - 75 - 30))
+        mvc.perform(get("/api/me/raid").session(bob.session()))
+                .andExpect(jsonPath("$.hpRemaining").value(maxHp - 50 - 25))
                 .andExpect(jsonPath("$.hits.length()").value(2));
     }
 
     @Test
     void theFirstActivityOfTheWeekCreatesTheRaid() throws Exception {
-        var alice = newPlayer();
-        long guildId = newGuild(alice);
+        var alice = players.register("FIGHTER");
+        long guildId = players.newGuild(alice);
 
-        run(alice, "5", UUID.randomUUID()).andExpect(status().isCreated());
+        players.doQuest(alice, "EASY", "[\"STR\"]");
 
         assertThat(hitCount(guildId)).isEqualTo(1);
     }
 
     @Test
-    void aRetriedActivityDoesNotHitTwice() throws Exception {
-        var alice = newPlayer();
-        long guildId = newGuild(alice);
-        UUID requestId = UUID.randomUUID();
+    void aRepeatedCompletionDoesNotHitTwice() throws Exception {
+        var alice = players.register("FIGHTER");
+        long guildId = players.newGuild(alice);
+        long questId = players.newQuest(alice, "Once", "HARD", "[\"STR\"]");
 
-        run(alice, "5", requestId).andExpect(status().isCreated());
-        run(alice, "5", requestId);
+        players.completeQuest(alice, questId).andExpect(jsonPath("$.reward.damage").value(50));
+        players.completeQuest(alice, questId).andExpect(jsonPath("$.reward.damage").value(50));
 
         assertThat(hitCount(guildId)).isEqualTo(1);
     }
 
     @Test
     void aTapHitsToo() throws Exception {
-        var alice = newPlayer();
-        long guildId = newGuild(alice);
-        mvc.perform(post("/api/me/habits").session(alice).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
+        var alice = players.register("FIGHTER");
+        long guildId = players.newGuild(alice);
+        var today = mvc.perform(get("/api/habits").session(alice.session())).andReturn();
+        List<Number> pushUps = JsonPath.read(today.getResponse().getContentAsString(),
+                "$[?(@.title == 'Do 10 push-ups')].instanceId");
+
+        mvc.perform(post("/api/habits/{id}/complete", pushUps.getFirst().longValue())
+                        .session(alice.session()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.damage").value(10));
+
+        mvc.perform(get("/api/guilds/{id}/raid", guildId).session(alice.session()))
+                .andExpect(jsonPath("$.hits[0].damage").value(10));
+    }
+
+    @Test
+    void theMissionAndAPracticeHitToo() throws Exception {
+        var alice = players.register("FIGHTER");
+        long guildId = players.newGuild(alice);
+
+        mvc.perform(post("/api/missions/today/complete").session(alice.session()).with(csrf()))
+                .andExpect(jsonPath("$.reward.damage").value(15));
+        mvc.perform(post("/api/monastery/practice").session(alice.session()).with(csrf())
+                        .contentType("application/json")
                         .content("""
-                                {"title": "Run 3 km", "activityTypeCode": "RUN", "threshold": 3}
+                                {"kind": "BREATHING", "minutes": 5}
                                 """))
-                .andExpect(status().isCreated());
-        var today = mvc.perform(get("/api/habits").session(alice)).andReturn();
-        Number instanceId = JsonPath.read(today.getResponse().getContentAsString(), "$[0].instanceId");
+                .andExpect(jsonPath("$.reward.damage").value(5));
 
-        mvc.perform(post("/api/habits/{id}/complete", instanceId.longValue()).session(alice).with(csrf()))
-                .andExpect(status().isOk());
+        assertThat(hitCount(guildId)).isEqualTo(2);
+    }
 
-        mvc.perform(get("/api/guilds/{id}/raid", guildId).session(alice))
-                .andExpect(jsonPath("$.hits[0].damage").value(45));
+    // --- The level bonus ----------------------------------------------------------------------
+
+    @Test
+    void theDamageBonusIsTheBetterOfTheStrengthAndIntelligenceLevel() throws Exception {
+        var warrior = players.register("FIGHTER");
+        var mage = players.register("SORCERER");
+        // Before joining, so these don't hit: 200 STR is level 2 for the warrior, 200 INT level 2
+        // for the mage. The warrior's 50 INT is level 0: the better of the two levels counts.
+        for (int i = 0; i < 4; i++) {
+            players.doQuest(warrior, "HARD", "[\"STR\"]");
+            players.doQuest(mage, "HARD", "[\"INT\"]");
+        }
+        players.doQuest(warrior, "HARD", "[\"INT\"]");
+        long guildId = players.newGuild(warrior, mage);
+
+        // A DEX quest: neither STR nor INT XP in it, the bonus comes from the levels alone.
+        players.doQuest(warrior, "MEDIUM", "[\"DEX\"]").andExpect(jsonPath("$.reward.damage").value(25 + 2));
+        players.doQuest(mage, "EASY", "[\"CHA\"]").andExpect(jsonPath("$.reward.damage").value(10 + 2));
+
+        mvc.perform(get("/api/guilds/{id}/raid", guildId).session(mage.session()))
+                .andExpect(jsonPath("$.hits[*].damage").value(org.hamcrest.Matchers.contains(27, 12)));
+    }
+
+    @Test
+    void theLevelsAreThoseBeforeTheActivityPays() throws Exception {
+        var alice = players.register("FIGHTER");
+        // 50 STR is still level 0 (level 1 starts at 60).
+        players.doQuest(alice, "HARD", "[\"STR\"]");
+        players.newGuild(alice);
+
+        // This quest takes STR to 100, level 1, but strikes with the level before it: 0.
+        players.doQuest(alice, "HARD", "[\"STR\"]").andExpect(jsonPath("$.reward.damage").value(50));
+        players.doQuest(alice, "HARD", "[\"STR\"]").andExpect(jsonPath("$.reward.damage").value(51));
     }
 
     @Test
     void aPlayerWhoLeftNoLongerHitsButTheirOldHitsStay() throws Exception {
-        var alice = newPlayer();
-        var bob = newPlayer();
-        long guildId = newGuild(alice, bob);
+        var alice = players.register("FIGHTER");
+        var bob = players.register("FIGHTER");
+        long guildId = players.newGuild(alice, bob);
 
-        run(bob, "5", UUID.randomUUID());
-        mvc.perform(post("/api/guilds/leave").session(bob).with(csrf())).andExpect(status().isNoContent());
-        run(bob, "5", UUID.randomUUID()).andExpect(status().isCreated());
+        players.doQuest(bob, "HARD", "[\"STR\"]");
+        mvc.perform(post("/api/guilds/leave").session(bob.session()).with(csrf())).andExpect(status().isNoContent());
+        players.doQuest(bob, "HARD", "[\"STR\"]").andExpect(jsonPath("$.reward.damage").value(0));
 
         assertThat(hitCount(guildId)).isEqualTo(1);
     }
 
     // --- Helpers ------------------------------------------------------------------------------
 
-    private ResultActions run(MockHttpSession player, String km, UUID requestId) throws Exception {
-        return mvc.perform(post("/api/activities").session(player).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"activityTypeCode": "RUN", "amount": %s, "clientRequestId": "%s"}
-                        """.formatted(km, requestId)));
-    }
-
-    /** The first player creates the guild through the API, the others join with its code. */
-    private long newGuild(MockHttpSession creator, MockHttpSession... others) throws Exception {
-        var created = mvc.perform(post("/api/guilds").session(creator).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"name": "Raiders"}
-                                """))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        String code = JsonPath.read(created, "$.inviteCode");
-        for (MockHttpSession other : others) {
-            mvc.perform(post("/api/guilds/join").session(other).with(csrf())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"inviteCode": "%s"}
-                                    """.formatted(code)))
-                    .andExpect(status().isOk());
-        }
-        Number id = JsonPath.read(created, "$.id");
-        return id.longValue();
-    }
-
     /** Creates this week's raid through the API and returns its max HP, whichever boss it is. */
-    private int maxHp(MockHttpSession member, long guildId) throws Exception {
-        var raid = mvc.perform(get("/api/guilds/{id}/raid", guildId).session(member))
+    private int maxHp(Player member, long guildId) throws Exception {
+        var raid = mvc.perform(get("/api/guilds/{id}/raid", guildId).session(member.session()))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(raid, "$.maxHp");
@@ -218,20 +229,5 @@ class RaidHitIntegrationTest {
                 .param("guildId", guildId)
                 .query(Integer.class)
                 .single();
-    }
-
-    /** Registers a fresh Fighter and returns a logged-in session for them. */
-    private MockHttpSession newPlayer() throws Exception {
-        String username = "h" + UUID.randomUUID().toString().substring(0, 12);
-        mvc.perform(post("/api/auth/register").with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"username": "%s", "password": "long enough", "displayName": "Player",
-                                 "timezone": "Europe/Prague", "classCode": "FIGHTER"}
-                                """.formatted(username)))
-                .andExpect(status().isCreated());
-
-        var login = mvc.perform(formLogin("/login").user(username).password("long enough")).andReturn();
-        return (MockHttpSession) login.getRequest().getSession(false);
     }
 }

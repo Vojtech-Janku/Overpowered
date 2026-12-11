@@ -5,6 +5,8 @@ import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.vojtechjanku.overpowered.progression.Stat;
+
 @RestController
 public class PlayerClassController {
     
@@ -19,11 +21,11 @@ public class PlayerClassController {
         return classes.findAll().stream().map(PlayerClassResponse::of).toList();
     }
 
-    record PlayerClassResponse(String code, String name, String tagline) {
+    record PlayerClassResponse(String code, String name, String tagline, Stat mainStat) {
 
         static PlayerClassResponse of(PlayerClass playerClass) {
             return new PlayerClassResponse(playerClass.getCode(), playerClass.getName(),
-                    playerClass.getTagline());
+                    playerClass.getTagline(), playerClass.getMainStat());
         }
     }
     

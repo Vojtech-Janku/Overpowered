@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import io.github.vojtechjanku.overpowered.progression.Rewards;
+
 /**
  * The weekly raid: one boss per guild per week, created lazily the first time anyone needs it.
  * Read and written with SQL, not JPA: the hit is a single atomic UPDATE, and an entity
@@ -29,7 +31,6 @@ public class RaidService {
     private final Clock clock;
 
     private static final LocalDate BOSS_SEED_DATE = LocalDate.of(2026, 11, 30);
-    private static final int KILLING_BLOW_AURA = 20;  
 
     public RaidService(GuildMemberRepository members, JdbcClient jdbc, Clock clock) {
         this.members = members;
@@ -53,6 +54,12 @@ public class RaidService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such guild");
         }
         return view(currentRaid(guildId));
+    }
+
+    /** The raid of the player's guild, created if nobody has needed it yet this week; empty without a guild. */
+    @Transactional
+    public Optional<RaidResponse> raidOf(long userId) {
+        return members.findById(userId).map(m -> view(currentRaid(m.getGuildId())));
     }
 
     /**
@@ -84,7 +91,7 @@ public class RaidService {
     }
 
     /**
-     * Called at the end of {@code ActivityService.log}, inside its transaction
+     * Called at the end of {@code ActivityService.complete}, inside its transaction
      * ({@code REQUIRED} joins it). No guild, or an activity that paid no XP, means no hit: the
      * {@code damage > 0} check on raid_hit would reject a zero hit anyway.
      */
@@ -144,7 +151,7 @@ public class RaidService {
                 VALUES (:userId, 'AURA', :amount, 'KILLING_BLOW', :activityId, :now)
                 """)
                 .param("userId", userId)
-                .param("amount", KILLING_BLOW_AURA)
+                .param("amount", Rewards.KILLING_BLOW_AURA)
                 .param("activityId", activityId)
                 .param("now", now.atOffset(ZoneOffset.UTC))
                 .update();
@@ -164,27 +171,6 @@ public class RaidService {
                 .param("thisWeek", weekStart(clock))
                 .update();
     }
-
-    /** This week's raid for the status window, or empty without a guild. */
-    @Transactional
-    public Optional<RaidSummary> summaryFor(long userId) {
-        return members.findById(userId).map(m -> {
-            long raidId = currentRaid(m.getGuildId());
-            return jdbc.sql("""
-                    SELECT r.guild_id, r.id AS raid_id, b.name AS boss_name, r.max_hp, r.hp_remaining, r.status
-                    FROM raid r
-                    JOIN boss b ON b.code = r.boss_code
-                    WHERE r.id = :raidId
-                    """)
-                    .param("raidId", raidId)
-                    .query(RaidSummary.class)
-                    .single();
-        });
-    }
-
-    /** The raid in one line: enough for an HP bar, with the ids to fetch the rest. */
-    public record RaidSummary(long guildId, long raidId, String bossName, int maxHp, int hpRemaining,
-                              String status) { }
 
     private int bossCount() {
         return jdbc.sql("SELECT COUNT(*) FROM boss").query(Integer.class).single();
@@ -206,7 +192,7 @@ public class RaidService {
 
     private RaidResponse view(long raidId) {
         RaidRow raid = jdbc.sql("""
-                SELECT r.id, r.week_start, b.name AS boss_name, b.tagline AS boss_tagline,
+                SELECT r.id, r.week_start, b.name AS boss_name, b.tagline AS boss_tagline, b.vice AS boss_vice,
                        r.max_hp, r.hp_remaining, r.status
                 FROM raid r
                 JOIN boss b ON b.code = r.boss_code
@@ -228,9 +214,9 @@ public class RaidService {
                 .list();
 
         return new RaidResponse(raid.id(), raid.weekStart(), raid.bossName(), raid.bossTagline(),
-                raid.maxHp(), raid.hpRemaining(), raid.status(), hits);
+                raid.bossVice(), raid.maxHp(), raid.hpRemaining(), raid.status(), hits);
     }
 
-    private record RaidRow(Long id, LocalDate weekStart, String bossName, String bossTagline,
+    private record RaidRow(Long id, LocalDate weekStart, String bossName, String bossTagline, String bossVice,
                            int maxHp, int hpRemaining, String status) { }
 }

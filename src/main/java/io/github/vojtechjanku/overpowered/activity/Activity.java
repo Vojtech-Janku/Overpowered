@@ -1,16 +1,20 @@
 package io.github.vojtechjanku.overpowered.activity;
 
-import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
+import io.github.vojtechjanku.overpowered.progression.Difficulty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+/** The record of one thing a player did: a habit, a quest, today's mission or a practice. */
 @Entity
 @Table(name = "activity")
 public class Activity {
@@ -22,11 +26,21 @@ public class Activity {
     @Column 
     private Long userId;
 
-    @Column 
-    private String activityTypeCode;
+    @Enumerated(EnumType.STRING)
+    @Column
+    private ActivityKind kind;
 
-    @Column 
-    private BigDecimal amount; 
+    @Column
+    private String title;
+
+    /** Null for a mission or a practice, which have no difficulty. */
+    @Enumerated(EnumType.STRING)
+    @Column
+    private Difficulty difficulty;
+
+    /** The player's local date it was done on; the daily limits count by it. */
+    @Column
+    private LocalDate day;
 
     @Column 
     private UUID clientRequestId;
@@ -37,6 +51,9 @@ public class Activity {
     @Column 
     private Long habitInstanceId;
 
+    @Column
+    private Long questId;
+
     public Long getId() {
         return id;
     }
@@ -45,12 +62,20 @@ public class Activity {
         return userId;
     }
 
-    public String getActivityTypeCode() {
-        return activityTypeCode;
+    public ActivityKind getKind() {
+        return kind;
     }
 
-    public BigDecimal getAmount() {
-        return amount;
+    public String getTitle() {
+        return title;
+    }
+
+    public Difficulty getDifficulty() {
+        return difficulty;
+    }
+
+    public LocalDate getDay() {
+        return day;
     }
 
     public UUID getClientRequestId() {
@@ -65,14 +90,21 @@ public class Activity {
         return habitInstanceId;
     }
 
-    public Activity(Long userId, String activityTypeCode, BigDecimal amount, UUID clientRequestId,
-            Instant createdAt, Long habitInstanceId) {
+    public Long getQuestId() {
+        return questId;
+    }
+
+    public Activity(Long userId, ActivityKind kind, String title, Difficulty difficulty, LocalDate day,
+            UUID clientRequestId, Instant createdAt, Long habitInstanceId, Long questId) {
         this.userId = userId;
-        this.activityTypeCode = activityTypeCode;
-        this.amount = amount;
+        this.kind = kind;
+        this.title = title;
+        this.difficulty = difficulty;
+        this.day = day;
         this.clientRequestId = clientRequestId;
         this.createdAt = createdAt;
         this.habitInstanceId = habitInstanceId;
+        this.questId = questId;
     }
 
     protected Activity() {}

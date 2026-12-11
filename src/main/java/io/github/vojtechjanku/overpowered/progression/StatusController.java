@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.RestController;
 import io.github.vojtechjanku.overpowered.progression.StatusService.StatusResponse;
 import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
 
-
 @RestController 
 public class StatusController {
 
@@ -17,11 +16,8 @@ public class StatusController {
         this.service = service;
     }
 
-
     @GetMapping("/api/me/status")
     public StatusResponse status(@AuthenticationPrincipal AppUserPrincipal me) {
-        var result = service.status( me.id() );
-        return result;
+        return service.status(me.id());
     }
-
 }

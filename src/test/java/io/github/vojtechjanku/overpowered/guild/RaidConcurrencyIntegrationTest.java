@@ -30,6 +30,10 @@ import com.jayway.jsonpath.JsonPath;
 
 import io.github.vojtechjanku.overpowered.TestcontainersConfiguration;
 
+/**
+ * Story 2: eight members hit the same boss at the same moment, each by completing a HARD quest
+ * (50 damage for a new player). No hit is lost, and a boss that dies takes one killing blow.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -58,24 +62,27 @@ public class RaidConcurrencyIntegrationTest {
         jdbc.sql("""
             UPDATE raid SET max_hp = 10000, hp_remaining = 10000 WHERE guild_id = :guildId
         """).param("guildId", guildId).update();
+        var quests = prepareQuests(players);
 
         try (var pool = Executors.newFixedThreadPool(players.size())) {
             var start = new CountDownLatch(1);
             List<Future<Integer>> futures = new ArrayList<>();
-            for (var player : players) {
+            for (int i = 0; i < players.size(); i++) {
+                var player = players.get(i);
+                long questId = quests.get(i);
                 futures.add(pool.submit(() -> {
                     start.await();                       // everyone waits here
-                    var result = run(player, "5", UUID.randomUUID());
+                    var result = complete(player, questId);
                     return result.andReturn().getResponse().getStatus();
                 }));
             }
             start.countDown();                           // release all threads together
-            for (var f : futures) assertThat(f.get()).isEqualTo(201);  // rethrows anything a thread threw
+            for (var f : futures) assertThat(f.get()).isEqualTo(200);  // rethrows anything a thread threw
             assertThat(hitCount(guildId)).isEqualTo(8);
             
             int hpRemaining = jdbc.sql("SELECT hp_remaining FROM raid WHERE guild_id = :guildId")
                 .param("guildId", guildId).query(Integer.class).single();
-            assertThat(hpRemaining).isEqualTo(10000 - 75 * 8);
+            assertThat(hpRemaining).isEqualTo(10000 - 50 * 8);
         }
     }
 
@@ -85,22 +92,26 @@ public class RaidConcurrencyIntegrationTest {
         var players = preparePlayers();
         var guildId = prepareGuild(players);
 
+        // Seven hits of 50 bring 350 HP to exactly 0; the eighth finds the boss dead.
         jdbc.sql("""
-            UPDATE raid SET max_hp = 500, hp_remaining = 500 WHERE guild_id = :guildId
+            UPDATE raid SET max_hp = 350, hp_remaining = 350 WHERE guild_id = :guildId
         """).param("guildId", guildId).update();
+        var quests = prepareQuests(players);
 
         try (var pool = Executors.newFixedThreadPool(players.size())) {
             var start = new CountDownLatch(1);
             List<Future<Integer>> futures = new ArrayList<>();
-            for (var player : players) {
+            for (int i = 0; i < players.size(); i++) {
+                var player = players.get(i);
+                long questId = quests.get(i);
                 futures.add(pool.submit(() -> {
                     start.await();                       // everyone waits here
-                    var result = run(player, "5", UUID.randomUUID());
+                    var result = complete(player, questId);
                     return result.andReturn().getResponse().getStatus();
                 }));
             }
             start.countDown();                           // release all threads together
-            for (var f : futures) assertThat(f.get()).isEqualTo(201);  // rethrows anything a thread threw
+            for (var f : futures) assertThat(f.get()).isEqualTo(200);  // rethrows anything a thread threw
             assertThat(hitCount(guildId)).isEqualTo(7);
             
             int hpRemaining = jdbc.sql("SELECT hp_remaining FROM raid WHERE guild_id = :guildId")
@@ -176,12 +187,25 @@ public class RaidConcurrencyIntegrationTest {
         return id.longValue();
     }
 
-    private ResultActions run(MockHttpSession player, String km, UUID requestId) throws Exception {
-        return mvc.perform(post("/api/activities").session(player).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"activityTypeCode": "RUN", "amount": %s, "clientRequestId": "%s"}
-                        """.formatted(km, requestId)));
+    /** One HARD Strength quest per player, created before the race starts. */
+    private List<Long> prepareQuests(List<MockHttpSession> players) throws Exception {
+        List<Long> quests = new ArrayList<>();
+        for (var player : players) {
+            var created = mvc.perform(post("/api/me/quests").session(player).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"title": "Hit the boss", "difficulty": "HARD", "stats": ["STR"]}
+                                    """))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            Number id = JsonPath.read(created, "$.id");
+            quests.add(id.longValue());
+        }
+        return quests;
+    }
+
+    private ResultActions complete(MockHttpSession player, long questId) throws Exception {
+        return mvc.perform(post("/api/me/quests/{id}/complete", questId).session(player).with(csrf()));
     }
 
      /** Creates this week's raid through the API and returns its max HP, whichever boss it is. */

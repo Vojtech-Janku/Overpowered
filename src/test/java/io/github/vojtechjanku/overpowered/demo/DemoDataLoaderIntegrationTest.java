@@ -2,10 +2,16 @@ package io.github.vojtechjanku.overpowered.demo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import io.github.vojtechjanku.overpowered.TestcontainersConfiguration;
+import io.github.vojtechjanku.overpowered.aurafarm.FlexService;
 import io.github.vojtechjanku.overpowered.habit.HabitService;
+import io.github.vojtechjanku.overpowered.progression.StatusService;
+import io.github.vojtechjanku.overpowered.quest.QuestService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,29 +37,71 @@ class DemoDataLoaderIntegrationTest {
     HabitService habitService;
 
     @Autowired
+    QuestService questService;
+
+    @Autowired
+    FlexService flexService;
+
+    @Autowired
+    StatusService statusService;
+
+    @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    Clock clock;
 
     @Test
     void theDemoPlayerHasAHistoryAndOpenHabitsToday() {
-        long demo = jdbc.sql("SELECT id FROM app_user WHERE username = 'demo'").query(Long.class).single();
+        long demo = idOf("demo");
 
         assertThat(habitService.todayInstances(demo)).hasSize(2).allSatisfy(habit -> {
             assertThat(habit.status()).isEqualTo("OPEN");
-            assertThat(habit.streak()).isEqualTo(5);
+            assertThat(habit.streak()).isEqualTo(3);
         });
-        // 13 perfect days and a missed one.
-        assertThat(totalXp(demo, "AURA")).isEqualTo(13 * 10 - 5);
-        // 13 days of 1 km (10 VIT, 5 STR) and 10 push-ups (10 STR).
-        assertThat(totalXp(demo, "VIT")).isEqualTo(13 * 10);
-        assertThat(totalXp(demo, "STR")).isEqualTo(13 * 15);
+        // Two quests left open for the visitor, and the sofa carried this morning.
+        assertThat(questService.list(demo))
+                .extracting(QuestService.QuestView::status)
+                .containsExactlyInAnyOrder("OPEN", "OPEN", "DONE");
+    }
+
+    @Test
+    void theDemoStatusShowsEveryPlace() {
+        LocalDate today = LocalDate.now(clock.withZone(ZoneId.of("Europe/Prague")));
+
+        var status = statusService.status(idOf("demo"));
+
+        assertThat(status.dayNumber()).isEqualTo(10);
+        assertThat(status.marketOpen()).isTrue();
+        assertThat(status.cracks()).isEqualTo(2);
+        assertThat(status.gilded()).isEqualTo(1);
+        assertThat(status.fallenDay()).isEqualTo(today.minusDays(4));
+        // 6 perfect days, 2 falls, 7 missions, 1 reflection, 2 paid flexes, 2 kudos.
+        assertThat(status.aura()).isEqualTo(6 * 10 - 2 * 5 + 7 * 3 + 3 + 2 * 2 + 2);
+        // 13 habits, 7 missions, 3 past quests and the sofa, minus the helmet and the lantern.
+        assertThat(status.gold()).isEqualTo(13 * 5 + 7 * 5 + (20 + 10 + 20) + 20 - (80 + 50));
+        assertThat(status.equipped()).hasSize(1);
+        assertThat(status.guild()).isNotNull();
+        assertThat(count("SELECT COUNT(*) FROM player_item")).isEqualTo(2);
     }
 
     @Test
     void theRaidIsHurtButNotOver() {
-        // 30 km and 20 km, 15 damage per km.
-        assertThat(count("SELECT max_hp - hp_remaining FROM raid")).isEqualTo(750);
+        // The three things done today: dude's habit, mate's mission and the demo player's sofa.
+        assertThat(count("SELECT COUNT(*) FROM raid_hit")).isEqualTo(3);
+        assertThat(count("SELECT max_hp - hp_remaining FROM raid")).isEqualTo(count("SELECT SUM(damage) FROM raid_hit"));
         assertThat(count("SELECT COUNT(*) FROM raid WHERE status = 'ACTIVE'")).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM guild_member")).isEqualTo(3);
+    }
+
+    @Test
+    void theFeedHasFlexesWithKudos() {
+        var feed = flexService.feed(idOf("demo"));
+
+        assertThat(feed).hasSize(4);
+        assertThat(feed).filteredOn(flex -> flex.text().equals("Three days in a row now."))
+                .singleElement()
+                .satisfies(flex -> assertThat(flex.kudos()).isEqualTo(2));
     }
 
     @Test
@@ -67,15 +115,15 @@ class DemoDataLoaderIntegrationTest {
     }
 
     private List<Long> rowCounts() {
-        return List.of("app_user", "habit", "habit_instance", "activity", "xp_event", "guild", "raid_hit").stream()
+        return List.of("app_user", "habit", "habit_instance", "quest", "activity", "xp_event", "gold_event",
+                        "player_item", "flex", "kudos", "reflection", "guild", "raid_hit").stream()
                 .map(table -> count("SELECT COUNT(*) FROM " + table))
                 .toList();
     }
 
-    private long totalXp(long userId, String stat) {
-        return jdbc.sql("SELECT COALESCE(SUM(amount), 0) FROM xp_event WHERE user_id = :userId AND stat = :stat")
-                .param("userId", userId)
-                .param("stat", stat)
+    private long idOf(String username) {
+        return jdbc.sql("SELECT id FROM app_user WHERE username = :username")
+                .param("username", username)
                 .query(Long.class)
                 .single();
     }

@@ -1,6 +1,7 @@
 package io.github.vojtechjanku.overpowered.habit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -27,8 +28,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * A player's own habits: create, list, switch on and off. V1.1 seeds the types used
- * here: STUDY (min), RUN (km), WRITE_A_POEM (times). The day caps are 480 min and 50 km.
+ * A player's own habits: create in one line, list, switch on and off. Every player here is a
+ * Bard, who starts with two habits ("Draw something" and "Write a poem") and DEX as main stat.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -49,56 +50,33 @@ class OwnHabitsIntegrationTest {
         var player = newPlayer();
 
         create(player, """
-                {"title": "Study Spring", "activityTypeCode": "STUDY", "threshold": 30}
+                {"title": "Study Spring", "difficulty": "MEDIUM", "stats": ["DEX", "INT"]}
                 """)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.title").value("Study Spring"))
-                .andExpect(jsonPath("$.threshold").value(30))
+                .andExpect(jsonPath("$.difficulty").value("MEDIUM"))
+                .andExpect(jsonPath("$.stats", contains("INT", "DEX")))
                 .andExpect(jsonPath("$.active").value(true));
 
         mvc.perform(get("/api/habits").session(player))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].title").value("Study Spring"))
-                .andExpect(jsonPath("$[0].status").value("OPEN"));
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.title == 'Study Spring')].status").value("OPEN"));
     }
 
     @Test
-    void aMissingThresholdMeansOne() throws Exception {
-        create(newPlayer(), """
-                {"title": "A poem a day", "activityTypeCode": "WRITE_A_POEM"}
+    void noStatsMeansTheMainStatOfTheClass() throws Exception {
+        var player = newPlayer();
+
+        create(player, """
+                {"title": "Sketch", "difficulty": "EASY"}
                 """)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.threshold").value(1));
-    }
-
-    @Test
-    void anUnknownTypeIsABadRequest() throws Exception {
-        var player = newPlayer();
-
+                .andExpect(jsonPath("$.stats", contains("DEX")));
         create(player, """
-                {"title": "Fly", "activityTypeCode": "TELEPORT", "threshold": 1}
+                {"title": "Sketch again", "difficulty": "EASY", "stats": []}
                 """)
-                .andExpect(status().isBadRequest());
-
-        assertThat(countHabits(userIdOf(player))).isZero();
-    }
-
-    @Test
-    void aThresholdAboveTheDayCapIsABadRequest() throws Exception {
-        var player = newPlayer();
-
-        // 51 km could never be logged in one day (cap 50), and a tap a day would mint XP.
-        create(player, """
-                {"title": "Ultra", "activityTypeCode": "RUN", "threshold": 51}
-                """)
-                .andExpect(status().isBadRequest());
-        create(player, """
-                {"title": "Marathon-ish", "activityTypeCode": "RUN", "threshold": 50}
-                """)
-                .andExpect(status().isCreated());
-
-        assertThat(countHabits(userIdOf(player))).isEqualTo(1);
+                .andExpect(jsonPath("$.stats", contains("DEX")));
     }
 
     @Test
@@ -106,33 +84,65 @@ class OwnHabitsIntegrationTest {
         var player = newPlayer();
 
         create(player, """
-                {"title": "", "activityTypeCode": "RUN", "threshold": 1}
+                {"title": "", "difficulty": "EASY"}
                 """).andExpect(status().isBadRequest());
         create(player, """
-                {"title": "Run", "activityTypeCode": "RUN", "threshold": 0}
-                """).andExpect(status().isBadRequest());
-        create(player, """
-                {"title": "%s", "activityTypeCode": "RUN", "threshold": 1}
+                {"title": "%s", "difficulty": "EASY"}
                 """.formatted("x".repeat(65))).andExpect(status().isBadRequest());
+        create(player, """
+                {"title": "Run"}
+                """).andExpect(status().isBadRequest());
+        create(player, """
+                {"title": "Run", "difficulty": "LEGENDARY"}
+                """).andExpect(status().isBadRequest());
+        create(player, """
+                {"title": "Run", "difficulty": "EASY", "stats": ["LCK"]}
+                """).andExpect(status().isBadRequest());
+
+        assertThat(countHabits(userIdOf(player))).isEqualTo(2);
     }
 
     @Test
     void aDuplicateTitleIsAConflict() throws Exception {
         var player = newPlayer();
         String body = """
-                {"title": "Run", "activityTypeCode": "RUN", "threshold": 3}
+                {"title": "Run", "difficulty": "EASY", "stats": ["TEN"]}
                 """;
 
         create(player, body).andExpect(status().isCreated());
         create(player, body).andExpect(status().isConflict());
+        // A starter habit's title is taken too.
+        create(player, """
+                {"title": "Write a poem", "difficulty": "HARD"}
+                """).andExpect(status().isConflict());
 
-        assertThat(countHabits(userIdOf(player))).isEqualTo(1);
+        assertThat(countHabits(userIdOf(player))).isEqualTo(3);
+    }
+
+    @Test
+    void atMostTenHabitsCanBeActive() throws Exception {
+        var player = newPlayer();
+        for (int i = 3; i <= 10; i++) {
+            createAndGetId(player, "Habit " + i);
+        }
+
+        create(player, """
+                {"title": "Habit 11", "difficulty": "EASY"}
+                """).andExpect(status().isBadRequest());
+
+        // Switching one off makes room; switching it back on while full is refused the same way.
+        long third = createdId(player, "Habit 3");
+        setActive(player, third, false).andExpect(status().isOk());
+        long eleventh = createAndGetId(player, "Habit 11");
+        setActive(player, third, true).andExpect(status().isBadRequest());
+        setActive(player, eleventh, false).andExpect(status().isOk());
+        setActive(player, third, true).andExpect(status().isOk());
     }
 
     @Test
     void theListShowsSwitchedOffHabitsToo() throws Exception {
         var player = newPlayer();
-        long habitId = createAndGetId(player, "Run", "RUN", "3");
+        long habitId = createAndGetId(player, "Run");
 
         setActive(player, habitId, false)
                 .andExpect(status().isOk())
@@ -140,14 +150,14 @@ class OwnHabitsIntegrationTest {
                 .andExpect(jsonPath("$.active").value(false));
 
         mvc.perform(get("/api/me/habits").session(player))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].active").value(false));
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.title == 'Run')].active").value(false));
     }
 
     @Test
     void switchingOffKeepsTodayButStopsTomorrow() throws Exception {
         var player = newPlayer();
-        long habitId = createAndGetId(player, "Run", "RUN", "3");
+        long habitId = createAndGetId(player, "Run");
         long userId = userIdOf(player);
 
         setActive(player, habitId, false).andExpect(status().isOk());
@@ -165,7 +175,7 @@ class OwnHabitsIntegrationTest {
     @Test
     void switchingBackOnPutsTheHabitOnTodaysList() throws Exception {
         var player = newPlayer();
-        long habitId = createAndGetId(player, "Run", "RUN", "3");
+        long habitId = createAndGetId(player, "Run");
         setActive(player, habitId, false).andExpect(status().isOk());
         // As if it had been switched off before today: yesterday's instance is its last one.
         jdbc.sql("UPDATE habit_instance SET period_start = period_start - 1 WHERE habit_id = :habitId")
@@ -175,14 +185,13 @@ class OwnHabitsIntegrationTest {
         setActive(player, habitId, true).andExpect(status().isOk());
 
         mvc.perform(get("/api/habits").session(player))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].title").value("Run"))
-                .andExpect(jsonPath("$[0].status").value("OPEN"));
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.title == 'Run')].status").value("OPEN"));
     }
 
     @Test
     void anotherPlayersHabitIsNotFound() throws Exception {
-        long habitId = createAndGetId(newPlayer(), "Run", "RUN", "3");
+        long habitId = createAndGetId(newPlayer(), "Run");
 
         setActive(newPlayer(), habitId, false).andExpect(status().isNotFound());
         setActive(newPlayer(), Long.MAX_VALUE, false).andExpect(status().isNotFound());
@@ -194,7 +203,7 @@ class OwnHabitsIntegrationTest {
     @Test
     void aPatchWithoutActiveIsABadRequest() throws Exception {
         var player = newPlayer();
-        long habitId = createAndGetId(player, "Run", "RUN", "3");
+        long habitId = createAndGetId(player, "Run");
 
         mvc.perform(patch("/api/me/habits/{id}", habitId).session(player).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -208,7 +217,7 @@ class OwnHabitsIntegrationTest {
         mvc.perform(post("/api/me/habits").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "Run", "activityTypeCode": "RUN", "threshold": 3}
+                                {"title": "Run", "difficulty": "EASY"}
                                 """))
                 .andExpect(status().isUnauthorized());
         mvc.perform(patch("/api/me/habits/1").with(csrf())
@@ -227,15 +236,22 @@ class OwnHabitsIntegrationTest {
                 .content(json));
     }
 
-    private long createAndGetId(MockHttpSession player, String title, String type, String threshold)
-            throws Exception {
+    private long createAndGetId(MockHttpSession player, String title) throws Exception {
         var result = create(player, """
-                {"title": "%s", "activityTypeCode": "%s", "threshold": %s}
-                """.formatted(title, type, threshold))
+                {"title": "%s", "difficulty": "EASY"}
+                """.formatted(title))
                 .andExpect(status().isCreated())
                 .andReturn();
         Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
         return id.longValue();
+    }
+
+    private long createdId(MockHttpSession player, String title) {
+        return jdbc.sql("SELECT id FROM habit WHERE user_id = :userId AND title = :title")
+                .param("userId", userIdOf(player))
+                .param("title", title)
+                .query(Long.class)
+                .single();
     }
 
     private ResultActions setActive(MockHttpSession player, long habitId, boolean active) throws Exception {

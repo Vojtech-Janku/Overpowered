@@ -1,0 +1,176 @@
+package io.github.vojtechjanku.overpowered.monastery;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import io.github.vojtechjanku.overpowered.activity.ActivityService;
+import io.github.vojtechjanku.overpowered.activity.ActivityService.Completion;
+import io.github.vojtechjanku.overpowered.progression.Reward;
+import io.github.vojtechjanku.overpowered.progression.Rewards;
+import io.github.vojtechjanku.overpowered.user.AppUserRepository;
+import io.github.vojtechjanku.overpowered.user.PlayerLock;
+
+/**
+ * The quiet place after a fall. A fall is a MISSED_DAY Aura event; a reflection on it within the
+ * window wins some Aura back as an ATONEMENT event with the same day, once per fall. Without a
+ * fall to atone for, the Monastery offers breathing and meditation.
+ */
+@Service
+public class MonasteryService {
+
+    private static final int REFLECTIONS_SHOWN = 5;
+
+    private final ActivityService activityService;
+    private final AppUserRepository users;
+    private final PlayerLock playerLock;
+    private final JdbcClient jdbc;
+    private final Clock clock;
+
+    public MonasteryService(ActivityService activityService, AppUserRepository users, PlayerLock playerLock,
+                            JdbcClient jdbc, Clock clock) {
+        this.activityService = activityService;
+        this.users = users;
+        this.playerLock = playerLock;
+        this.jdbc = jdbc;
+        this.clock = clock;
+    }
+
+    public enum PracticeKind { BREATHING, MEDITATION }
+
+    public record MonasteryView(LocalDate fallenDay, int auraBack, boolean practiceDoneToday, int practiceXp,
+                                List<ReflectionView> reflections) { }
+
+    public record ReflectionView(LocalDate fallDay, String whatHappened, String lesson, String reminder,
+                                 OffsetDateTime createdAt) { }
+
+    public record ReflectionResult(ReflectionView reflection, Reward reward) { }
+
+    /** {@code paid} is false for every practice after the first of the player's day. */
+    public record PracticeResult(boolean paid, Reward reward) { }
+
+    @Transactional(readOnly = true)
+    public MonasteryView monastery(long userId) {
+        LocalDate today = users.findById(userId).orElseThrow().today(clock);
+        List<ReflectionView> reflections = jdbc.sql("""
+                SELECT fall_day, what_happened, lesson, reminder, created_at
+                FROM reflection
+                WHERE user_id = :userId
+                ORDER BY created_at DESC, id DESC
+                LIMIT :limit
+                """)
+                .param("userId", userId)
+                .param("limit", REFLECTIONS_SHOWN)
+                .query(ReflectionView.class)
+                .list();
+        return new MonasteryView(fallenDay(userId, today).orElse(null), Rewards.REFLECTION_AURA,
+                practiceDoneOn(userId, today), Rewards.PRACTICE_XP, reflections);
+    }
+
+    /**
+     * The latest fall the player can still atone for: within the window, and without an
+     * ATONEMENT event for the same day. Empty when there is none.
+     */
+    @Transactional(readOnly = true)
+    public Optional<LocalDate> fallenDay(long userId, LocalDate today) {
+        return jdbc.sql("""
+                SELECT fall.period_start
+                FROM xp_event fall
+                WHERE fall.user_id = :userId AND fall.source = 'MISSED_DAY' AND fall.period_start >= :windowStart
+                  AND NOT EXISTS (SELECT 1 FROM xp_event atonement
+                                  WHERE atonement.user_id = fall.user_id AND atonement.source = 'ATONEMENT'
+                                    AND atonement.period_start = fall.period_start)
+                ORDER BY fall.period_start DESC
+                LIMIT 1
+                """)
+                .param("userId", userId)
+                .param("windowStart", today.minusDays(Rewards.ATONEMENT_WINDOW_DAYS))
+                .query(LocalDate.class)
+                .optional();
+    }
+
+    /**
+     * Writes the reflection on a fall and pays the Aura back. Under the player's lock, so the
+     * check and the payment cannot interleave with a second reflection on the same fall;
+     * UNIQUE (user_id, fall_day) and the unique period index on xp_event are the backstop.
+     */
+    @Transactional
+    public ReflectionResult reflect(long userId, LocalDate fallDay, String whatHappened, String lesson,
+                                    String reminder) {
+        playerLock.lock(userId);
+        LocalDate today = users.findById(userId).orElseThrow().today(clock);
+        if (!isUnatonedFallInWindow(userId, fallDay, today)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "%s is not a fall you can still atone for".formatted(fallDay));
+        }
+        OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
+        ReflectionView reflection = jdbc.sql("""
+                INSERT INTO reflection (user_id, fall_day, what_happened, lesson, reminder, created_at)
+                VALUES (:userId, :fallDay, :whatHappened, :lesson, :reminder, :now)
+                RETURNING fall_day, what_happened, lesson, reminder, created_at
+                """)
+                .param("userId", userId)
+                .param("fallDay", fallDay)
+                .param("whatHappened", whatHappened.strip())
+                .param("lesson", lesson.strip())
+                .param("reminder", reminder.strip())
+                .param("now", now)
+                .query(ReflectionView.class)
+                .single();
+        jdbc.sql("""
+                INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
+                VALUES (:userId, 'AURA', :amount, 'ATONEMENT', :fallDay, :now)
+                """)
+                .param("userId", userId)
+                .param("amount", Rewards.REFLECTION_AURA)
+                .param("fallDay", fallDay)
+                .param("now", now)
+                .update();
+        return new ReflectionResult(reflection, Reward.aura(Rewards.REFLECTION_AURA));
+    }
+
+    /**
+     * A breathing or meditation practice. Only the first of the player's day is recorded and
+     * pays; the activity service recognises every later one as a repeat of it.
+     */
+    @Transactional
+    public PracticeResult practice(long userId, PracticeKind kind, int minutes) {
+        LocalDate today = users.findById(userId).orElseThrow().today(clock);
+        String title = "%s, %d min".formatted(kind, minutes);
+        var result = activityService.complete(userId, Completion.practice(title, today));
+        return result.created() ? new PracticeResult(true, result.reward()) : new PracticeResult(false, Reward.NOTHING);
+    }
+
+    private boolean isUnatonedFallInWindow(long userId, LocalDate fallDay, LocalDate today) {
+        if (fallDay.isBefore(today.minusDays(Rewards.ATONEMENT_WINDOW_DAYS))) {
+            return false;
+        }
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM xp_event
+                               WHERE user_id = :userId AND source = 'MISSED_DAY' AND period_start = :fallDay)
+                   AND NOT EXISTS (SELECT 1 FROM xp_event
+                                   WHERE user_id = :userId AND source = 'ATONEMENT' AND period_start = :fallDay)
+                """)
+                .param("userId", userId)
+                .param("fallDay", fallDay)
+                .query(Boolean.class)
+                .single();
+    }
+
+    private boolean practiceDoneOn(long userId, LocalDate day) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM activity WHERE user_id = :userId AND kind = 'PRACTICE' AND day = :day)")
+                .param("userId", userId)
+                .param("day", day)
+                .query(Boolean.class)
+                .single();
+    }
+}

@@ -1,0 +1,75 @@
+package io.github.vojtechjanku.overpowered.progression;
+
+/**
+ * Every reward number and limit of the game, in one file, so the game is tuned here and nowhere
+ * else. All of them are placeholders until playing says otherwise.
+ */
+public final class Rewards {
+
+    private Rewards() { }
+
+    // --- Habits and quests ---------------------------------------------------------------------
+
+    /** XP of an EASY habit or quest, split evenly across the stats it trains. */
+    public static final int XP_EASY = 10;
+    /** XP of a MEDIUM habit or quest, split evenly across the stats it trains. */
+    public static final int XP_MEDIUM = 25;
+    /** XP of a HARD habit or quest, split evenly across the stats it trains. */
+    public static final int XP_HARD = 50;
+
+    /** Gold dropped by an EASY habit or quest, before the Dexterity bonus. */
+    public static final int GOLD_EASY = 5;
+    /** Gold dropped by a MEDIUM habit or quest, before the Dexterity bonus. */
+    public static final int GOLD_MEDIUM = 10;
+    /** Gold dropped by a HARD habit or quest, before the Dexterity bonus. */
+    public static final int GOLD_HARD = 20;
+    /** Every drop of gold gets one more coin per this many Dexterity levels (integer division). */
+    public static final int DEX_LEVELS_PER_BONUS_GOLD = 2;
+
+    /** Quests that pay per player's day; later ones still complete, but pay nothing and do not hit. */
+    public static final int PAID_QUESTS_PER_DAY = 10;
+    /** Most habits a player can have switched on at once. */
+    public static final int MAX_ACTIVE_HABITS = 10;
+    /** Most quests a player can have open at once. */
+    public static final int MAX_OPEN_QUESTS = 30;
+
+    // --- Today's mission and the Monastery ----------------------------------------------------
+
+    /** XP of today's mission, all of it to the mission's stat. */
+    public static final int MISSION_XP = 15;
+    /** Aura of today's mission. */
+    public static final int MISSION_AURA = 3;
+    /** Gold dropped by today's mission, before the Dexterity bonus. */
+    public static final int MISSION_GOLD = 5;
+
+    /** XP of the first practice (breathing, meditation) of the player's day; later ones pay nothing. */
+    public static final int PRACTICE_XP = 5;
+    /** The stat a practice trains. */
+    public static final Stat PRACTICE_STAT = Stat.TEN;
+
+    /** Aura won back by the reflection written after a fall, once per fall. */
+    public static final int REFLECTION_AURA = 3;
+    /** Days after a fall in which it can still be atoned for with a reflection. */
+    public static final int ATONEMENT_WINDOW_DAYS = 7;
+
+    // --- Aura from the day, the raid and the Aura Farm ----------------------------------------
+
+    /** Aura for a day on which every habit was done. */
+    public static final int PERFECT_DAY_AURA = 10;
+    /** Aura for a day on which no habit was done: a fall. */
+    public static final int MISSED_DAY_AURA = -5;
+    /** Aura for the hit that brings the guild's boss to 0 HP. */
+    public static final int KILLING_BLOW_AURA = 20;
+
+    /** Aura of a flex, for the first PAID_FLEXES_PER_DAY flexes of the player's day. */
+    public static final int FLEX_AURA = 2;
+    /** Flexes that pay Aura per player's day; later ones are posted but pay nothing. */
+    public static final int PAID_FLEXES_PER_DAY = 3;
+    /** Aura for a flex's author per kudos from a guildmate. */
+    public static final int KUDOS_AURA = 1;
+
+    // --- The Market -----------------------------------------------------------------------------
+
+    /** The player's day on which the Market opens; the day of registering is day 1. */
+    public static final int MARKET_OPENS_ON_DAY = 3;
+}

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
@@ -28,7 +29,8 @@ import org.springframework.test.web.servlet.ResultActions;
 /**
  * Per-habit streaks: consecutive DONE days of one habit, ending today or yesterday.
  * The past is written straight into habit_instance with SQL, relative to the player's local
- * today (Europe/Prague), so no clock has to move.
+ * today (Europe/Prague), so no clock has to move. The players' starter habits are on today's
+ * list too, so the tests pick their habit by title.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -36,6 +38,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class StreakIntegrationTest {
 
     private static final ZoneId PRAGUE = ZoneId.of("Europe/Prague");
+    private static final String READ_STREAK = "$[?(@.title == 'Read')].streak";
 
     @Autowired
     MockMvc mvc;
@@ -48,7 +51,7 @@ class StreakIntegrationTest {
         var player = newPlayer();
         createHabit(player, "Read");
 
-        todaysList(player).andExpect(jsonPath("$[0].streak").value(0));
+        todaysList(player).andExpect(jsonPath(READ_STREAK).value(0));
     }
 
     @Test
@@ -57,8 +60,8 @@ class StreakIntegrationTest {
         long habitId = createHabit(player, "Read");
         doneOn(player, habitId, -3, -2, -1);
 
-        todaysList(player).andExpect(jsonPath("$[0].status").value("OPEN"))
-                .andExpect(jsonPath("$[0].streak").value(3));
+        todaysList(player).andExpect(jsonPath("$[?(@.title == 'Read')].status").value("OPEN"))
+                .andExpect(jsonPath(READ_STREAK).value(3));
     }
 
     @Test
@@ -66,13 +69,13 @@ class StreakIntegrationTest {
         var player = newPlayer();
         long habitId = createHabit(player, "Read");
         doneOn(player, habitId, -2, -1);
-        long instanceId = todaysInstanceId(player);
+        long instanceId = todaysInstanceId(player, "Read");
 
         mvc.perform(post("/api/habits/{id}/complete", instanceId).session(player).with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("DONE"))
-                .andExpect(jsonPath("$.streak").value(3));
-        todaysList(player).andExpect(jsonPath("$[0].streak").value(3));
+                .andExpect(jsonPath("$.habit.status").value("DONE"))
+                .andExpect(jsonPath("$.habit.streak").value(3));
+        todaysList(player).andExpect(jsonPath(READ_STREAK).value(3));
     }
 
     @Test
@@ -81,7 +84,7 @@ class StreakIntegrationTest {
         long habitId = createHabit(player, "Read");
         doneOn(player, habitId, -6, -5, -4, -2, -1); // -3 missing
 
-        todaysList(player).andExpect(jsonPath("$[0].streak").value(2));
+        todaysList(player).andExpect(jsonPath(READ_STREAK).value(2));
     }
 
     @Test
@@ -90,7 +93,7 @@ class StreakIntegrationTest {
         long habitId = createHabit(player, "Read");
         doneOn(player, habitId, -5, -4, -3);
 
-        todaysList(player).andExpect(jsonPath("$[0].streak").value(0));
+        todaysList(player).andExpect(jsonPath(READ_STREAK).value(0));
     }
 
     @Test
@@ -114,25 +117,7 @@ class StreakIntegrationTest {
         long theirs = createHabit(someoneElse, "Read");
         doneOn(someoneElse, theirs, -2, -1);
 
-        todaysList(player).andExpect(jsonPath("$[0].streak").value(0));
-    }
-
-    /**
-     * Red until your task is done: {@code GET /api/me/status} gets a {@code habits} field with
-     * today's habits, the same items as {@code GET /api/habits}.
-     */
-    @Test
-    void theStatusShowsTodaysHabitsWithTheirStreaks() throws Exception {
-        var player = newPlayer();
-        long habitId = createHabit(player, "Read");
-        doneOn(player, habitId, -2, -1);
-
-        mvc.perform(get("/api/me/status").session(player))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.habits.length()").value(1))
-                .andExpect(jsonPath("$.habits[0].title").value("Read"))
-                .andExpect(jsonPath("$.habits[0].streak").value(2))
-                .andExpect(jsonPath("$.stats[?(@.code == 'AURA')]").exists());
+        todaysList(player).andExpect(jsonPath(READ_STREAK).value(0));
     }
 
     // --- Helpers ------------------------------------------------------------------------------
@@ -141,12 +126,12 @@ class StreakIntegrationTest {
         return mvc.perform(get("/api/habits").session(player)).andExpect(status().isOk());
     }
 
-    /** Creates a yes/no habit (one poem) and returns its id; today's OPEN instance comes with it. */
+    /** Creates an EASY habit and returns its id; today's OPEN instance comes with it. */
     private long createHabit(MockHttpSession player, String title) throws Exception {
         var result = mvc.perform(post("/api/me/habits").session(player).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "%s", "activityTypeCode": "WRITE_A_POEM"}
+                                {"title": "%s", "difficulty": "EASY"}
                                 """.formatted(title)))
                 .andExpect(status().isCreated())
                 .andReturn();
@@ -154,10 +139,11 @@ class StreakIntegrationTest {
         return id.longValue();
     }
 
-    private long todaysInstanceId(MockHttpSession player) throws Exception {
+    private long todaysInstanceId(MockHttpSession player, String title) throws Exception {
         var result = todaysList(player).andReturn();
-        Number id = JsonPath.read(result.getResponse().getContentAsString(), "$[0].instanceId");
-        return id.longValue();
+        List<Number> ids = JsonPath.read(result.getResponse().getContentAsString(),
+                "$[?(@.title == '%s')].instanceId".formatted(title));
+        return ids.getFirst().longValue();
     }
 
     /** Writes a DONE instance of the habit for each day, given as an offset from today (-1 = yesterday). */

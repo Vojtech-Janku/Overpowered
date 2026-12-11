@@ -1,15 +1,29 @@
 package io.github.vojtechjanku.overpowered.habit;
 
-import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
+import io.github.vojtechjanku.overpowered.progression.Difficulty;
+import io.github.vojtechjanku.overpowered.progression.Stat;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
+/**
+ * A habit: a title, a difficulty and the stats it trains. The old description and frequency
+ * columns are left to their database defaults: nothing reads them any more.
+ */
 @Entity 
 @Table(name = "habit")
 public class Habit {
@@ -24,17 +38,16 @@ public class Habit {
     @Column 
     private String title;
 
-    @Column 
-    private String description;
+    @Enumerated(EnumType.STRING)
+    @Column
+    private Difficulty difficulty;
 
-    @Column 
-    private String activityTypeCode;
-
-    @Column 
-    private BigDecimal threshold;
-
-    @Column 
-    private String frequency;
+    /** The ticked stats, rows of habit_stat. Eager: a habit is never shown without them. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "habit_stat", joinColumns = @JoinColumn(name = "habit_id"))
+    @Column(name = "stat_code")
+    @Enumerated(EnumType.STRING)
+    private Set<Stat> stats = new HashSet<>();
 
     @Column 
     private boolean active;
@@ -54,20 +67,13 @@ public class Habit {
         return title;
     }
 
-    public String getDescription() {
-        return description;
+    public Difficulty getDifficulty() {
+        return difficulty;
     }
 
-    public String getActivityTypeCode() {
-        return activityTypeCode;
-    }
-
-    public BigDecimal getThreshold() {
-        return threshold;
-    }
-
-    public String getFrequency() {
-        return frequency;
+    /** In stat order, STR first. */
+    public List<Stat> getStats() {
+        return stats.stream().sorted().toList();
     }
 
     public boolean getActive() {
@@ -82,14 +88,12 @@ public class Habit {
         this.active = isActive;
     }
 
-    public Habit(Long userId, String title, String description, String activityTypeCode, BigDecimal threshold,
-            String frequency, boolean active, Instant createdAt) {
+    public Habit(Long userId, String title, Difficulty difficulty, Set<Stat> stats, boolean active,
+                 Instant createdAt) {
         this.userId = userId;
         this.title = title;
-        this.description = description;
-        this.activityTypeCode = activityTypeCode;
-        this.threshold = threshold;
-        this.frequency = frequency;
+        this.difficulty = difficulty;
+        this.stats = new HashSet<>(stats);
         this.active = active;
         this.createdAt = createdAt;
     }

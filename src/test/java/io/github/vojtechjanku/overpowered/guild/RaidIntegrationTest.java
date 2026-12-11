@@ -123,6 +123,30 @@ class RaidIntegrationTest {
     }
 
     @Test
+    void myRaidIsMyGuildsRaidWithTheBossAndItsVice() throws Exception {
+        var alice = newPlayer();
+        long guildId = newGuild(alice);
+
+        var mine = mvc.perform(get("/api/me/raid").session(alice.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bossName").isString())
+                .andExpect(jsonPath("$.bossVice").hasJsonPath())
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andReturn();
+        Number raidId = JsonPath.read(mine.getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(get("/api/guilds/{id}/raid", guildId).session(alice.session()))
+                .andExpect(jsonPath("$.id").value(raidId.longValue()));
+        assertThat(raidCount(guildId)).isEqualTo(1);
+    }
+
+    @Test
+    void myRaidWithoutAGuildIsNoContent() throws Exception {
+        mvc.perform(get("/api/me/raid").session(newPlayer().session()))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void theWeekStartsOnMondayAtMidnightUtc() {
         // 2026-11-30 is a Monday.
         assertThat(RaidService.weekStart(at("2026-11-30T00:00:00Z"))).isEqualTo(LocalDate.of(2026, 11, 30));
