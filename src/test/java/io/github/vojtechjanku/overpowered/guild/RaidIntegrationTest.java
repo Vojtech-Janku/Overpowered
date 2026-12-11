@@ -29,9 +29,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Step 5: this week's raid is created on the first request and reused after that; max HP comes
- * from the member count at creation; only members see it. The guilds are set up with SQL until
- * POST /api/guilds exists (step 4).
+ * This week's raid is created on the first request and reused after that; max HP comes
+ * from the member count at creation; only members see it. The guilds are set up with SQL.
  */
 @SpringBootTest
 @AutoConfigureMockMvc

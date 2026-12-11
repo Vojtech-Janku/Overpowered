@@ -26,7 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Per-habit streaks (step 12): consecutive DONE days of one habit, ending today or yesterday.
+ * Per-habit streaks: consecutive DONE days of one habit, ending today or yesterday.
  * The past is written straight into habit_instance with SQL, relative to the player's local
  * today (Europe/Prague), so no clock has to move.
  */
