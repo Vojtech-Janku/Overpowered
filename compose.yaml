@@ -15,12 +15,14 @@ services:
       timeout: 5s
       retries: 10
     ports:
-      # A random free port on localhost, for `./gradlew bootRun`. The app container uses db:5432.
-      - "127.0.0.1::5432"
+      # Port 5433 on localhost only, for `./gradlew bootRun` and SQL tools. The app container uses db:5432.
+      - "127.0.0.1:5433:5432"
 
   app:
     build: .
     environment:
+      # Adds a demo player with a history on the first start (DemoDataLoader).
+      SPRING_PROFILES_ACTIVE: demo
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}

@@ -20,7 +20,8 @@ public final class LevelCurve {
         while (totalXpFor(level + 1) <= totalXp) {
             level++;
         }
-        return new Level( level, totalXp - totalXpFor(level), totalXpFor(level+1));
+        long start = totalXpFor(level);
+        return new Level(level, totalXp - start, totalXpFor(level + 1) - start);
     }
  
 }

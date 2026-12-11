@@ -3,6 +3,7 @@ package io.github.vojtechjanku.overpowered.habit;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -56,6 +57,7 @@ public class HabitController {
         return result;
     }
 
+    @Operation(summary = "Complete one of today's habits")
     @PostMapping("/api/habits/{instanceId}/complete") 
     public TodayHabit tap(@PathVariable Long instanceId, @AuthenticationPrincipal AppUserPrincipal me) {
         return service.complete( me.id(), instanceId );
@@ -99,7 +101,7 @@ public class HabitController {
 
     record HabitPatch(@NotNull Boolean active) {}
 
-    record StarterHabitResponse(String title, String description, 
+    public record StarterHabitResponse(String title, String description, 
                                 String activityTypeCode, BigDecimal threshold) {}
 
     record StarterHabitsRequest(@NotEmpty List<String> titles) {}

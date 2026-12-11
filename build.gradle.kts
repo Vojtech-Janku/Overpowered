@@ -27,6 +27,7 @@ dependencies {
     // Boot 4 only auto-configures Flyway when its starter is present; the Postgres
     // support lives in a separate Flyway module.
     implementation("org.springframework.boot:spring-boot-starter-flyway")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
     implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
@@ -55,6 +56,20 @@ tasks.withType<Test> {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
+}
+
+tasks.test {
+    useJUnitPlatform { excludeTags("screenshots") }
+}
+
+// Retakes the README's screenshots into docs/screenshots: `./gradlew screenshots`.
+tasks.register<Test>("screenshots") {
+    group = "documentation"
+    description = "Takes the README's screenshots with Playwright."
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform { includeTags("screenshots") }
+    outputs.upToDateWhen { false }
 }
 
 // Installs the Chromium the Playwright tests drive. The tests would download it on first use

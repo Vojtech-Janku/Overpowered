@@ -43,7 +43,7 @@ class LevelCurveTest {
 
         assertThat(level.level()).isEqualTo(3);
         assertThat(level.xpIntoLevel()).isEqualTo(5);
-        assertThat(level.xpForNextLevel()).isEqualTo(LevelCurve.totalXpFor(4));
+        assertThat(level.xpForNextLevel()).isEqualTo(LevelCurve.totalXpFor(4) - LevelCurve.totalXpFor(3));
     }
 
     @Test

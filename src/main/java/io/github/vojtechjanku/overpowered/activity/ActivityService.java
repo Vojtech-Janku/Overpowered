@@ -101,11 +101,6 @@ public class ActivityService {
     // The per-day half of story 4: the player's local day, as a half-open range of instants.
     private void checkDayCap(long userId, String activityTypeCode, BigDecimal amount, String unit,
                              LocalDate today, ZoneId zone) {
-        // Locks the player's row until the transaction ends, so one player's logs run one at a time.
-        jdbc.sql("SELECT id FROM app_user WHERE id = :userId FOR UPDATE")
-            .param("userId", userId)
-            .query(Long.class)
-            .single();
         BigDecimal logged = jdbc.sql("""
             SELECT COALESCE(SUM(amount), 0)
             FROM activity
@@ -130,6 +125,11 @@ public class ActivityService {
     @Transactional
     public LogResult log(long userId, String activityTypeCode, BigDecimal amount,
                         UUID clientRequestId, Long habitInstanceId) {
+        // Locks the player's row until the transaction ends, so one player's logs run one at a time.
+        jdbc.sql("SELECT id FROM app_user WHERE id = :userId FOR UPDATE")
+            .param("userId", userId)
+            .query(Long.class)
+            .single();
         var existing = activities.findByUserIdAndClientRequestId(userId, clientRequestId);
         if (existing.isPresent()) {
             return new LogResult(existing.get(), false);
