@@ -1,5 +1,8 @@
 package io.github.vojtechjanku.overpowered.config;
 
+import java.time.Duration;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -17,9 +20,22 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
  * <p>The pages are static files, so they cannot have the CSRF token rendered into them.
  * Instead they fetch it from {@code GET /api/auth/csrf} and send it back as the
  * {@code _csrf} form field (login, logout) or the {@code X-CSRF-TOKEN} header (JSON calls).
+ *
+ * <p>Every login also sets a remember-me cookie, so a player stays logged in for 30 days: a habit
+ * app is opened once or twice a day, and the session alone would end after 30 idle minutes and
+ * with every restart of the server.
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
+
+    private static final Duration STAY_LOGGED_IN = Duration.ofDays(30);
+
+    /** Signs the remember-me cookie; anyone who knows it could forge one, so production sets its own. */
+    private final String rememberMeKey;
+
+    SecurityConfig(@Value("${overpowered.remember-me-key}") String rememberMeKey) {
+        this.rememberMeKey = rememberMeKey;
+    }
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) {
@@ -41,6 +57,11 @@ public class SecurityConfig {
                         .defaultSuccessUrl("/", true)
                         .failureUrl("/login.html?error")
                         .permitAll())
+                // Logout clears this cookie as well as the session.
+                .rememberMe(remember -> remember
+                        .key(rememberMeKey)
+                        .alwaysRemember(true)
+                        .tokenValiditySeconds((int) STAY_LOGGED_IN.toSeconds()))
                 .logout(logout -> logout.logoutSuccessUrl("/login.html?logout"))
                 // A browser page that needs a login is redirected to the login page;
                 // an API call gets a plain 401 that the JavaScript can react to.

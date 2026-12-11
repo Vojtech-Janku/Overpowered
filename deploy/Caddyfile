@@ -1,0 +1,6 @@
+# Caddy gets a free HTTPS certificate for SITE_ADDRESS (from Let's Encrypt), renews it on its own,
+# sends http:// visitors to https://, and passes every request on to the app.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy app:8080
+}

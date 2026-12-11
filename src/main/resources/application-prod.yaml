@@ -1,0 +1,16 @@
+# The public server: the app behind Caddy, which ends HTTPS and passes the request on over plain
+# HTTP inside Docker. Turned on by SPRING_PROFILES_ACTIVE=prod in deploy/compose.prod.yaml.
+server:
+  # Trust Caddy's X-Forwarded-* headers, so the app knows the visitor came over HTTPS: redirects
+  # stay on https:// and the cookies get the Secure flag. Tomcat only trusts them from private
+  # addresses, which is where Caddy is inside the Docker network.
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
+        same-site: lax
+
+overpowered:
+  # No default: the app refuses to start without a key of its own (deploy/.env).
+  remember-me-key: ${REMEMBER_ME_KEY}
