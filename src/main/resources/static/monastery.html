@@ -199,6 +199,10 @@
         ariaLabel: t.wall,
         hidden: true,
       }, el("div", { className: "wall-corner" }, clock, stop));
+      // On <body>, not in the panel: the panel's backdrop blur would make a fixed child cover
+      // only the panel. A redraw of the page replaces the old wall instead of adding another.
+      document.querySelector("body > .wall")?.remove();
+      document.body.append(wall);
       const chosen = () => Number(durations.querySelector("input:checked").value);
       const show = (ms) => {
         const seconds = Math.ceil(ms / 1000);
@@ -234,8 +238,7 @@
       return el("section", { className: "panel" },
         el("h2", {}, t.wall),
         el("p", { className: "muted" }, t.wallIntro),
-        el("div", { className: "timer" }, durations, note, el("div", { className: "buttons" }, begin)),
-        wall);
+        el("div", { className: "timer" }, durations, note, el("div", { className: "buttons" }, begin)));
     }
 
     // ---- Past reflections ----
