@@ -68,7 +68,7 @@
             el("summary", {},
               el("h2", {}, t.slots[slot] ?? slot),
               el("small", {}, t.owned(items.filter((item) => item.owned).length, items.length))),
-            el("ul", { className: "items" }, items.map(itemRow)));
+            el("ul", { className: "items" }, items.map((item) => itemRow(item))));
           details.addEventListener("toggle", () => {
             if (details.open) openSlots.add(slot);
             else openSlots.delete(slot);

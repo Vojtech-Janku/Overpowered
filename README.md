@@ -11,9 +11,11 @@ together.
 with a plain-JavaScript frontend. About 150 automated tests run on every push.
 
 <p>
-  <img src="docs/screenshots/register.png" width="32%" alt="Registration: a username, a password and a class">
-  <img src="docs/screenshots/status.png" width="32%" alt="The status window: aura, stats and today's habits">
-  <img src="docs/screenshots/guild.png" width="32%" alt="The guild page: the weekly boss and the aura leaderboard">
+  <img src="docs/screenshots/dungeon.png" width="49%" alt="The Dungeon: today's mission, habits, quests and the guild's boss of the week">
+  <img src="docs/screenshots/aura-farm.png" width="49%" alt="The Aura Farm: the avatar with its aura, stats, flexes and the guild">
+  <img src="docs/screenshots/market.png" width="49%" alt="The Market: gear for the avatar, bought with gold">
+  <img src="docs/screenshots/monastery.png" width="49%" alt="The Monastery: a reflection after a fall, or breathing and meditation">
+  <img src="docs/screenshots/register.png" width="49%" alt="Registration: a username, a password and a class">
 </p>
 
 ## Run it

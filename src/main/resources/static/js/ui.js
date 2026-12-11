@@ -69,13 +69,16 @@ function renderPlaces(status) {
   const current = document.querySelector(".topbar").dataset.current;
   const links = PLACES
     .filter(([key]) => key !== "market" || status?.marketOpen || current === "market")
-    .map(([key, href, label]) => el("a", {
-      href,
-      ...(key === current ? { ariaCurrent: "page" } : {}),
-    }, copy.places[label],
-    key === "monastery" && status?.fallenDay
-      ? el("span", { className: "marker" }, el("span", { className: "sr-only" }, `, ${copy.places.fallen}`))
-      : null));
+    .map(([key, href, label]) => {
+      // After a fall the Monastery gets a dot, and its name says why. An aria-label, not hidden
+      // text: the dot is positioned, and Chrome would read a stray space before the comma.
+      const marked = key === "monastery" && Boolean(status?.fallenDay);
+      return el("a", {
+        href,
+        ...(key === current ? { ariaCurrent: "page" } : {}),
+        ...(marked ? { ariaLabel: `${copy.places[label]}, ${copy.places.fallen}` } : {}),
+      }, copy.places[label], marked ? el("span", { className: "marker", ariaHidden: "true" }) : null);
+    });
   document.querySelector(".topbar .places").replaceChildren(...links);
 }
 

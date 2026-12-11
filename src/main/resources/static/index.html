@@ -188,7 +188,8 @@
           el("a", { href: "/aura-farm.html#guild" }, t.findGuild)));
         return;
       }
-      const hits = [...raid.hits].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
+      // Newest first, compared as instants: the strings may carry different UTC offsets.
+      const hits = [...raid.hits].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5);
       box.replaceChildren(
         el("p", { className: "boss-name" }, raid.bossName, " ",
           t.raidStatus[raid.status] && el("span", { className: "raid-status" }, t.raidStatus[raid.status])),

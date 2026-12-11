@@ -1,0 +1,86 @@
+package io.github.vojtechjanku.overpowered.e2e;
+
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.AriaRole;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/**
+ * The Monastery: after a fall, a reflection wins some Aura back and fills a crack with gold;
+ * without one, breathing and meditation, of which the first of the day trains Tenacity.
+ */
+class MonasteryEndToEndTest extends EndToEndTest {
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Test
+    void aReflectionAfterAFallWinsAuraBack() {
+        String username = uniqueUsername("fallen");
+        Page page = register(username, "Fighter");
+        fellYesterday(username);
+        page.reload();
+
+        // The fall cost 5 Aura and left a crack; the top bar marks the Monastery.
+        assertThat(page.locator("[data-aura]")).hasText("-5");
+        Locator monastery = page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Monastery, a fall to reflect on"));
+        assertThat(monastery).isVisible();
+
+        goTo(page, "Monastery");
+        page.getByLabel("What happened?").fill("Worked late and went to bed without doing anything.");
+        page.getByLabel("What did you learn from it?").fill("Do the habits in the morning.");
+        page.getByLabel("Why are you doing this? Remind yourself of your goal.").fill("To be strong enough for the mountains.");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Finish the reflection")).click();
+
+        assertThat(toast(page)).hasText("The reflection is written. +3 Aura");
+        assertThat(page.locator("[data-aura]")).hasText("-2");
+        assertThat(page.locator(".places .marker")).hasCount(0);
+        assertThat(page.locator("#reflections")).containsText("Do the habits in the morning.");
+        // With the fall atoned, the Monastery offers its quiet practices instead.
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Breathing"))).isVisible();
+
+        // On the Aura Farm the crack is gilded.
+        goTo(page, "Aura Farm");
+        assertThat(page.locator(".avatar .crack.gilded")).hasCount(1);
+    }
+
+    /** The timers run on Playwright's fake clock: a minute and five minutes pass in an instant. */
+    @Test
+    void theFirstPracticeOfTheDayTrainsTenacityAndTheNextOneNothing() {
+        Page page = register(uniqueUsername("calm"), "Sorcerer");
+        page.clock().install();
+        page.navigate(url("/monastery.html"));
+        Locator breathing = page.locator("section").filter(new Locator.FilterOptions().setHasText("Breathing"));
+        Locator meditation = page.locator("section").filter(new Locator.FilterOptions().setHasText("Meditation"));
+
+        breathing.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
+        page.clock().runFor(1_000);
+        assertThat(breathing).containsText("Breathe in");
+        page.clock().runFor(60_000);
+        assertThat(breathing.locator(".practice-note")).hasText("Finished. +5 TEN");
+
+        meditation.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
+        page.clock().runFor(5 * 60_000 + 1_000);
+        assertThat(meditation.locator(".practice-note")).hasText("Finished.");
+    }
+
+    /** A fall is a MISSED_DAY Aura event for that day, as the daily reset writes it. */
+    private void fellYesterday(String username) {
+        LocalDate yesterday = LocalDate.now(ZoneId.of("Europe/Prague")).minusDays(1);
+        jdbc.sql("""
+                INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
+                SELECT id, 'AURA', -5, 'MISSED_DAY', :day, now() FROM app_user WHERE username = :username
+                """)
+                .param("day", yesterday)
+                .param("username", username)
+                .update();
+    }
+}

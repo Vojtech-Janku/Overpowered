@@ -1,6 +1,7 @@
 package io.github.vojtechjanku.overpowered.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.LIST;
 
 import com.microsoft.playwright.Page;
 
@@ -24,5 +25,20 @@ class ServiceWorkerEndToEndTest extends EndToEndTest {
         page.waitForFunction("async () => Boolean(await caches.match('/js/ui.js?after-the-missing-one'))");
         assertThat(page.evaluate("async () => Boolean(await caches.match('/js/missing.js'))"))
                 .isEqualTo(false);
+    }
+
+    /** Version 3 of the shell, with the places' art kept once it has been fetched. */
+    @Test
+    void theShellIsVersionThreeAndKeepsTheArt() {
+        Page page = newPlayerPage();
+        page.navigate(url("/login.html"));
+        page.waitForFunction("() => navigator.serviceWorker.controller !== null");
+
+        assertThat(page.evaluate("() => caches.keys()")).asInstanceOf(LIST).containsExactly("overpowered-shell-v3");
+        assertThat(page.evaluate("async () => Boolean(await caches.match('/js/avatar.js'))")).isEqualTo(true);
+
+        Object status = page.evaluate("() => fetch('/img/places/dungeon.jpg').then((res) => res.status)");
+        assertThat(status).isEqualTo(200);
+        page.waitForFunction("async () => Boolean(await caches.match('/img/places/dungeon.jpg'))");
     }
 }
