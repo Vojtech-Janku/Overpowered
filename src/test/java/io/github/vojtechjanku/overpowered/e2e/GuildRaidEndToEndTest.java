@@ -64,4 +64,27 @@ class GuildRaidEndToEndTest extends EndToEndTest {
         assertThat(board.filter(new Locator.FilterOptions().setHasText(aliceName))).hasCount(1);
         assertThat(board.filter(new Locator.FilterOptions().setHasText(bobName))).hasCount(1);
     }
+
+    /**
+     * navigator.clipboard exists only over HTTPS or on localhost, so a phone opening
+     * http://192.168.x.x:8080 doesn't have it. Removed here, because the test runs on localhost.
+     */
+    @Test
+    void theInviteCodeCanBeCopiedWithoutTheClipboardApi() {
+        Page page = registerAndStart(uniqueUsername("copy"), "Fighter");
+        page.addInitScript("Object.defineProperty(navigator, 'clipboard', { value: undefined })");
+        page.navigate(url("/guild.html"));
+        page.getByLabel("Guild name").fill("Copycats");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create")).click();
+        String code = page.locator(".invite code").textContent();
+
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Copy")).click();
+
+        assertThat(page.locator("[data-message]")).hasText("Copied.");
+        // Paste it somewhere: the only way to see what really is on the clipboard.
+        page.evaluate("() => { const box = document.createElement('input'); box.id = 'paste';"
+                + " document.body.append(box); box.focus(); }");
+        page.keyboard().press("ControlOrMeta+V");
+        assertThat(page.locator("#paste")).hasValue(code);
+    }
 }

@@ -22,7 +22,7 @@
     import { api } from "/js/api.js";
     import { showMessage } from "/js/auth.js";
     import { copy } from "/js/copy.js";
-    import { bar, el, messageFor, mountNav } from "/js/ui.js";
+    import { bar, copyTextOf, el, messageFor, mountNav } from "/js/ui.js";
 
     const t = copy.guild;
     const content = document.getElementById("content");
@@ -78,17 +78,18 @@
       document.getElementById("title").textContent = guild.name;
       document.getElementById("subtitle").textContent = t.members(guild.memberCount);
 
+      const inviteCode = el("code", {}, guild.inviteCode);
       const copyButton = el("button", {
         type: "button",
         className: "link",
         onclick: async () => {
-          await navigator.clipboard.writeText(guild.inviteCode);
-          showMessage(t.copied, "ok");
+          if (await copyTextOf(inviteCode)) showMessage(t.copied, "ok");
+          else showMessage(t.copyFailed, "error");
         },
       }, t.copyCode);
 
       content.replaceChildren(
-        el("p", { className: "invite" }, t.inviteCode, ": ", el("code", {}, guild.inviteCode), " ", copyButton),
+        el("p", { className: "invite" }, t.inviteCode, ": ", inviteCode, " ", copyButton),
 
         el("section", {}, el("h2", {}, t.raid),
           el("p", {}, el("strong", {}, raid.bossName), " ",
