@@ -87,16 +87,15 @@
       const button = logForm.querySelector("button");
       button.disabled = true;
       try {
-        const { status } = await api.postWithStatus("/api/activities", {
+        const { status, body } = await api.postWithStatus("/api/activities", {
           activityTypeCode: logForm.elements.activityTypeCode.value,
           amount: Number(logForm.elements.amount.value),
           clientRequestId: requestId,
         });
         requestId = newRequestId();
         logForm.elements.amount.value = "";
-        showMessage(status === 201 ? t.log.logged : t.log.alreadyLogged, "ok");
-        // XP, levels, a matching habit and the raid HP may all have changed.
-        render(await api.get("/api/me/status"));
+        showMessage(status === 201 ? t.log.logged : alreadyLogged(body), "ok");
+        await refreshAfterSave();
       } catch (error) {
         // Keep requestId: a retry of this same submission must not count twice.
         // An ApiError is a real answer (400 over the day cap, ...); anything else is fetch()
@@ -106,6 +105,26 @@
         button.disabled = false;
       }
     });
+
+    // The server kept the first attempt. Name it, because the player may have edited the form
+    // between the two: an 8 typed over a lost 5 was not saved.
+    function alreadyLogged(activity) {
+      const type = [...logForm.elements.activityTypeCode.options]
+        .find((option) => option.value === activity.activityTypeCode);
+      return t.log.alreadyLogged(type?.text ?? activity.activityTypeCode, activity.amount,
+        units[activity.activityTypeCode]);
+    }
+
+    // XP, levels, a matching habit and the raid HP may all have changed. A failure here is not
+    // the submission's: that one is saved and its id used up, so pressing Log again would count
+    // a second time. Hence its own message, never "connection lost, press Log again".
+    async function refreshAfterSave() {
+      try {
+        render(await api.get("/api/me/status"));
+      } catch {
+        showMessage(t.log.outOfDate, "error");
+      }
+    }
 
     // Draws exactly what the server says. The page never computes XP, levels or aura itself:
     // after a tap it asks for the status again (story 4: the server is the authority).

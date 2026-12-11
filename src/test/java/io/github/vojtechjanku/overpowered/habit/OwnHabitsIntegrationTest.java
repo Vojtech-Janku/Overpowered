@@ -27,7 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * A player's own habits (step 11): create, list, switch on and off. V1.1 seeds the types used
+ * A player's own habits: create, list, switch on and off. V1.1 seeds the types used
  * here: STUDY (min), RUN (km), WRITE_A_POEM (times). The day caps are 480 min and 50 km.
  */
 @SpringBootTest
@@ -160,6 +160,24 @@ class OwnHabitsIntegrationTest {
         setActive(player, habitId, true).andExpect(status().isOk());
         habitService.generateFor(userId, LocalDate.now().plusDays(2));
         assertThat(countInstances(habitId)).isEqualTo(2);
+    }
+
+    @Test
+    void switchingBackOnPutsTheHabitOnTodaysList() throws Exception {
+        var player = newPlayer();
+        long habitId = createAndGetId(player, "Run", "RUN", "3");
+        setActive(player, habitId, false).andExpect(status().isOk());
+        // As if it had been switched off before today: yesterday's instance is its last one.
+        jdbc.sql("UPDATE habit_instance SET period_start = period_start - 1 WHERE habit_id = :habitId")
+                .param("habitId", habitId)
+                .update();
+
+        setActive(player, habitId, true).andExpect(status().isOk());
+
+        mvc.perform(get("/api/habits").session(player))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Run"))
+                .andExpect(jsonPath("$[0].status").value("OPEN"));
     }
 
     @Test

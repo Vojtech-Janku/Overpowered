@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Overkill (step 13): an activity that completes a habit with at least twice its threshold earns
+ * Overkill: an activity that completes a habit with at least twice its threshold earns
  * aura, once per activity. Runs stay under the 50 km day cap. OVERKILL_AURA is 3.
  */
 @SpringBootTest

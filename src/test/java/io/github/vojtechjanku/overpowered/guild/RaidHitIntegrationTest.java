@@ -26,11 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Step 6: every activity of a guild member hits the guild's raid with its XP as damage. A run
+ * Every activity of a guild member hits the guild's raid with its XP as damage. A run
  * pays 10 VIT + 5 STR per km, so 5 km is 75 damage and a 3 km tap is 45.
- *
- * <p>The tests that need the hit itself are disabled until step 7 (RaidService.hit) is written;
- * they are its acceptance tests. The enabled ones hold already and must keep holding.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -52,7 +49,7 @@ class RaidHitIntegrationTest {
                 """).update();
     }
 
-    // --- Hold already --------------------------------------------------------------------------
+    // --- The activity is saved ----------------------------------------------------------------
 
     @Test
     void aPlayerWithoutAGuildLogsNormally() throws Exception {
@@ -86,7 +83,7 @@ class RaidHitIntegrationTest {
         assertThat(hitCount(guildId)).isZero();
     }
 
-    // --- Need step 7 ---------------------------------------------------------------------------
+    // --- A hit ---------------------------------------------------------------------------------
 
     @Test
     void aMembersActivityHitsTheRaidWithItsXpAsDamage() throws Exception {

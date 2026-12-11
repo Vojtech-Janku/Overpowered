@@ -4,7 +4,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Who am I. Day 2 grows this into GET /api/me/status (levels, quests, streak, raid). */
+/** Who am I. The levels, habits and raid are in GET /api/me/status. */
 @RestController
 class MeController {
 

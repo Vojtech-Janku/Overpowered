@@ -29,7 +29,7 @@ import org.springframework.context.annotation.Import;
  *
  * <p>Locators go by role and label ("the button called Start"), not by CSS, so a markup change
  * doesn't break a test but an inaccessible page does. Button and label texts are the ones in
- * {@code static/js/copy.js}; the tone pass changes them there and here together.
+ * {@code static/js/copy.js}; change them there and here together.
  */
 @Tag("e2e")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)

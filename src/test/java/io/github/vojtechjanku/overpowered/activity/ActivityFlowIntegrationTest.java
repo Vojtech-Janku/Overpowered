@@ -165,7 +165,7 @@ class ActivityFlowIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
-    // --- The day cap (day 3, step 11) ----------------------------------------------------------
+    // --- The day cap ---------------------------------------------------------------------------
 
     @Test
     void theDayCapCountsEverythingLoggedToday() throws Exception {

@@ -54,6 +54,21 @@ export function bar(value, max, label) {
 }
 
 /**
+ * Copies {@code node}'s text; resolves to whether it worked. navigator.clipboard exists only
+ * over HTTPS or on localhost (and may be refused), so without it this selects the text and uses
+ * the old copy command. If that fails too, the text is left selected for the player.
+ */
+export async function copyTextOf(node) {
+  try {
+    await navigator.clipboard.writeText(node.textContent);
+    return true;
+  } catch {
+    getSelection().selectAllChildren(node);
+    return document.execCommand("copy");
+  }
+}
+
+/**
  * Fills every [data-copy="key"] element inside {@code root} with copy[section][key], so the
  * HTML holds structure and copy.js holds the words. Put the attribute on a <span> inside a
  * <label>, never on the label itself: textContent would wipe the input inside it.

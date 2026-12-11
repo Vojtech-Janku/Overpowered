@@ -33,7 +33,7 @@ public class GuildService {
     public record LeaderboardEntry(long rank, String displayName, String classCode, long aura) { }
 
     /**
-     * Step 10: the guild's members ranked by total aura, all time, including aura earned before
+     * The guild's members ranked by total aura, all time, including aura earned before
      * joining (it's the player's, not the guild's). Members only, 404 otherwise.
      * <ul>
      *   <li>LEFT JOIN and COALESCE: a member without any aura yet is on the board with 0.</li>

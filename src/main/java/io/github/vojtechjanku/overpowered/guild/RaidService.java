@@ -18,7 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The weekly raid: one boss per guild per week, created lazily the first time anyone needs it.
- * Read and written with SQL, not JPA: the hit (step 7) is a single atomic UPDATE, and an entity
+ * Read and written with SQL, not JPA: the hit is a single atomic UPDATE, and an entity
  * would only be a stale copy of a row that other transactions keep changing.
  */
 @Service
@@ -29,7 +29,6 @@ public class RaidService {
     private final Clock clock;
 
     private static final LocalDate BOSS_SEED_DATE = LocalDate.of(2026, 11, 30);
-    /** Placeholder, the owner's to tune. */
     private static final int KILLING_BLOW_AURA = 20;  
 
     public RaidService(GuildMemberRepository members, JdbcClient jdbc, Clock clock) {
@@ -85,7 +84,7 @@ public class RaidService {
     }
 
     /**
-     * Step 6: called at the end of {@code ActivityService.log}, inside its transaction
+     * Called at the end of {@code ActivityService.log}, inside its transaction
      * ({@code REQUIRED} joins it). No guild, or an activity that paid no XP, means no hit: the
      * {@code damage > 0} check on raid_hit would reject a zero hit anyway.
      */
@@ -152,7 +151,7 @@ public class RaidService {
     }
 
     /**
-     * Step 9: raids of past weeks that nobody finished escape. One statement for every guild, and
+     * Raids of past weeks that nobody finished escape. One statement for every guild, and
      * idempotent: a second run finds nothing ACTIVE in the past, so the job may run every hour.
      * Defeated raids were closed by their killing blow. A hit can't reach an escaped raid, because
      * currentRaid always picks this week's.
@@ -166,7 +165,7 @@ public class RaidService {
                 .update();
     }
 
-    /** Step 11: this week's raid for the status window, or empty without a guild. */
+    /** This week's raid for the status window, or empty without a guild. */
     @Transactional
     public Optional<RaidSummary> summaryFor(long userId) {
         return members.findById(userId).map(m -> {
