@@ -93,7 +93,8 @@ the first to commit, and then finds its activity.
   [`ActivityFlowIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/activity/ActivityFlowIntegrationTest.java),
   and hits the boss once in
   [`RaidHitIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/guild/RaidHitIntegrationTest.java).
-- In progress: a test of identical requests racing in parallel.
+  Eight identical requests at once still create one activity in
+  [`ActivityRaceIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/activity/ActivityRaceIntegrationTest.java).
 
 ### 2. Atomic raid damage
 
@@ -129,7 +130,8 @@ harmless, so the job can run every 15 minutes. Time comes from an injected `Cloc
   [`HabitFlowIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/habit/HabitFlowIntegrationTest.java),
   streaks in
   [`StreakIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/habit/StreakIntegrationTest.java).
-- In progress: tests with fixed clocks around midnight in two time zones.
+  [`DailyResetIntegrationTest`](src/test/java/io/github/vojtechjanku/overpowered/habit/DailyResetIntegrationTest.java) moves the clock past
+  midnight in Prague while it is still evening in New York, and runs the job twice.
 
 ### 4. Server-authoritative XP
 
@@ -223,5 +225,4 @@ flowchart TB
 
 ## Roadmap
 
-- The two open tests above: the parallel retry (story 1) and the midnight clocks (story 3).
-- Later: one-time quests, weekly habits, and guild notifications.
+- One-time quests, weekly habits, and guild notifications.

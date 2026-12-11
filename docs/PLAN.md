@@ -13,7 +13,10 @@ habits on/off and your own, the guild page with the raid and leaderboard), `copy
 installable PWA, and the 60-second and guild Playwright tests, green on CI. Built by Claude to
 ship the MVP fast; what to study is under "Study later" in day-6.md. Left for later: the tone
 pass writing (step 10, placeholder wording for now) and the owner tasks under "Your tasks" in
-day-6.md. **Pivoted on 2026-11-14** from "The System" to Overpowered;
+day-6.md; day 7 built (2026-12-11), steps 2 to 11: tests for all four stories, including the ones
+left for later above (the retry race, the raid concurrency, the midnight clocks), the index on
+`xp_event` with its before and after, the demo player, Swagger UI, and the README. Left: the
+fresh-clone check and the merge (step 12). **Pivoted on 2026-11-14** from "The System" to Overpowered;
 the code and the GitHub repository are renamed. Once the project is
 built, add it to `Projects` in the owner's profile, not before.
 
