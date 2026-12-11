@@ -1,8 +1,5 @@
-// Every player-facing string of the pages lives here (PLAN.md: seed rows and copy.js only),
-// so the tone can be edited without touching any logic.
-//
-// PLACEHOLDER WORDING: plain and neutral on purpose. The narrator's voice is the owner's to
-// write in the day-6 tone pass (step 10). The login and register lines are the day-1 ones.
+// Every player-facing string of the pages lives here, so the tone can be edited without
+// touching any logic.
 //
 // `errors` maps an HTTP status to the page's own line for it. A status without a line shows
 // the server's problem detail instead (see messageFor in ui.js).
@@ -70,7 +67,9 @@ export const copy = {
       button: "Log",
       logged: "Logged.",
       // 200 instead of 201: the server already had this submission (a retry). Not an error.
-      alreadyLogged: "Already logged.",
+      alreadyLogged: (type, amount, unit) => `Already logged: ${type}, ${amount} ${unit}.`,
+      // Saved, but the status could not be loaded again afterwards. Not safe to resend.
+      outOfDate: "Saved, but this page is out of date. Reload it.",
       // fetch() failed without any answer: the server may or may not have it. Safe to resend.
       connectionLost: "Connection lost. Press Log again: it won't count twice.",
     },
@@ -107,6 +106,7 @@ export const copy = {
     inviteCode: "Invite code",
     copyCode: "Copy",
     copied: "Copied.",
+    copyFailed: "Could not copy. The code is selected, so copy it by hand.",
     members: (n) => `${n} member${n === 1 ? "" : "s"}`,
     raid: "This week's boss",
     hits: "Hits",
