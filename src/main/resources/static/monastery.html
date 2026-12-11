@@ -56,6 +56,22 @@
       const field = (name, label, maxLength, rows) => el("label", {}, label,
         el("textarea", { name, required: true, maxLength, rows }));
       const button = el("button", { type: "submit" }, t.submit);
+      // Skipping wins nothing back; it only stops the Monastery asking about this fall.
+      const skip = el("button", {
+        type: "button",
+        className: "ghost",
+        onclick: async () => {
+          button.disabled = skip.disabled = true;
+          try {
+            await api.post("/api/monastery/skips", { fallDay: monastery.fallenDay });
+            toast(t.skipped);
+            await Promise.allSettled([load(), refreshHeader()]);
+          } catch (error) {
+            toast(messageFor(error, t.errors), "error");
+            button.disabled = skip.disabled = false;
+          }
+        },
+      }, t.skip);
       const form = el("form", {
         className: "reflection",
         onsubmit: async (event) => {
@@ -69,14 +85,14 @@
               return;
             }
           }
-          button.disabled = true;
+          button.disabled = skip.disabled = true;
           try {
             const { reward } = await api.post("/api/monastery/reflections", body);
             toast(`${t.reflected} ${rewardText(reward)}`);
             await Promise.allSettled([load(), refreshHeader()]);
           } catch (error) {
             toast(messageFor(error, t.errors), "error");
-            button.disabled = false;
+            button.disabled = skip.disabled = false;
           }
         },
       },
@@ -84,7 +100,8 @@
       field("lesson", t.lesson, 1000, 5),
       field("reminder", t.reminder, 500, 3),
       el("p", { className: "note" }, t.auraBack(monastery.auraBack)),
-      button);
+      button,
+      skip);
       return el("section", { className: "panel" }, el("h2", {}, t.reflection), form);
     }
 

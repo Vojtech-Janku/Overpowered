@@ -22,8 +22,9 @@ import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
 /**
  * The quiet place after a fall. A fall is a MISSED_DAY Aura event; a reflection on it within the
- * window wins some Aura back as an ATONEMENT event with the same day, once per fall. Without a
- * fall to atone for, the Monastery offers breathing and staring into a wall.
+ * window wins some Aura back as an ATONEMENT event with the same day, once per fall. The player
+ * may skip the reflection instead, which wins nothing back. Without a fall to reflect on, the
+ * Monastery offers breathing and staring into a wall.
  */
 @Service
 public class MonasteryService {
@@ -89,8 +90,8 @@ public class MonasteryService {
     }
 
     /**
-     * The latest fall the player can still atone for: within the window, and without an
-     * ATONEMENT event for the same day. Empty when there is none.
+     * The latest fall the player can still atone for: within the window, without an ATONEMENT
+     * event for the same day, and not skipped. Empty when there is none.
      */
     @Transactional(readOnly = true)
     public Optional<LocalDate> fallenDay(long userId, LocalDate today) {
@@ -101,6 +102,8 @@ public class MonasteryService {
                   AND NOT EXISTS (SELECT 1 FROM xp_event atonement
                                   WHERE atonement.user_id = fall.user_id AND atonement.source = 'ATONEMENT'
                                     AND atonement.period_start = fall.period_start)
+                  AND NOT EXISTS (SELECT 1 FROM skipped_fall skipped
+                                  WHERE skipped.user_id = fall.user_id AND skipped.fall_day = fall.period_start)
                 ORDER BY fall.period_start DESC
                 LIMIT 1
                 """)
@@ -118,11 +121,7 @@ public class MonasteryService {
     @Transactional
     public ReflectionResult reflect(long userId, LocalDate fallDay, String lesson, String reminder) {
         playerLock.lock(userId);
-        LocalDate today = users.findById(userId).orElseThrow().today(clock);
-        if (!isUnatonedFallInWindow(userId, fallDay, today)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "%s is not a fall you can still atone for".formatted(fallDay));
-        }
+        requireOpenFall(userId, fallDay);
         OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
         ReflectionView reflection = jdbc.sql("""
                 INSERT INTO reflection (user_id, fall_day, lesson, reminder, created_at)
@@ -149,6 +148,22 @@ public class MonasteryService {
     }
 
     /**
+     * Skips the reflection on a fall: no Aura back, the crack stays, and the Monastery stops
+     * asking about it. Under the player's lock for the same reason as {@link #reflect}; the
+     * primary key on skipped_fall is the backstop.
+     */
+    @Transactional
+    public void skip(long userId, LocalDate fallDay) {
+        playerLock.lock(userId);
+        requireOpenFall(userId, fallDay);
+        jdbc.sql("INSERT INTO skipped_fall (user_id, fall_day, created_at) VALUES (:userId, :fallDay, :now)")
+                .param("userId", userId)
+                .param("fallDay", fallDay)
+                .param("now", clock.instant().atOffset(ZoneOffset.UTC))
+                .update();
+    }
+
+    /**
      * A practice: breathing, or staring into a wall. Only the first of the player's day is recorded and
      * pays; the activity service recognises every later one as a repeat of it.
      */
@@ -160,7 +175,16 @@ public class MonasteryService {
         return result.created() ? new PracticeResult(true, result.reward()) : new PracticeResult(false, Reward.NOTHING);
     }
 
-    private boolean isUnatonedFallInWindow(long userId, LocalDate fallDay, LocalDate today) {
+    /** 409 unless {@code fallDay} is a fall within the window, neither atoned for nor skipped. */
+    private void requireOpenFall(long userId, LocalDate fallDay) {
+        LocalDate today = users.findById(userId).orElseThrow().today(clock);
+        if (!isOpenFall(userId, fallDay, today)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "%s is not a fall you can still reflect on".formatted(fallDay));
+        }
+    }
+
+    private boolean isOpenFall(long userId, LocalDate fallDay, LocalDate today) {
         if (fallDay.isBefore(today.minusDays(Rewards.ATONEMENT_WINDOW_DAYS))) {
             return false;
         }
@@ -169,6 +193,7 @@ public class MonasteryService {
                                WHERE user_id = :userId AND source = 'MISSED_DAY' AND period_start = :fallDay)
                    AND NOT EXISTS (SELECT 1 FROM xp_event
                                    WHERE user_id = :userId AND source = 'ATONEMENT' AND period_start = :fallDay)
+                   AND NOT EXISTS (SELECT 1 FROM skipped_fall WHERE user_id = :userId AND fall_day = :fallDay)
                 """)
                 .param("userId", userId)
                 .param("fallDay", fallDay)

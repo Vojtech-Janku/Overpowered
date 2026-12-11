@@ -1,6 +1,7 @@
 package io.github.vojtechjanku.overpowered.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -14,8 +15,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The Monastery: after a fall, a reflection wins some Aura back and fills a crack with gold;
- * without one, breathing and staring into a wall, of which the first of the day trains Tenacity.
+ * The Monastery: after a fall, a reflection wins some Aura back and fills a crack with gold, or
+ * the player skips it for nothing; without a fall, breathing and staring into a wall, of which the
+ * first of the day trains Tenacity.
  */
 class MonasteryEndToEndTest extends EndToEndTest {
 
@@ -39,7 +41,7 @@ class MonasteryEndToEndTest extends EndToEndTest {
         assertThat(page.locator("form.reflection textarea")).hasCount(2);
         page.getByLabel("What happened, and what do you take from it?")
                 .fill("Worked late and went to bed without doing anything. Do the habits in the morning.");
-        page.getByLabel("Why are you doing this? Remind yourself of your goal.").fill("To be strong enough for the mountains.");
+        page.getByLabel("What are you working for?").fill("To be strong enough for the mountains.");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Finish the reflection")).click();
 
         assertThat(toast(page)).hasText("The reflection is written. +3 Aura");
@@ -52,6 +54,29 @@ class MonasteryEndToEndTest extends EndToEndTest {
         // On the Aura Farm the crack is gilded.
         goTo(page, "Aura Farm");
         assertThat(page.locator(".avatar .crack.gilded")).hasCount(1);
+    }
+
+    @Test
+    void aReflectionCanBeSkippedForNoAura() {
+        String username = uniqueUsername("skipper");
+        Page page = register(username, "Bard");
+        fellYesterday(username);
+        page.navigate(url("/monastery.html"));
+
+        assertThat(page.locator("form.reflection")).containsText("Skipping it returns none.");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Skip the reflection")).click();
+
+        assertThat(toast(page)).hasText("Skipped. The crack stays.");
+        assertThat(page.locator("[data-aura]")).hasText("-5");
+        assertThat(page.locator(".places .marker")).hasCount(0);
+        assertThat(page.locator("form.reflection")).hasCount(0);
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Breathing"))).isVisible();
+        assertThat(page.locator("#reflections")).containsText("No reflections yet.");
+
+        // The crack stays plain, without gold.
+        goTo(page, "Aura Farm");
+        assertThat(page.locator(".avatar .crack")).hasCount(1);
+        assertThat(page.locator(".avatar .crack.gilded")).hasCount(0);
     }
 
     /** The timers run on Playwright's fake clock: a minute and five minutes pass in an instant. */
@@ -73,6 +98,9 @@ class MonasteryEndToEndTest extends EndToEndTest {
         // The wall covers the page while it runs; Stop leaves it without counting anything.
         wallPanel.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
         assertThat(wall).isVisible();
+        // The whole screen, not only the panel it was started from.
+        assertEquals(page.viewportSize().width, wall.boundingBox().width, 1);
+        assertEquals(page.viewportSize().height, wall.boundingBox().height, 1);
         wall.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Stop")).click();
         assertThat(wall).isHidden();
 

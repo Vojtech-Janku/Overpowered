@@ -27,8 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * The Monastery: a fall can be atoned for with a reflection within a week, once, and the first
- * practice of the day pays a little Tenacity.
+ * The Monastery: a fall can be atoned for with a reflection within a week, once, or skipped for
+ * nothing, and the first practice of the day pays a little Tenacity.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -150,6 +150,61 @@ class MonasteryIntegrationTest {
                 .andExpect(status().isCreated());
     }
 
+    // --- Skipping a reflection -----------------------------------------------------------------
+
+    @Test
+    void aSkippedFallWinsNothingBackAndIsNoLongerAskedAbout() throws Exception {
+        var player = players.register("BARD");
+        LocalDate fallDay = today.minusDays(2);
+        fall(player, fallDay);
+
+        skip(player, fallDay).andExpect(status().isNoContent());
+
+        assertThat(players.totalXp(player, "AURA")).isEqualTo(-5);
+        mvc.perform(get("/api/monastery").session(player.session()))
+                .andExpect(jsonPath("$.fallenDay").doesNotExist())
+                .andExpect(jsonPath("$.reflections.length()").value(0));
+        // The crack stays without gold.
+        mvc.perform(get("/api/me/status").session(player.session()))
+                .andExpect(jsonPath("$.cracks").value(1))
+                .andExpect(jsonPath("$.gilded").value(0))
+                .andExpect(jsonPath("$.fallenDay").doesNotExist());
+        // Skipped is final: no reflection afterwards, and no second skip.
+        reflect(player, fallDay).andExpect(status().isConflict());
+        skip(player, fallDay).andExpect(status().isConflict());
+        assertThat(players.totalXp(player, "AURA")).isEqualTo(-5);
+    }
+
+    @Test
+    void skippingTheLatestFallLeavesAnOlderOpenOneToReflectOn() throws Exception {
+        var player = players.register("BARD");
+        fall(player, today.minusDays(5));
+        fall(player, today.minusDays(1));
+
+        skip(player, today.minusDays(1)).andExpect(status().isNoContent());
+
+        fallenDay(player).andExpect(jsonPath("$.fallenDay").value(today.minusDays(5).toString()));
+        reflect(player, today.minusDays(5)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void onlyAnOpenFallCanBeSkipped() throws Exception {
+        var player = players.register("BARD");
+        fall(player, today.minusDays(8));
+        fall(player, today.minusDays(3));
+        reflect(player, today.minusDays(3)).andExpect(status().isCreated());
+
+        // Not a fall, too old, and already reflected on.
+        skip(player, today.minusDays(1)).andExpect(status().isConflict());
+        skip(player, today.minusDays(8)).andExpect(status().isConflict());
+        skip(player, today.minusDays(3)).andExpect(status().isConflict());
+
+        assertThat(jdbc.sql("SELECT count(*) FROM skipped_fall WHERE user_id = :userId")
+                .param("userId", player.id())
+                .query(Long.class)
+                .single()).isZero();
+    }
+
     // --- Practice -----------------------------------------------------------------------------
 
     @Test
@@ -201,6 +256,12 @@ class MonasteryIntegrationTest {
     @Test
     void theMonasteryNeedsALogin() throws Exception {
         mvc.perform(get("/api/monastery")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/monastery/skips").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fallDay": "%s"}
+                                """.formatted(today.minusDays(1))))
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/monastery/practice").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -229,6 +290,14 @@ class MonasteryIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"fallDay": "%s", "lesson": "Do it in the morning.", "reminder": "Why I started."}
+                        """.formatted(fallDay)));
+    }
+
+    private ResultActions skip(Player player, LocalDate fallDay) throws Exception {
+        return mvc.perform(post("/api/monastery/skips").session(player.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"fallDay": "%s"}
                         """.formatted(fallDay)));
     }
 

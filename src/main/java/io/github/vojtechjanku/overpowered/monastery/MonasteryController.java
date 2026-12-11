@@ -45,6 +45,13 @@ public class MonasteryController {
         return service.reflect(me.id(), request.fallDay(), request.lesson(), request.reminder());
     }
 
+    /** Skips the reflection on a fall, for no Aura. The same 409s as a reflection. */
+    @PostMapping("/api/monastery/skips")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void skip(@Valid @RequestBody SkipRequest request, @AuthenticationPrincipal AppUserPrincipal me) {
+        service.skip(me.id(), request.fallDay());
+    }
+
     @PostMapping("/api/monastery/practice")
     public PracticeResult practice(@Valid @RequestBody PracticeRequest request,
                                    @AuthenticationPrincipal AppUserPrincipal me) {
@@ -55,6 +62,8 @@ public class MonasteryController {
     record ReflectionRequest(@NotNull LocalDate fallDay,
                              @NotBlank @Size(max = 1000) String lesson,
                              @NotBlank @Size(max = 500) String reminder) { }
+
+    record SkipRequest(@NotNull LocalDate fallDay) { }
 
     record PracticeRequest(@NotNull PracticeKind kind, @NotNull @Min(1) @Max(60) Integer minutes) { }
 }
