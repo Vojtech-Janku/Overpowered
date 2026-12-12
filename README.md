@@ -1,6 +1,6 @@
 # Overpowered
 
-currently running at overpoweredapp.duckdns.org, try it out!
+currently running at <https://overpoweredapp.duckdns.org>, try it out!
 
 [![CI](https://github.com/Vojtech-Janku/Overpowered/actions/workflows/ci.yml/badge.svg)](https://github.com/Vojtech-Janku/Overpowered/actions/workflows/ci.yml)
 
