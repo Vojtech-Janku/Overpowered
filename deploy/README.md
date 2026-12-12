@@ -62,9 +62,12 @@ Oracle blocks web traffic in two places, and both must let ports 80 and 443 thro
 ```bash
 sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 docker-buildx git
 sudo usermod -aG docker ubuntu   # then log out and back in, so `docker` works without sudo
-git clone https://github.com/Vojtech-Janku/Overpowered.git
+git clone --branch spec_rebuild https://github.com/Vojtech-Janku/Overpowered.git
 cd Overpowered
 ```
+
+The server runs the `spec_rebuild` branch. An update brings in whatever was last pushed to that
+branch. To run a different branch later: `git switch <branch>`, then the update in step 9.
 
 Ubuntu installs its security updates on its own. Reboot now and then with `sudo reboot`; Docker
 starts the app again by itself.
@@ -119,6 +122,8 @@ scp -i <key file> 'ubuntu@<public IP>:overpowered-backups/*.dump' .
 The restore command is at the top of `backup.sh`.
 
 ## 9. Updating
+
+`git pull` fetches the latest commits of the branch the server is on, `spec_rebuild`.
 
 ```bash
 cd ~/Overpowered
