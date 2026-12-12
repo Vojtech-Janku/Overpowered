@@ -1,5 +1,6 @@
 package io.github.vojtechjanku.overpowered.user;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
@@ -17,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import jakarta.servlet.http.Cookie;
+
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
@@ -50,6 +53,36 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.username").value("ada"))
                 .andExpect(jsonPath("$.displayName").value("Ada L."))
                 .andExpect(jsonPath("$.timezone").value("Europe/Prague"));
+    }
+
+    @Test
+    void aLoginIsRememberedForThirtyDaysWithoutTheSession() throws Exception {
+        register("hedy", "correct horse", "Hedy", "UTC").andExpect(status().isCreated());
+
+        Cookie rememberMe = mvc.perform(formLogin("/login").user("hedy").password("correct horse"))
+                .andExpect(authenticated())
+                .andReturn().getResponse().getCookie("remember-me");
+        assertThat(rememberMe).isNotNull();
+        assertThat(rememberMe.getMaxAge()).isEqualTo(30 * 24 * 60 * 60);
+
+        // A new request with the cookie alone, as after a server restart: still logged in.
+        mvc.perform(get("/api/me").cookie(rememberMe))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("hedy"));
+    }
+
+    @Test
+    void logoutForgetsTheRememberedLogin() throws Exception {
+        register("joan", "correct horse", "Joan", "UTC").andExpect(status().isCreated());
+        var login = mvc.perform(formLogin("/login").user("joan").password("correct horse")).andReturn();
+        var session = (MockHttpSession) login.getRequest().getSession(false);
+
+        Cookie cleared = mvc.perform(post("/logout").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/login.html?logout"))
+                .andReturn().getResponse().getCookie("remember-me");
+
+        assertThat(cleared).isNotNull();
+        assertThat(cleared.getMaxAge()).isZero();
     }
 
     @Test

@@ -31,6 +31,10 @@ Open <http://localhost:8080> and log in as **`demo`** with the password **`demo1
 with ten days of history, a guild, and today's habits left for you to check off. Or register
 your own player.
 
+To put it online for real players, see [deploy/README.md](deploy/README.md). It covers one small
+server running Postgres, the app and Caddy for HTTPS, without the demo player, with a login that
+lasts 30 days, and with nightly backups.
+
 ## What it does
 
 - **Zero setup.** You type a username and a password and pick a class. The class comes with

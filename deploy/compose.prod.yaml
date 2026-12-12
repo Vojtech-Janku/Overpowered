@@ -1,0 +1,61 @@
+# The public server: Postgres, the app and Caddy (HTTPS) on one machine.
+#   cp deploy/.env.example deploy/.env    # then fill it in
+#   docker compose -f deploy/compose.prod.yaml up -d --build
+# Step by step, from an empty server: deploy/README.md.
+# Its own project name, so it never shares a database volume with the local compose.yaml.
+name: overpowered-prod
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?fill in deploy/.env}
+      POSTGRES_USER: ${POSTGRES_USER:?fill in deploy/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?fill in deploy/.env}
+    volumes:
+      # Postgres 18 images keep their data under /var/lib/postgresql/<version>/, so mount the parent.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # No published port: only the app reaches the database, over Docker's own network.
+
+  app:
+    build: ..
+    restart: unless-stopped
+    environment:
+      # Production settings (application-prod.yaml), and no demo player.
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      REMEMBER_ME_KEY: ${REMEMBER_ME_KEY:?fill in deploy/.env}
+    depends_on:
+      db:
+        condition: service_healthy
+    # No published port either: visitors come in through Caddy.
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?fill in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The HTTPS certificates. Keeping them avoids asking Let's Encrypt again on every restart.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

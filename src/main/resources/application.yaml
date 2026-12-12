@@ -26,6 +26,10 @@ server:
   mime-mappings:
     webmanifest: application/manifest+json
 
+overpowered:
+  # Signs the remember-me cookie. Fine for running it locally; the prod profile requires its own.
+  remember-me-key: local-development-only
+
 management:
   endpoints:
     web:
