@@ -1,5 +1,7 @@
 # Overpowered
 
+currently running at overpoweredapp.duckdns.org, try it out!
+
 [![CI](https://github.com/Vojtech-Janku/Overpowered/actions/workflows/ci.yml/badge.svg)](https://github.com/Vojtech-Janku/Overpowered/actions/workflows/ci.yml)
 
 A real-life RPG habit tracker you can start using in under a minute. Register with a username
