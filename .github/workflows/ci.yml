@@ -22,4 +22,16 @@ jobs:
       # Chromium's system libraries with apt (see build.gradle.kts).
       - run: ./gradlew build
 
-      - run: docker build -t overpowered .
+      # Builds the image the server uses, from source. Inside the build Gradle downloads every
+      # library again, and Maven Central sometimes answers GitHub's shared runners with
+      # "429 Too Many Requests"; a later attempt usually gets through.
+      - name: Build the Docker image
+        run: |
+          for attempt in 1 2 3; do
+            docker build -t overpowered . && exit 0
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Docker build attempt $attempt failed, trying again in 2 minutes"
+              sleep 120
+            fi
+          done
+          exit 1

@@ -96,7 +96,11 @@ docker compose -f deploy/compose.prod.yaml up -d --build
 docker compose -f deploy/compose.prod.yaml logs -f app   # Ctrl+C to stop watching
 ```
 
-The first build takes a few minutes. When the log says `Started OverpoweredApplication`, open
+The first build takes a few minutes. If it stops with `429 Too Many Requests`, the server the
+Java libraries come from (Maven Central) is turning away downloads for a while: wait a few
+minutes and run the same command again.
+
+When the log says `Started OverpoweredApplication`, open
 `https://<your address>` and register. If the certificate is not ready yet, Caddy explains why in
 `docker compose -f deploy/compose.prod.yaml logs caddy`. The cause is usually a closed port 80 or
 an address that doesn't point at the server yet.
