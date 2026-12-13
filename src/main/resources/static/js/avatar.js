@@ -93,8 +93,9 @@ const between = (rand, lo, hi) => Math.round((lo + rand() * (hi - lo)) * 100) / 
  * Fighter: fire that wraps the whole body, the way an aura surrounds a figure that is all power.
  * Each layer is the figure's own silhouette grown on every side (and stretched upwards, so the
  * fire rises above the head), filled with streaks of flame that climb it. The figure on top
- * hides the middle, so what shows is fire along the whole outline. More Aura: larger, brighter,
- * more layers, and a thin veil of fire over the body itself.
+ * hides the middle, so what shows is fire along the whole outline. At Aura 0 it is only a faint
+ * warm glow at the outline; the first Aura lights small flames, and more Aura makes them larger
+ * and brighter, adds layers, embers, and a thin veil of fire over the body itself.
  */
 function envelope(power, silhouette, rand) {
   const shape = `--shape:url("/img/silhouettes/${silhouette}.svg")`;
@@ -111,27 +112,29 @@ function envelope(power, silhouette, rand) {
 
   // grow: how far the fire reaches out from the body, in pixels; ky: how much higher it rises.
   const behind = el("div", { className: "envelope" },
-    // A soft glow that hugs the body, under the flames.
-    layer({ grow: 5 + power * 8, ky: 1.03 + power * 0.05, color: "#ff6a1a",
-      blur: 6 + power * 6, opacity: 0.35 + power * 0.5 }),
-    layer({ grow: 9 + power * 14, ky: 1.06 + power * 0.2, color: "#ff4d12",
-      blur: 2, opacity: 0.6 + power * 0.4, tile: 60, speed: 1.8 }));
+    // A soft glow that hugs the body, under the flames: all there is at Aura 0.
+    layer({ grow: 2 + power * 11, ky: 1.01 + power * 0.07, color: "#ff6a1a",
+      blur: 3 + power * 9, opacity: 0.18 + power * 0.67 }));
+  if (power > 0) {
+    behind.append(layer({ grow: 2 + power * 21, ky: 1.02 + power * 0.24, color: "#ff4d12",
+      blur: 2, opacity: Math.min(1, power * 1.5), tile: 60, speed: 1.8 }));
+  }
   if (power >= 0.3) {
     behind.append(layer({ grow: 6 + power * 9, ky: 1.04 + power * 0.12, color: "#ff9a2e",
-      blur: 1.5, opacity: 0.6 + power * 0.4, tile: 45, speed: 1.3 }));
+      blur: 1.5, opacity: Math.min(1, 0.3 + (power - 0.3) * 1.5), tile: 45, speed: 1.3 }));
   }
   if (power >= 0.6) {
     behind.append(layer({ grow: 3 + power * 4, ky: 1.02 + power * 0.05, color: "#ffe08a",
-      blur: 1, opacity: 0.8, tile: 35, speed: 1 }));
+      blur: 1, opacity: 0.4 + (power - 0.6), tile: 35, speed: 1 }));
   }
 
   // A thin veil of fire over the body itself, so the fire wraps it rather than stands behind it.
   const front = el("div", { className: "envelope" },
     layer({ grow: 1, ky: 1.01, color: "#ff8a2a", blur: 3,
-      opacity: 0.04 + power * 0.16, tile: 40, speed: 1.4 }));
+      opacity: power * 0.2, tile: 40, speed: 1.4 }));
 
   const embers = el("div", { className: "embers" });
-  for (let i = 0; i < 2 + Math.round(power * 10); i++) {
+  for (let i = 0; i < Math.round(power * 12); i++) {
     embers.append(el("span", {
       className: "ember",
       style: `--x:${between(rand, 25, 75)}%;--d:${between(rand, -4, 0)}s;--s:${between(rand, 2.5, 4.5)}s`,
@@ -166,14 +169,17 @@ function magicCircle(points) {
   return svg;
 }
 
-/** Sorcerer: rotating magic circles, one more for every step of Aura, and one on the ground. */
+/**
+ * Sorcerer: rotating magic circles, one more for every step of Aura, and one on the ground. At
+ * Aura 0 a single faint circle sits close behind the figure.
+ */
 function circles(power) {
   const count = 1 + Math.round(power * 4);
   const halo = el("div", { className: "circles" });
   for (let i = 0; i < count; i++) {
     const ring = el("div", {
       className: "circle",
-      style: `--size:${42 + i * 20}%;--s:${14 + i * 6}s;--dir:${i % 2 ? "reverse" : "normal"}`,
+      style: `--size:${Math.round(34 + power * 8) + i * 20}%;--s:${14 + i * 6}s;--dir:${i % 2 ? "reverse" : "normal"}`,
     });
     ring.append(magicCircle(5 + 2 * i));
     halo.append(ring);
@@ -183,22 +189,27 @@ function circles(power) {
   return { behind: [halo], inFront: [ground] };
 }
 
-/** Bard: illusions of the figure drifting at its sides, more of them with Aura, and prisms. */
+/**
+ * Bard: illusions of the figure drifting at its sides, and prisms. At Aura 0 one faint pair of
+ * illusions barely leaves the body; with Aura they grow clearer, drift further out and multiply,
+ * and the prisms appear.
+ */
 function illusions(power, silhouette, rand) {
   const count = 1 + Math.floor(power * 2.5);
   const layer = el("div", { className: "illusions" });
   for (let i = 1; i <= count; i++) {
+    const off = 3 + power * 7 + i * (3 + power * 9);
     for (const side of [-1, 1]) {
       layer.append(el("div", {
         className: "illusion",
         dataset: { side },
-        style: `--shape:url("/img/silhouettes/${silhouette}.svg");--off:${side * (10 + i * 12)}%;` +
+        style: `--shape:url("/img/silhouettes/${silhouette}.svg");--off:${(side * off).toFixed(1)}%;` +
           `--o:${(0.5 / i).toFixed(2)};--d:${between(rand, -6, 0)}s;--s:${between(rand, 5, 8)}s`,
       }));
     }
   }
   const prisms = el("div", { className: "prisms" });
-  for (let i = 0; i < 4 + Math.round(power * 10); i++) {
+  for (let i = 0; i < Math.round(power * 14); i++) {
     prisms.append(el("span", {
       className: "prism",
       style: `--x:${between(rand, 8, 92)}%;--y:${between(rand, 10, 85)}%;` +
