@@ -88,6 +88,14 @@ public class Habit {
         this.active = isActive;
     }
 
+    /** An edit changes what the habit is from now on; what past completions paid stays as it was. */
+    public void edit(String title, Difficulty difficulty, Set<Stat> stats) {
+        this.title = title;
+        this.difficulty = difficulty;
+        this.stats.clear();
+        this.stats.addAll(stats);
+    }
+
     public Habit(Long userId, String title, Difficulty difficulty, Set<Stat> stats, boolean active,
                  Instant createdAt) {
         this.userId = userId;

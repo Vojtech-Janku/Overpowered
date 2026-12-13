@@ -13,10 +13,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The project's thesis: from the register page to a first completed habit in under 60
- * seconds, typing nothing but a username and a password.
+ * seconds, typing nothing but a username and a password (twice, so a typo cannot lock you out).
  *
  * <p>Playwright clicks far faster than a person, so the timing passes with a wide margin. What
- * this test really guards is the <em>path</em>: exactly two {@code fill} calls, a few clicks,
+ * this test really guards is the <em>path</em>: exactly three {@code fill} calls, a few clicks,
  * and no other form in between. If a required field or an extra screen sneaks in, this test
  * breaks, and that is the regression it exists to catch. A friend with a stopwatch is the
  * real proof of the 60 seconds.
@@ -28,10 +28,11 @@ class SixtySecondsEndToEndTest extends EndToEndTest {
         Page page = newPlayerPage();
         long start = System.nanoTime();
 
-        // 1. Register: the only two fields typed in the whole test.
+        // 1. Register: the only fields typed in the whole test.
         page.navigate(url("/register.html"));
         page.getByLabel("Username").fill(uniqueUsername("sixty"));
-        page.getByLabel("Password").fill("correct horse");
+        page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("correct horse");
+        page.getByLabel("Repeat password").fill("correct horse");
         page.getByRole(AriaRole.RADIO, new Page.GetByRoleOptions().setName("Fighter")).check();
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Register")).click();
 

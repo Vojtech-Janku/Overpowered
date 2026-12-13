@@ -8,11 +8,15 @@ import { el, messageFor, toast } from "/js/ui.js";
 const DIFFICULTIES = ["EASY", "MEDIUM", "HARD"];
 
 /**
- * {@code name} tells the two forms on a page apart ("quest", "habit"); {@code stats} is the
+ * {@code name} tells the forms on a page apart ("quest", "habit"); {@code stats} is the
  * status's stat list (code and full name); {@code send(body)} posts { title, difficulty, stats? }
  * and resolves when it is saved. Errors are shown as a toast, using {@code errors} by status.
+ *
+ * To edit an existing habit, pass it as {@code initial}: the form starts with its title,
+ * difficulty and stats, keeps them after saving, and gets a cancel button ({@code onCancel},
+ * also on Escape). {@code buttonText} replaces the "Add" on the submit button.
  */
-export function activityForm({ name, label, buttonLabel, mainStat, stats, errors, send }) {
+export function activityForm({ name, label, buttonLabel, buttonText, mainStat, stats, errors, send, initial, onCancel }) {
   const title = el("input", {
     name: "title",
     required: true,
@@ -20,19 +24,25 @@ export function activityForm({ name, label, buttonLabel, mainStat, stats, errors
     autocomplete: "off",
     placeholder: label,
     enterKeyHint: "done",
+    value: initial?.title ?? "",
   });
-  const button = el("button", { type: "submit", className: "add", ariaLabel: buttonLabel }, copy.dungeon.add);
+  const button = el("button", { type: "submit", className: "add", ariaLabel: buttonLabel }, buttonText ?? copy.dungeon.add);
+  const cancel = onCancel
+    ? el("button", { type: "button", className: "ghost", onclick: onCancel }, copy.dungeon.cancel)
+    : null;
 
+  const startDifficulty = initial?.difficulty ?? DIFFICULTIES[0];
   const difficulty = el("fieldset", { className: "seg" },
     el("legend", { className: "sr-only" }, copy.difficulty.legend),
-    DIFFICULTIES.map((code, i) => el("label", {},
-      el("input", { type: "radio", name: `${name}-difficulty`, value: code, checked: i === 0 }),
+    DIFFICULTIES.map((code) => el("label", {},
+      el("input", { type: "radio", name: `${name}-difficulty`, value: code, checked: code === startDifficulty }),
       el("span", {}, copy.difficulty[code]))));
 
+  const startStats = initial?.stats ?? [mainStat];
   const toggles = el("fieldset", { className: "toggles" },
     el("legend", { className: "sr-only" }, copy.statLegend),
     stats.map((stat) => el("label", { title: stat.name, dataset: { stat: stat.code } },
-      el("input", { type: "checkbox", name: `${name}-stat`, value: stat.code, checked: stat.code === mainStat }),
+      el("input", { type: "checkbox", name: `${name}-stat`, value: stat.code, checked: startStats.includes(stat.code) }),
       el("span", {}, stat.code))));
 
   const form = el("form", {
@@ -52,6 +62,7 @@ export function activityForm({ name, label, buttonLabel, mainStat, stats, errors
       button.disabled = true;
       try {
         await send(body);
+        if (initial) return; // an edit is done: the page shows the habit as it is now
         // Difficulty and stats stay as they were: the next one is often of the same kind.
         title.value = "";
         title.focus();
@@ -65,6 +76,11 @@ export function activityForm({ name, label, buttonLabel, mainStat, stats, errors
   el("label", { className: "quick-title" }, el("span", { className: "sr-only" }, label), title),
   difficulty,
   toggles,
-  button);
+  cancel ? el("span", { className: "buttons" }, cancel, button) : button);
+  if (onCancel) {
+    form.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") onCancel();
+    });
+  }
   return form;
 }

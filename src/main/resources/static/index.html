@@ -207,25 +207,67 @@
                 el("span", {}, t.hitDamage(hit.damage), hit.killingBlow ? ` · ${t.killingBlow}` : "")))));
     }
 
-    // ---- All habits: switch them on and off, add one ----
+    // ---- All habits: switch them on and off, edit one, add one ----
+
+    let player; // the status the forms were built from: the stat list and the class's main stat
 
     async function loadHabits() {
       const habits = await api.get("/api/me/habits");
       const list = document.getElementById("habits");
-      list.replaceChildren(...habits.map((habit) => {
-        const toggle = el("input", {
-          type: "checkbox",
-          role: "switch",
-          checked: habit.active,
-          ariaLabel: t.activeLabel(habit.title),
-          onchange: () => setActive(habit, toggle),
-        });
-        return el("li", { className: "row" },
-          el("span", { className: "main" }, el("strong", {}, habit.title),
-            el("span", { className: "meta" }, difficultyTag(habit.difficulty), statChips(habit.stats))),
-          toggle);
-      }));
+      list.replaceChildren(...habits.map(habitRow));
       if (habits.length === 0) list.append(el("li", { className: "empty" }, t.noHabits));
+    }
+
+    function habitRow(habit) {
+      const toggle = el("input", {
+        type: "checkbox",
+        role: "switch",
+        checked: habit.active,
+        ariaLabel: t.activeLabel(habit.title),
+        onchange: () => setActive(habit, toggle),
+      });
+      const row = el("li", { className: "row", dataset: { habit: habit.id } },
+        el("span", { className: "main" }, el("strong", {}, habit.title),
+          el("span", { className: "meta" }, difficultyTag(habit.difficulty), statChips(habit.stats))),
+        el("span", { className: "actions" },
+          el("button", {
+            type: "button",
+            className: "small ghost edit",
+            ariaLabel: t.editLabel(habit.title),
+            onclick: () => editHabit(row, habit),
+          }, t.edit),
+          toggle));
+      return row;
+    }
+
+    // The row turns into the same form that adds a habit, filled in. Saving changes what the habit
+    // pays from now on; what it paid before stays in the log as it was.
+    function editHabit(row, habit) {
+      const shown = [...row.childNodes];
+      const close = () => {
+        row.classList.remove("editing");
+        row.replaceChildren(...shown);
+        row.querySelector(".edit").focus();
+      };
+      const form = activityForm({
+        name: `edit-${habit.id}`,
+        label: t.editLabel(habit.title),
+        buttonLabel: t.save,
+        buttonText: t.save,
+        mainStat: player.mainStat,
+        stats: player.stats.map(({ code, name }) => ({ code, name })),
+        errors: t.habitEditErrors,
+        initial: habit,
+        onCancel: close,
+        send: async (body) => {
+          await api.put(`/api/me/habits/${habit.id}`, body);
+          await Promise.all([loadHabits(), loadToday()]);
+          document.querySelector(`#habits [data-habit="${habit.id}"] .edit`)?.focus();
+        },
+      });
+      row.classList.add("editing");
+      row.replaceChildren(form);
+      form.elements.title.focus();
     }
 
     async function setActive(habit, toggle) {
@@ -242,6 +284,7 @@
     }
 
     function mountForms(status) {
+      player = status;
       const stats = status.stats.map(({ code, name }) => ({ code, name }));
       document.getElementById("quest-form").replaceChildren(activityForm({
         name: "quest",

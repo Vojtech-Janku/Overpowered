@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,6 +47,13 @@ public class HabitController {
     public HabitResponse createHabit(@Valid @RequestBody HabitRequest request,
                                      @AuthenticationPrincipal AppUserPrincipal me) {
         return HabitResponse.of(service.create(me.id(), request));
+    }
+
+    /** Edits a habit: the same fields as a new one. Same title as another habit: 409. */
+    @PutMapping("/api/me/habits/{id}")
+    public HabitResponse updateHabit(@PathVariable Long id, @Valid @RequestBody HabitRequest request,
+                                     @AuthenticationPrincipal AppUserPrincipal me) {
+        return HabitResponse.of(service.update(me.id(), id, request));
     }
 
     @PatchMapping("/api/me/habits/{id}")

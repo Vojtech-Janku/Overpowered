@@ -48,6 +48,7 @@ const bodyOf = (response) => response.body;
 export const api = {
   get: (url) => request("GET", url).then(bodyOf),
   post: (url, body) => request("POST", url, body).then(bodyOf),
+  put: (url, body) => request("PUT", url, body).then(bodyOf),
   patch: (url, body) => request("PATCH", url, body).then(bodyOf),
   delete: (url) => request("DELETE", url).then(bodyOf),
   /** Like post, but resolves to { status, body }: for when 200 and 201 mean different things. */

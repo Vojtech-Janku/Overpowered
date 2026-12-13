@@ -42,9 +42,12 @@ public class AppUser {
     @Column(nullable = false)
     private String classCode;
 
-    /** Which placeholder silhouette the avatar uses, 1 to 8 (V10). */
-    @Column(nullable = false)
-    private short silhouette = 1;
+    /**
+     * Which placeholder silhouette the avatar uses, 1 to 8 (V10). Null until the player picks one
+     * on the first visit to the Aura Farm (V14).
+     */
+    @Column
+    private Short silhouette;
 
     /** For JPA only. */
     protected AppUser() {
@@ -88,8 +91,9 @@ public class AppUser {
         return classCode;
     }
 
-    public int getSilhouette() {
-        return silhouette;
+    /** Null while the player has not picked one yet. */
+    public Integer getSilhouette() {
+        return silhouette == null ? null : silhouette.intValue();
     }
 
     public void setSilhouette(int silhouette) {

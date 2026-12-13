@@ -46,10 +46,11 @@ public class StatusService {
 
     /**
      * {@code cracks} counts the falls, {@code gilded} the falls atoned for: the avatar's armour
-     * shows both. {@code fallenDay} and {@code guild} are null when there is none.
+     * shows both. {@code fallenDay} and {@code guild} are null when there is none, and
+     * {@code silhouette} until the player has picked one.
      */
     public record StatusResponse(String displayName, String classCode, String className, Stat mainStat,
-                                 int silhouette, long aura, long gold, long cracks, long gilded,
+                                 Integer silhouette, long aura, long gold, long cracks, long gilded,
                                  LocalDate fallenDay, int dayNumber, boolean marketOpen, List<StatLevel> stats,
                                  List<EquippedItem> equipped, GuildResponse guild) { }
 
