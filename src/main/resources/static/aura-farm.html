@@ -26,10 +26,12 @@
           <h2 id="avatar-title" data-copy="avatar"></h2>
           <div id="avatar"></div>
           <p class="avatar-caption" id="caption"></p>
+          <details class="silhouette-picker" id="silhouette-picker">
+            <summary><h3 id="silhouette-title"></h3></summary>
+            <div class="silhouettes" id="silhouettes" role="group" aria-labelledby="silhouette-title"></div>
+          </details>
           <h3 data-copy="equipped"></h3>
           <ul class="gear" id="gear"></ul>
-          <h3 id="silhouette-title" data-copy="silhouette"></h3>
-          <div class="silhouettes" id="silhouettes" role="group" aria-labelledby="silhouette-title"></div>
         </section>
         <section class="panel" aria-labelledby="stats-title">
           <h2 id="stats-title" data-copy="stats"></h2>
@@ -73,9 +75,14 @@
 
     // ---- The avatar, its gear and the silhouette picker ----
 
+    // A new player has no silhouette yet: the picker stays open and the avatar appears with the
+    // first pick. After that the picker folds away behind "Change silhouette".
     function renderCharacter(status) {
       const label = `${t.avatarDescription(status.className, status.aura)}. ${t.cracks(status.cracks, status.gilded)}`;
-      document.getElementById("avatar").replaceChildren(avatarStage(status, label));
+      const picked = status.silhouette != null;
+      document.getElementById("avatar").replaceChildren(...(picked ? [avatarStage(status, label)] : []));
+      document.getElementById("silhouette-title").textContent = picked ? t.changeSilhouette : t.chooseSilhouette;
+      if (!picked) document.getElementById("silhouette-picker").open = true;
       document.getElementById("caption").replaceChildren(
         el("span", { className: "name" }, status.displayName),
         el("span", { className: "sub" }, status.className, " · ",
@@ -104,6 +111,9 @@
         await api.patch("/api/me/silhouette", { silhouette: n });
         const status = await refreshHeader();
         if (status) renderCharacter(status);
+        const picker = document.getElementById("silhouette-picker");
+        picker.open = false;
+        picker.querySelector("summary").focus(); // the pressed button is gone; stay in the same place
       } catch (error) {
         toast(messageFor(error), "error");
         button.disabled = false;

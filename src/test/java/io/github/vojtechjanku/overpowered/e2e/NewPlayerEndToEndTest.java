@@ -26,6 +26,41 @@ class NewPlayerEndToEndTest extends EndToEndTest {
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Buy"))).hasCount(0);
     }
 
+    /** The password is typed twice; a typo is caught before anything is sent. */
+    @Test
+    void twoDifferentPasswordsDoNotRegister() {
+        Page page = newPlayerPage();
+        page.navigate(url("/register.html"));
+        page.getByLabel("Username").fill(uniqueUsername("typo"));
+        page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("correct horse");
+        Locator repeat = page.getByLabel("Repeat password");
+        repeat.fill("correct hrose");
+        page.getByRole(AriaRole.RADIO, new Page.GetByRoleOptions().setName("Fighter")).check();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Register")).click();
+
+        assertThat(repeat).hasJSProperty("validationMessage", "The two passwords are not the same.");
+        assertThat(page).hasURL(url("/register.html"));
+
+        repeat.fill("correct horse");
+        assertThat(repeat).hasJSProperty("validationMessage", "");
+    }
+
+    /** No spaces in a username; the hint under the field says what is allowed. */
+    @Test
+    void theUsernameHintSaysWhatIsAllowed() {
+        Page page = newPlayerPage();
+        page.navigate(url("/register.html"));
+        Locator username = page.getByLabel("Username");
+
+        String hint = "3 to 32 characters: letters, digits, dots, dashes and underscores. No spaces.";
+        assertThat(username).hasAccessibleDescription(hint);
+        // The browser's own message on a space is the hint too.
+        username.fill("two words");
+        assertThat(username).hasJSProperty("validationMessage", hint);
+        username.fill("two_words");
+        assertThat(username).hasJSProperty("validationMessage", "");
+    }
+
     @Test
     void aBardsNewQuestTrainsCharismaUnlessToldOtherwise() {
         Page page = register(uniqueUsername("bard"), "Bard");

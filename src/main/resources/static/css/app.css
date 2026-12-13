@@ -93,6 +93,9 @@ a { color: var(--accent); }
 form { display: grid; gap: 14px; }
 
 label { display: grid; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+/* A field with a line of help under it, tied to the input with aria-describedby. */
+.field { display: grid; gap: 6px; }
+.hint { font-size: 0.78rem; line-height: 1.4; color: var(--muted); }
 
 input, select, textarea {
   width: 100%;
@@ -445,7 +448,12 @@ progress.hp { --bar: var(--hp); height: 12px; }
   border-radius: 10px;
 }
 .row > .main { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
-.row .actions { display: flex; gap: 6px; flex: none; }
+.row .actions { display: flex; gap: 6px; flex: none; align-items: center; }
+/* A habit being edited: the row holds the add form, filled in, at full width. */
+.row.editing { display: block; }
+.row.editing .quick { margin-bottom: 0; }
+.quick .buttons { display: flex; gap: 6px; margin-left: auto; }
+.quick .buttons .add { margin-left: 0; }
 .row[data-status="DONE"] { opacity: 0.72; }
 .row[data-status="DONE"] strong { text-decoration: line-through; text-decoration-color: var(--muted); }
 
@@ -839,6 +847,30 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
 .gear { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .gear li { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px; font-size: 0.88rem; }
 .gear .slot { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+
+/* Picked once on the first visit; afterwards it folds away behind "Change silhouette". */
+details.silhouette-picker > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+}
+details.silhouette-picker > summary::-webkit-details-marker { display: none; }
+details.silhouette-picker > summary h3 { margin: 0; }
+details.silhouette-picker > summary::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform 0.15s;
+}
+details.silhouette-picker[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+details.silhouette-picker { margin-top: 16px; }
+details.silhouette-picker[open] > summary { margin-bottom: 8px; }
 
 .silhouettes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 520px) { .silhouettes { grid-template-columns: repeat(8, minmax(0, 1fr)); } }

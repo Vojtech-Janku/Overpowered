@@ -126,9 +126,12 @@ class DemoDataLoader implements ApplicationRunner {
         flexService.kudos(demo.getId(), dudeFlex);
     }
 
+    /** The demo players have picked the first silhouette already, so the Aura Farm shows the avatar. */
     private AppUser register(String username, String password, String displayName, String classCode) {
-        return registration.register(new RegistrationRequest(username, password, displayName, "Europe/Prague",
-                classCode));
+        AppUser user = registration.register(new RegistrationRequest(username, password, displayName,
+                "Europe/Prague", classCode));
+        jdbc.sql("UPDATE app_user SET silhouette = 1 WHERE id = :id").param("id", user.getId()).update();
+        return user;
     }
 
     /**

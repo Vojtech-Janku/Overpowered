@@ -84,6 +84,26 @@ public class HabitService {
         return saved;
     }
 
+    /**
+     * A new title, difficulty or stats for one of the player's habits. Today's item shows the
+     * change at once, and the next completion pays by it; completions already made keep what
+     * they paid. Same title as another habit: 409.
+     */
+    @Transactional
+    public Habit update(long userId, long habitId, HabitRequest request) {
+        playerLock.lock(userId);
+        AppUser user = users.findById(userId).orElseThrow();
+        Habit habit = habits.findById(habitId).filter(h -> h.getUserId().equals(userId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit"));
+        habit.edit(request.title().strip(), request.difficulty(), statsOrMainStat(request.stats(), user));
+        try {
+            return habits.saveAndFlush(habit);
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "You already have a habit called '%s'".formatted(habit.getTitle()));
+        }
+    }
+
     /** No stat ticked means the stat of the player's class: a habit always trains something. */
     private Set<Stat> statsOrMainStat(Set<Stat> stats, AppUser user) {
         if (stats != null && !stats.isEmpty()) {

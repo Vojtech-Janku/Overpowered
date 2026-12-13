@@ -50,7 +50,7 @@ class StatusIntegrationTest {
                 .andExpect(jsonPath("$.classCode").value("FIGHTER"))
                 .andExpect(jsonPath("$.className").value("Fighter"))
                 .andExpect(jsonPath("$.mainStat").value("STR"))
-                .andExpect(jsonPath("$.silhouette").value(1))
+                .andExpect(jsonPath("$.silhouette").doesNotExist()) // picked on the first Aura Farm visit
                 .andExpect(jsonPath("$.aura").value(0))
                 .andExpect(jsonPath("$.gold").value(0))
                 .andExpect(jsonPath("$.cracks").value(0))

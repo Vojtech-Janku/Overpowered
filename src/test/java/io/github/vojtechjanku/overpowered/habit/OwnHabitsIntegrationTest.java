@@ -7,14 +7,17 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.vojtechjanku.overpowered.TestcontainersConfiguration;
+import io.github.vojtechjanku.overpowered.progression.Rewards;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,8 +31,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * A player's own habits: create in one line, list, switch on and off. Every player here is a
- * Bard, who starts with two habits ("Draw something" and "Write a poem") and DEX as main stat.
+ * A player's own habits: create in one line, list, edit, switch on and off. Every player here is
+ * a Bard, who starts with two habits ("Draw something" and "Write a poem") and CHA as main stat.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -190,6 +193,90 @@ class OwnHabitsIntegrationTest {
     }
 
     @Test
+    void anEditChangesWhatTheHabitPaysFromNowOn() throws Exception {
+        var player = newPlayer();
+        long habitId = createAndGetId(player, "Run");
+
+        edit(player, habitId, """
+                {"title": "  Run 5 km ", "difficulty": "HARD", "stats": ["TEN", "STR"]}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(habitId))
+                .andExpect(jsonPath("$.title").value("Run 5 km"))
+                .andExpect(jsonPath("$.difficulty").value("HARD"))
+                .andExpect(jsonPath("$.stats", contains("STR", "TEN")))
+                .andExpect(jsonPath("$.active").value(true));
+
+        // Today's instance is the same one, showing the habit as it is now, and completing it
+        // pays by the edit.
+        String today = mvc.perform(get("/api/habits").session(player))
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.habitId == %d)].title".formatted(habitId)).value("Run 5 km"))
+                .andExpect(jsonPath("$[?(@.habitId == %d)].difficulty".formatted(habitId)).value("HARD"))
+                .andReturn().getResponse().getContentAsString();
+        List<Number> instanceIds = JsonPath.read(today, "$[?(@.habitId == %d)].instanceId".formatted(habitId));
+        mvc.perform(post("/api/habits/{id}/complete", instanceIds.getFirst().longValue()).session(player).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.xp[*].stat", contains("STR", "TEN")))
+                .andExpect(jsonPath("$.reward.xp[*].amount", contains(Rewards.XP_HARD / 2, Rewards.XP_HARD / 2)));
+        assertThat(countInstances(habitId)).isEqualTo(1);
+    }
+
+    @Test
+    void anEditWithNoStatsTrainsTheMainStatAndMayKeepItsTitle() throws Exception {
+        var player = newPlayer();
+        long habitId = createAndGetId(player, "Run");
+
+        edit(player, habitId, """
+                {"title": "Run", "difficulty": "MEDIUM", "stats": []}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Run"))
+                .andExpect(jsonPath("$.difficulty").value("MEDIUM"))
+                .andExpect(jsonPath("$.stats", contains("CHA")));
+    }
+
+    @Test
+    void anEditToAnotherHabitsTitleIsAConflict() throws Exception {
+        var player = newPlayer();
+        long habitId = createAndGetId(player, "Run");
+
+        edit(player, habitId, """
+                {"title": "Write a poem", "difficulty": "EASY"}
+                """).andExpect(status().isConflict());
+
+        assertThat(jdbc.sql("SELECT title FROM habit WHERE id = :id")
+                .param("id", habitId).query(String.class).single()).isEqualTo("Run");
+    }
+
+    @Test
+    void anInvalidEditIsABadRequest() throws Exception {
+        var player = newPlayer();
+        long habitId = createAndGetId(player, "Run");
+
+        edit(player, habitId, """
+                {"title": " ", "difficulty": "EASY"}
+                """).andExpect(status().isBadRequest());
+        edit(player, habitId, """
+                {"title": "Run"}
+                """).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void anotherPlayersHabitCannotBeEdited() throws Exception {
+        long habitId = createAndGetId(newPlayer(), "Run");
+        String body = """
+                {"title": "Mine now", "difficulty": "HARD"}
+                """;
+
+        edit(newPlayer(), habitId, body).andExpect(status().isNotFound());
+        edit(newPlayer(), Long.MAX_VALUE, body).andExpect(status().isNotFound());
+
+        assertThat(jdbc.sql("SELECT title FROM habit WHERE id = :id")
+                .param("id", habitId).query(String.class).single()).isEqualTo("Run");
+    }
+
+    @Test
     void anotherPlayersHabitIsNotFound() throws Exception {
         long habitId = createAndGetId(newPlayer(), "Run");
 
@@ -226,6 +313,12 @@ class OwnHabitsIntegrationTest {
                                 {"active": false}
                                 """))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/me/habits/1").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "Run", "difficulty": "EASY"}
+                                """))
+                .andExpect(status().isUnauthorized());
     }
 
     // --- Helpers ------------------------------------------------------------------------------
@@ -252,6 +345,12 @@ class OwnHabitsIntegrationTest {
                 .param("title", title)
                 .query(Long.class)
                 .single();
+    }
+
+    private ResultActions edit(MockHttpSession player, long habitId, String json) throws Exception {
+        return mvc.perform(put("/api/me/habits/{id}", habitId).session(player).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
     }
 
     private ResultActions setActive(MockHttpSession player, long habitId, boolean active) throws Exception {

@@ -12,24 +12,36 @@ import org.junit.jupiter.api.Test;
 class AuraFarmEndToEndTest extends EndToEndTest {
 
     @Test
-    void aPickedSilhouetteStaysAndAFlexEarnsAuraInTheFeed() {
+    void theSilhouetteIsPickedOnTheFirstVisitAndAFlexEarnsAuraInTheFeed() {
         Page page = register(uniqueUsername("farm"), "Bard");
         goTo(page, "Aura Farm");
 
-        // A new Bard: the first silhouette, the Bard's aura, nothing earned yet.
+        // A new Bard has no silhouette yet: the picker is open and the avatar waits for it.
         Locator avatar = page.locator(".avatar");
-        assertThat(avatar).hasAttribute("data-class", "BARD");
-        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/1.svg");
+        Locator pickerTitle = page.locator("#silhouette-title");
+        Locator fourth = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Silhouette 4"));
+        assertThat(pickerTitle).hasText("Choose your silhouette");
+        assertThat(fourth).isVisible();
+        assertThat(avatar).hasCount(0);
         assertThat(page.locator("[data-aura]")).hasText("0");
 
-        Locator fourth = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Silhouette 4"));
+        // The pick shows the avatar, with the Bard's aura, and folds the picker away.
         fourth.click();
+        assertThat(avatar).hasAttribute("data-class", "BARD");
         assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/4.svg");
-        page.reload();
-        assertThat(fourth).hasAttribute("aria-pressed", "true");
-        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/4.svg");
+        assertThat(pickerTitle).hasText("Change silhouette");
+        assertThat(fourth).isHidden();
 
-        page.getByLabel("What did you just do?").fill("Drew the view from my window.");
+        // It stays, folded away, and can be changed later.
+        page.reload();
+        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/4.svg");
+        assertThat(fourth).isHidden();
+        pickerTitle.click();
+        assertThat(fourth).hasAttribute("aria-pressed", "true");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Silhouette 2")).click();
+        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/2.svg");
+
+        page.getByLabel("What achievement do you want to share?").fill("Drew the view from my window.");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Flex").setExact(true)).click();
 
         assertThat(toast(page)).hasText("Flexed. +2 Aura");
@@ -52,7 +64,7 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         bob.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Join")).click();
         assertThat(bob.locator(".guild-name")).hasText("Kudos Club");
 
-        alice.getByLabel("What did you just do?").fill("Ran 5 km in the rain.");
+        alice.getByLabel("What achievement do you want to share?").fill("Ran 5 km in the rain.");
         alice.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Flex").setExact(true)).click();
         assertThat(alice.locator("[data-aura]")).hasText("2");
 

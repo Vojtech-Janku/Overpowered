@@ -17,10 +17,15 @@
     <p class="subtitle" data-copy="subtitle"></p>
     <p data-message hidden></p>
     <form id="register">
-      <label><span data-copy="username"></span> <input name="username" autocomplete="username" required minlength="3" maxlength="32"
-                             pattern="[A-Za-z0-9_.\-]{3,32}"></label>
+      <div class="field">
+        <label><span data-copy="username"></span> <input name="username" autocomplete="username" required minlength="3" maxlength="32"
+                               pattern="[A-Za-z0-9_.\-]{3,32}" aria-describedby="username-hint"></label>
+        <small class="hint" id="username-hint" data-copy="usernameHint"></small>
+      </div>
       <label><span data-copy="password"></span> <input name="password" type="password" autocomplete="new-password" required
                              minlength="8" maxlength="72"></label>
+      <label><span data-copy="passwordRepeat"></span> <input name="passwordRepeat" type="password" autocomplete="new-password"
+                             required minlength="8" maxlength="72"></label>
       <input type="hidden" name="timezone">
       <!-- A radio group: one click picks a class, no typing. None is pre-selected on purpose. -->
       <fieldset class="classes">
@@ -40,6 +45,17 @@
     const t = copy.register;
     const form = document.getElementById("register");
     form.elements.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    // The browser's own checks, with the page's words: what a username may hold, and the
+    // password typed twice the same. Each runs on every keystroke, so the message is current
+    // when the form is sent.
+    const { username, password, passwordRepeat } = form.elements;
+    username.addEventListener("input", () =>
+      username.setCustomValidity(username.validity.patternMismatch ? t.usernameHint : ""));
+    const checkRepeat = () => passwordRepeat.setCustomValidity(
+      passwordRepeat.value && passwordRepeat.value !== password.value ? t.passwordMismatch : "");
+    password.addEventListener("input", checkRepeat);
+    passwordRepeat.addEventListener("input", checkRepeat);
 
     // The class list comes from the player_class table, so a new class needs no change here.
     // Each card shows the class's thesis and the stat its habits and quests train by default.
@@ -61,7 +77,11 @@
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const body = Object.fromEntries(new FormData(form));
+      const { passwordRepeat: repeated, ...body } = Object.fromEntries(new FormData(form));
+      if (repeated !== body.password) {
+        showMessage(t.passwordMismatch, "error");
+        return;
+      }
       const res = await postJson("/api/auth/register", body);
       if (res.ok) {
         await logIn(body.username, body.password);

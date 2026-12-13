@@ -41,8 +41,8 @@ lasts 30 days, and with nightly backups.
 
 - **Zero setup.** You type a username and a password and pick a class. The class comes with
   starter habits, already ticked.
-- **One-tap habits.** One tap checks off a habit and pays its XP. Habits can be switched off,
-  you can add your own, and each one keeps its own streak.
+- **One-tap habits.** One tap checks off a habit and pays its XP. You can add your own habits,
+  edit them or switch them off, and each one keeps its own streak.
 - **Quests and today's mission.** A one-time quest is a title, a difficulty and the stats it
   trains. It pays XP and gold and damages the guild's boss. Everyone gets the same mission each day.
 - **Levels and Aura.** Each stat levels up on a growing curve. Aura can't be logged: it is earned

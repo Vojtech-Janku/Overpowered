@@ -41,7 +41,7 @@ class MonasteryEndToEndTest extends EndToEndTest {
         assertThat(page.locator("form.reflection textarea")).hasCount(2);
         page.getByLabel("What happened, and what do you take from it?")
                 .fill("Worked late and went to bed without doing anything. Do the habits in the morning.");
-        page.getByLabel("What are you working for?").fill("To be strong enough for the mountains.");
+        page.getByLabel("What is the goal you are trying to reach?").fill("To be strong enough for the mountains.");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Finish the reflection")).click();
 
         assertThat(toast(page)).hasText("The reflection is written. +3 Aura");
@@ -51,8 +51,9 @@ class MonasteryEndToEndTest extends EndToEndTest {
         // With the fall atoned, the Monastery offers its quiet practices instead.
         assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Breathing"))).isVisible();
 
-        // On the Aura Farm the crack is gilded.
+        // On the Aura Farm, once the avatar has a silhouette, the crack is gilded.
         goTo(page, "Aura Farm");
+        pickFirstSilhouette(page);
         assertThat(page.locator(".avatar .crack.gilded")).hasCount(1);
     }
 
@@ -75,6 +76,7 @@ class MonasteryEndToEndTest extends EndToEndTest {
 
         // The crack stays plain, without gold.
         goTo(page, "Aura Farm");
+        pickFirstSilhouette(page);
         assertThat(page.locator(".avatar .crack")).hasCount(1);
         assertThat(page.locator(".avatar .crack.gilded")).hasCount(0);
     }
@@ -120,5 +122,11 @@ class MonasteryEndToEndTest extends EndToEndTest {
                 .param("day", yesterday)
                 .param("username", username)
                 .update();
+    }
+
+    /** A new player's avatar appears once a silhouette is picked, on the first Aura Farm visit. */
+    private static void pickFirstSilhouette(Page page) {
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Silhouette 1")).click();
+        assertThat(page.locator(".avatar")).isVisible();
     }
 }
