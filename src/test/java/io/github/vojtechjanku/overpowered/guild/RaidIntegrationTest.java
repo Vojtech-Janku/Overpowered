@@ -129,6 +129,7 @@ class RaidIntegrationTest {
 
         var mine = mvc.perform(get("/api/me/raid").session(alice.session()))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bossCode").isString())
                 .andExpect(jsonPath("$.bossName").isString())
                 .andExpect(jsonPath("$.bossVice").hasJsonPath())
                 .andExpect(jsonPath("$.status").value("ACTIVE"))

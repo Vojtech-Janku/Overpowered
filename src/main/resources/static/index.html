@@ -53,6 +53,7 @@
   <script type="module">
     import { activityForm } from "/js/activity-form.js";
     import { api } from "/js/api.js";
+    import { animateBoss, bossHit, bossStage } from "/js/boss.js";
     import { copy } from "/js/copy.js";
     import {
       applyCopy, bar, difficultyTag, el, messageFor, mountNav, refreshHeader, showLoadFailure,
@@ -129,7 +130,9 @@
       }
       showReward(result.reward);
       // XP, gold, Aura and the boss's HP may all have changed: the server is the authority.
-      await Promise.allSettled([reload(), refreshHeader(), result.reward.damage > 0 && loadRaid()]);
+      const damage = result.reward.damage;
+      await Promise.allSettled([reload(), refreshHeader(),
+        damage > 0 && loadRaid().then((stage) => stage && bossHit(stage, damage))]);
     }
 
     // ---- Quests ----
@@ -179,6 +182,7 @@
 
     // ---- The guild's boss of the week ----
 
+    /** Draws the raid, and resolves to the boss's stage (null for a boss without art yet). */
     async function loadRaid() {
       // 204 (null) when the player is in no guild.
       const raid = await api.get("/api/me/raid");
@@ -186,11 +190,13 @@
       if (!raid) {
         box.replaceChildren(el("p", { className: "empty" }, t.noGuild, " ",
           el("a", { href: "/aura-farm.html#guild" }, t.findGuild)));
-        return;
+        return null;
       }
+      const stage = bossStage(raid, box.querySelector(".boss-stage"));
       // Newest first, compared as instants: the strings may carry different UTC offsets.
       const hits = [...raid.hits].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5);
       box.replaceChildren(
+        stage ?? "",
         el("p", { className: "boss-name" }, raid.bossName, " ",
           t.raidStatus[raid.status] && el("span", { className: "raid-status" }, t.raidStatus[raid.status])),
         raid.bossTagline && el("p", { className: "boss-tagline" }, raid.bossTagline),
@@ -205,6 +211,8 @@
                 el("span", { className: "main" }, el("strong", {}, hit.displayName),
                   el("small", {}, timeAgo(hit.createdAt))),
                 el("span", {}, t.hitDamage(hit.damage), hit.killingBlow ? ` · ${t.killingBlow}` : "")))));
+      animateBoss(stage);
+      return stage;
     }
 
     // ---- All habits: switch them on and off, edit one, add one ----
