@@ -53,7 +53,7 @@
   <script type="module">
     import { activityForm } from "/js/activity-form.js";
     import { api } from "/js/api.js";
-    import { animateBoss, bossHit, bossStage } from "/js/boss.js";
+    import { bossHit, bossStage } from "/js/boss.js";
     import { copy } from "/js/copy.js";
     import {
       applyCopy, bar, difficultyTag, el, messageFor, mountNav, refreshHeader, showLoadFailure,
@@ -211,7 +211,6 @@
                 el("span", { className: "main" }, el("strong", {}, hit.displayName),
                   el("small", {}, timeAgo(hit.createdAt))),
                 el("span", {}, t.hitDamage(hit.damage), hit.killingBlow ? ` · ${t.killingBlow}` : "")))));
-      animateBoss(stage);
       return stage;
     }
 
