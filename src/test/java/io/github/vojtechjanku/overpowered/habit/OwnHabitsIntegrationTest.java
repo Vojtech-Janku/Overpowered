@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -31,7 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * A player's own habits: create in one line, list, edit, switch on and off. Every player here is
+ * A player's own habits: create in one line, list, edit, switch on and off, delete. Every player here is
  * a Bard, who starts with two habits ("Draw something" and "Write a poem") and CHA as main stat.
  */
 @SpringBootTest
@@ -288,6 +289,83 @@ class OwnHabitsIntegrationTest {
     }
 
     @Test
+    void aDeletedHabitLeavesTheListsAndTodaysUnfinishedDay() throws Exception {
+        var player = newPlayer();
+        long habitId = createAndGetId(player, "Run");
+
+        deleteHabit(player, habitId).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/me/habits").session(player))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.title == 'Run')]").isEmpty());
+        mvc.perform(get("/api/habits").session(player))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.title == 'Run')]").isEmpty());
+        assertThat(countInstances(habitId)).isZero();
+        // It is never on a later day either.
+        habitService.generateFor(userIdOf(player), LocalDate.now().plusDays(2));
+        assertThat(countInstances(habitId)).isZero();
+    }
+
+    @Test
+    void aDeletedHabitKeepsWhatItPaid() throws Exception {
+        var player = newPlayer();
+        long habitId = createAndGetId(player, "Run");
+        long userId = userIdOf(player);
+        mvc.perform(post("/api/habits/{id}/complete", todayInstanceId(player, habitId)).session(player).with(csrf()))
+                .andExpect(status().isOk());
+        int xp = totalXp(userId);
+
+        deleteHabit(player, habitId).andExpect(status().isNoContent());
+
+        assertThat(totalXp(userId)).isEqualTo(xp).isPositive();
+        // The day it was done stays in the records, off today's list.
+        assertThat(countInstances(habitId)).isEqualTo(1);
+        mvc.perform(get("/api/habits").session(player))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.title == 'Run')]").isEmpty());
+    }
+
+    @Test
+    void aDeletedHabitFreesItsTitleAndItsPlace() throws Exception {
+        var player = newPlayer();
+        long run = createAndGetId(player, "Run");
+        deleteHabit(player, run).andExpect(status().isNoContent());
+        createAndGetId(player, "Run");
+
+        for (int i = 4; i <= 10; i++) {
+            createAndGetId(player, "Habit " + i);
+        }
+        deleteHabit(player, createdId(player, "Habit 4")).andExpect(status().isNoContent());
+        createAndGetId(player, "Habit 11");
+    }
+
+    @Test
+    void aDeletedHabitIsGoneForGood() throws Exception {
+        var player = newPlayer();
+        long habitId = createAndGetId(player, "Run");
+        deleteHabit(player, habitId).andExpect(status().isNoContent());
+
+        deleteHabit(player, habitId).andExpect(status().isNotFound());
+        edit(player, habitId, """
+                {"title": "Run again", "difficulty": "EASY"}
+                """).andExpect(status().isNotFound());
+        setActive(player, habitId, true).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anotherPlayersHabitCannotBeDeleted() throws Exception {
+        var owner = newPlayer();
+        long habitId = createAndGetId(owner, "Run");
+
+        deleteHabit(newPlayer(), habitId).andExpect(status().isNotFound());
+        deleteHabit(newPlayer(), Long.MAX_VALUE).andExpect(status().isNotFound());
+
+        mvc.perform(get("/api/me/habits").session(owner))
+                .andExpect(jsonPath("$[?(@.title == 'Run')].active").value(true));
+    }
+
+    @Test
     void aPatchWithoutActiveIsABadRequest() throws Exception {
         var player = newPlayer();
         long habitId = createAndGetId(player, "Run");
@@ -319,6 +397,7 @@ class OwnHabitsIntegrationTest {
                                 {"title": "Run", "difficulty": "EASY"}
                                 """))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/me/habits/1").with(csrf())).andExpect(status().isUnauthorized());
     }
 
     // --- Helpers ------------------------------------------------------------------------------
@@ -351,6 +430,16 @@ class OwnHabitsIntegrationTest {
         return mvc.perform(put("/api/me/habits/{id}", habitId).session(player).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json));
+    }
+
+    private ResultActions deleteHabit(MockHttpSession player, long habitId) throws Exception {
+        return mvc.perform(delete("/api/me/habits/{id}", habitId).session(player).with(csrf()));
+    }
+
+    private long todayInstanceId(MockHttpSession player, long habitId) throws Exception {
+        String today = mvc.perform(get("/api/habits").session(player)).andReturn().getResponse().getContentAsString();
+        List<Number> ids = JsonPath.read(today, "$[?(@.habitId == %d)].instanceId".formatted(habitId));
+        return ids.getFirst().longValue();
     }
 
     private ResultActions setActive(MockHttpSession player, long habitId, boolean active) throws Exception {
@@ -387,6 +476,13 @@ class OwnHabitsIntegrationTest {
 
     private int countHabits(long userId) {
         return jdbc.sql("SELECT count(*) FROM habit WHERE user_id = :userId")
+                .param("userId", userId)
+                .query(Integer.class)
+                .single();
+    }
+
+    private int totalXp(long userId) {
+        return jdbc.sql("SELECT COALESCE(SUM(amount), 0) FROM xp_event WHERE user_id = :userId")
                 .param("userId", userId)
                 .query(Integer.class)
                 .single();

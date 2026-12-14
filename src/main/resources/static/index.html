@@ -53,7 +53,7 @@
   <script type="module">
     import { activityForm } from "/js/activity-form.js";
     import { api } from "/js/api.js";
-    import { animateBoss, bossHit, bossStage } from "/js/boss.js";
+    import { bossHit, bossStage } from "/js/boss.js";
     import { copy } from "/js/copy.js";
     import {
       applyCopy, bar, difficultyTag, el, messageFor, mountNav, refreshHeader, showLoadFailure,
@@ -211,11 +211,10 @@
                 el("span", { className: "main" }, el("strong", {}, hit.displayName),
                   el("small", {}, timeAgo(hit.createdAt))),
                 el("span", {}, t.hitDamage(hit.damage), hit.killingBlow ? ` · ${t.killingBlow}` : "")))));
-      animateBoss(stage);
       return stage;
     }
 
-    // ---- All habits: switch them on and off, edit one, add one ----
+    // ---- All habits: switch them on and off, edit one, delete one, add one ----
 
     let player; // the status the forms were built from: the stat list and the class's main stat
 
@@ -244,8 +243,32 @@
             ariaLabel: t.editLabel(habit.title),
             onclick: () => editHabit(row, habit),
           }, t.edit),
-          toggle));
+          toggle,
+          el("button", {
+            type: "button",
+            className: "small ghost icon delete",
+            ariaLabel: t.deleteHabitLabel(habit.title),
+            title: t.deleteHabit,
+            onclick: (event) => deleteHabit(event.currentTarget, habit),
+          }, "×")));
       return row;
+    }
+
+    // Asks first: a habit may carry a long streak. What it already paid stays.
+    async function deleteHabit(button, habit) {
+      if (!confirm(t.deleteHabitConfirm(habit.title))) return;
+      const place = [...document.querySelectorAll("#habits .row")].indexOf(button.closest(".row"));
+      button.disabled = true;
+      try {
+        await api.delete(`/api/me/habits/${habit.id}`);
+        await Promise.all([loadHabits(), loadToday()]);
+        // Focus goes to the habit that took its place, or to the list's heading when none did.
+        const deletes = document.querySelectorAll("#habits .delete");
+        (deletes[Math.min(place, deletes.length - 1)] ?? document.querySelector("#all-habits > summary")).focus();
+      } catch (error) {
+        toast(messageFor(error), "error");
+        button.disabled = false;
+      }
     }
 
     // The row turns into the same form that adds a habit, filled in. Saving changes what the habit

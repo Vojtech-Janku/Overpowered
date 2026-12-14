@@ -1,18 +1,17 @@
 // The boss of the week in the raid panel. A boss with art has three pictures of the same size:
-// resting, attacking and taking damage (img/bosses/<boss>/idle|attack|hit.webp). All three are
-// in the page at once, stacked, and data-pose on the stage says which one shows, so a change of
-// pose never waits for a download.
+// resting, attacking and taking damage (img/bosses/<boss>/idle|attack|hit.webp). The page uses
+// the resting and the hit ones; nothing makes a boss attack yet (whether bosses deal damage is an
+// open question in the spec), so attack.webp waits. The pictures in use are in the page at once,
+// stacked, and data-pose on the stage says which one shows, so a change of pose never waits for
+// a download.
 
 import { el } from "/js/ui.js";
 
 /** The bosses that have their three pictures so far. Add the code here when new art arrives. */
 const WITH_ART = new Set(["CORRECTOR", "PALE_WEAVE", "SEALED_KNIGHT"]);
-const POSES = ["idle", "attack", "hit"];
+const POSES = ["idle", "hit"];
 
-const ATTACK_MS = 1100;
 const HIT_MS = 1300;
-
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 /**
  * The stage for a raid, or null when its boss has no art yet. {@code previous} is the stage
@@ -41,25 +40,6 @@ export function bossHit(stage, damage) {
   const number = el("span", { className: "boss-damage" }, `\u2212${damage}`);
   stage.append(number);
   setTimeout(() => number.remove(), HIT_MS + 200);
-}
-
-let attackTimer;
-
-/**
- * Every few seconds an active boss strikes out, so the raid feels alive. Only for the stage on
- * the page now, only while the page is visible, and not with reduced motion.
- */
-export function animateBoss(stage) {
-  clearTimeout(attackTimer);
-  if (!stage || reducedMotion.matches) return;
-  const next = () => {
-    attackTimer = setTimeout(() => {
-      if (!stage.isConnected || stage.dataset.status !== "ACTIVE") return;
-      if (!document.hidden && stage.dataset.pose === "idle") show(stage, "attack", ATTACK_MS);
-      next();
-    }, 7000 + Math.random() * 6000);
-  };
-  next();
 }
 
 const backToIdle = new WeakMap();

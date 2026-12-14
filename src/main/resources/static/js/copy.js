@@ -126,6 +126,9 @@ export const copy = {
     add: "Add",
     edit: "Edit",
     editLabel: (title) => `Edit ${title}`,
+    deleteHabit: "Delete",
+    deleteHabitLabel: (title) => `Delete ${title}`,
+    deleteHabitConfirm: (title) => `Delete "${title}"? What it already earned stays yours.`,
     save: "Save",
     cancel: "Cancel",
     habitErrors: {

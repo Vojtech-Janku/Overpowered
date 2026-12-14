@@ -592,10 +592,8 @@ button.task:hover .check { border-color: var(--accent); }
   transition: opacity 0.12s;
 }
 .boss-stage[data-pose="idle"] img[data-pose="idle"],
-.boss-stage[data-pose="attack"] img[data-pose="attack"],
 .boss-stage[data-pose="hit"] img[data-pose="hit"] { opacity: 1; }
 .boss-stage[data-pose="idle"] img[data-pose="idle"] { animation: boss-breathe 4.5s ease-in-out infinite; }
-.boss-stage[data-pose="attack"] img[data-pose="attack"] { animation: boss-lunge 1.1s ease-out; }
 .boss-stage.struck img[data-pose="hit"] { animation: boss-shake 0.45s ease-out; }
 .boss-stage[data-status="DEFEATED"] img { filter: grayscale(0.85) brightness(0.7); }
 .boss-stage[data-status="ESCAPED"] { opacity: 0.45; }
@@ -613,11 +611,6 @@ button.task:hover .check { border-color: var(--accent); }
   animation: boss-damage 1.4s ease-out forwards;
 }
 @keyframes boss-breathe { 50% { transform: scale(1.012, 1.02); } }
-@keyframes boss-lunge {
-  0% { transform: translateX(0) scale(1); }
-  25% { transform: translateX(3%) scale(1.05); }
-  100% { transform: translateX(0) scale(1); }
-}
 @keyframes boss-shake {
   0% { transform: translateX(0); filter: brightness(2.2) saturate(0.4); }
   20% { transform: translateX(-3%); }

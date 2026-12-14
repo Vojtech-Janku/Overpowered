@@ -1,14 +1,21 @@
 package io.github.vojtechjanku.overpowered.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.concurrent.atomic.AtomicReference;
+
+import com.microsoft.playwright.Dialog;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 
 import org.junit.jupiter.api.Test;
 
-/** A habit is edited where it is listed: the row turns into the add form, filled in. */
+/**
+ * A habit is edited and deleted where it is listed: for an edit the row turns into the add form,
+ * filled in; a delete asks first.
+ */
 class HabitEditEndToEndTest extends EndToEndTest {
 
     @Test
@@ -50,6 +57,36 @@ class HabitEditEndToEndTest extends EndToEndTest {
         other.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Save")).click();
         assertThat(toast(page)).hasText("You already have a habit with that name.");
         assertThat(other.getByRole(AriaRole.TEXTBOX)).hasValue("Write a sonnet");
+    }
+
+    @Test
+    void aHabitIsDeletedAfterAskingAndLeavesTodaysList() {
+        Page page = register(uniqueUsername("delete"), "Bard");
+        page.locator("#all-habits > summary").click();
+        Locator habits = page.locator("#habits");
+
+        // Saying no keeps it.
+        page.onceDialog(Dialog::dismiss);
+        deleteButton(page, "Write a poem").click();
+        assertThat(habits).containsText("Write a poem");
+
+        AtomicReference<String> question = new AtomicReference<>();
+        page.onceDialog((dialog) -> {
+            question.set(dialog.message());
+            dialog.accept();
+        });
+        deleteButton(page, "Write a poem").click();
+
+        assertThat(habits).not().containsText("Write a poem");
+        assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Complete Write a poem")))
+                .hasCount(0);
+        assertEquals("Delete \"Write a poem\"? What it already earned stays yours.", question.get());
+        // Focus goes to the habit that took its place.
+        assertThat(deleteButton(page, "Draw something")).isFocused();
+    }
+
+    private static Locator deleteButton(Page page, String habit) {
+        return page.locator("#habits").getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Delete " + habit));
     }
 
     private static Locator editButton(Page page, String habit) {
