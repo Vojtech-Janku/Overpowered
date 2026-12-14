@@ -6,10 +6,11 @@ import java.util.List;
 
 /**
  * This week's raid as a guild member sees it: the boss, its HP and every hit so far.
- * {@code bossVice} is the vice the boss stands for; null until the spec names it.
+ * {@code bossCode} names the boss's pictures for the page; {@code bossVice} is the vice the boss
+ * stands for, null until the spec names it.
  */
-public record RaidResponse(Long id, LocalDate weekStart, String bossName, String bossTagline, String bossVice,
-                           int maxHp, int hpRemaining, String status, List<Hit> hits) {
+public record RaidResponse(Long id, LocalDate weekStart, String bossCode, String bossName, String bossTagline,
+                           String bossVice, int maxHp, int hpRemaining, String status, List<Hit> hits) {
 
     /** One hit on the boss. OffsetDateTime, not Instant: what the Postgres driver reads a timestamptz as. */
     public record Hit(String displayName, int damage, boolean killingBlow, OffsetDateTime createdAt) { }
