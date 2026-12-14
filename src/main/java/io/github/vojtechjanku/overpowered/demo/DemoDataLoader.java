@@ -147,7 +147,7 @@ class DemoDataLoader implements ApplicationRunner {
                 .param("at", first.atTime(9, 0).atZone(PRAGUE).toOffsetDateTime())
                 .param("userId", userId)
                 .update();
-        List<Habit> userHabits = habits.findByUserIdOrderByTitle(userId);
+        List<Habit> userHabits = habits.findByUserIdAndDeletedAtIsNullOrderByTitle(userId);
 
         for (int i = 0; i < days.length(); i++) {
             LocalDate day = first.plusDays(i);

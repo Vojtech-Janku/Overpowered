@@ -5,6 +5,7 @@ import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,10 +36,11 @@ public class HabitController {
         this.service = service;
     }
 
-    /** All the player's habits, switched off ones included. */
+    /** All the player's habits, switched off ones included, deleted ones not. */
     @GetMapping("/api/me/habits")
     public List<HabitResponse> getAll(@AuthenticationPrincipal AppUserPrincipal me) {
-        return habits.findByUserIdOrderByTitle(me.id()).stream().map(HabitResponse::of).toList();
+        return habits.findByUserIdAndDeletedAtIsNullOrderByTitle(me.id()).stream()
+                .map(HabitResponse::of).toList();
     }
 
     /** A new habit in one line. Same title: 409. Already 10 active: 400. */
@@ -60,6 +62,13 @@ public class HabitController {
     public HabitResponse setActive(@PathVariable Long id, @Valid @RequestBody HabitPatch body,
                                    @AuthenticationPrincipal AppUserPrincipal me) {
         return HabitResponse.of(service.setActive(me.id(), id, body.active()));
+    }
+
+    /** Deletes a habit; what it already paid stays. Someone else's, or one deleted already: 404. */
+    @DeleteMapping("/api/me/habits/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteHabit(@PathVariable Long id, @AuthenticationPrincipal AppUserPrincipal me) {
+        service.delete(me.id(), id);
     }
 
     @GetMapping("/api/habits")

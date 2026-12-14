@@ -55,6 +55,10 @@ public class Habit {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Set when the player deletes the habit; the row stays for the days it was done. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     public Long getId() {
         return id;
     }
@@ -84,6 +88,10 @@ public class Habit {
         return createdAt;
     }
 
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
     public void setActive(boolean isActive) {
         this.active = isActive;
     }
@@ -94,6 +102,12 @@ public class Habit {
         this.difficulty = difficulty;
         this.stats.clear();
         this.stats.addAll(stats);
+    }
+
+    /** Deleted: switched off for good and out of every list. */
+    public void markDeleted(Instant at) {
+        this.active = false;
+        this.deletedAt = at;
     }
 
     public Habit(Long userId, String title, Difficulty difficulty, Set<Stat> stats, boolean active,

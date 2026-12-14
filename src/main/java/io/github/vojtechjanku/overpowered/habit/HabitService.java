@@ -93,8 +93,7 @@ public class HabitService {
     public Habit update(long userId, long habitId, HabitRequest request) {
         playerLock.lock(userId);
         AppUser user = users.findById(userId).orElseThrow();
-        Habit habit = habits.findById(habitId).filter(h -> h.getUserId().equals(userId))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit"));
+        Habit habit = ownHabit(userId, habitId);
         habit.edit(request.title().strip(), request.difficulty(), statsOrMainStat(request.stats(), user));
         try {
             return habits.saveAndFlush(habit);
@@ -102,6 +101,28 @@ public class HabitService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "You already have a habit called '%s'".formatted(habit.getTitle()));
         }
+    }
+
+    /**
+     * Deletes one of the player's habits. It leaves the lists at once, today's unfinished day with
+     * it, and is never on a day again. What it paid stays: the days it was done, and the
+     * activities and XP behind them, point at its row, which is kept with deleted_at set.
+     */
+    @Transactional
+    public void delete(long userId, long habitId) {
+        playerLock.lock(userId);
+        Habit habit = ownHabit(userId, habitId);
+        habit.markDeleted(clock.instant());
+        // An open day has no activity yet, so nothing points at it.
+        jdbc.sql("DELETE FROM habit_instance WHERE habit_id = :habitId AND status = 'OPEN'")
+                .param("habitId", habitId)
+                .update();
+    }
+
+    /** Someone else's habit, or a deleted one, is 404, the same as one that doesn't exist. */
+    private Habit ownHabit(long userId, long habitId) {
+        return habits.findById(habitId).filter(h -> h.getUserId().equals(userId) && !h.isDeleted())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit"));
     }
 
     /** No stat ticked means the stat of the player's class: a habit always trains something. */
@@ -157,7 +178,7 @@ public class HabitService {
             JOIN starter_habit sh ON sh.class_code = :classCode AND sh.title = h.title
             JOIN player_class c ON c.code = sh.class_code
             LEFT JOIN starter_habit_stat shs ON shs.class_code = sh.class_code AND shs.title = sh.title
-            WHERE h.user_id = :userId
+            WHERE h.user_id = :userId AND h.deleted_at IS NULL
             ON CONFLICT DO NOTHING
             """)
             .param("userId", user.getId())
@@ -174,8 +195,7 @@ public class HabitService {
     @Transactional
     public Habit setActive(Long userId, Long habitId, boolean active) {
         playerLock.lock(userId);
-        Habit habit = habits.findById(habitId).filter(h -> h.getUserId().equals(userId))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit"));
+        Habit habit = ownHabit(userId, habitId);
         if (active && !habit.getActive()) {
             requireRoomForAnotherActiveHabit(userId);
         }
@@ -276,7 +296,9 @@ public class HabitService {
     @Transactional(readOnly = true)
     public List<TodayHabit> todayInstances(Long userId) {
         LocalDate today = users.findById(userId).orElseThrow().today(clock);
-        return jdbc.sql(VIEW + "WHERE i.user_id = :userId AND i.period_start = :today ORDER BY h.title")
+        // A deleted habit's day that was done stays in the records, but not on the list.
+        return jdbc.sql(VIEW + "WHERE i.user_id = :userId AND i.period_start = :today AND h.deleted_at IS NULL "
+                        + "ORDER BY h.title")
                 .param("userId", userId)
                 .param("today", today)
                 .param("yesterday", today.minusDays(1))
