@@ -1,6 +1,8 @@
 package io.github.vojtechjanku.overpowered.habit;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -21,8 +23,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
 /**
- * A habit: a title, a difficulty and the stats it trains. The old description and frequency
- * columns are left to their database defaults: nothing reads them any more.
+ * A habit: a title, a difficulty, the stats it trains and the days of the week it is due. The old
+ * description and frequency columns are left to their database defaults: nothing reads them any
+ * more.
  */
 @Entity 
 @Table(name = "habit")
@@ -48,6 +51,13 @@ public class Habit {
     @Column(name = "stat_code")
     @Enumerated(EnumType.STRING)
     private Set<Stat> stats = new HashSet<>();
+
+    /** The days it is due, rows of habit_day. Eager, like the stats. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "habit_day", joinColumns = @JoinColumn(name = "habit_id"))
+    @Column(name = "day")
+    @Enumerated(EnumType.STRING)
+    private Set<DayOfWeek> days = new HashSet<>();
 
     @Column 
     private boolean active;
@@ -80,6 +90,15 @@ public class Habit {
         return stats.stream().sorted().toList();
     }
 
+    /** In week order, Monday first. */
+    public List<DayOfWeek> getDays() {
+        return days.stream().sorted().toList();
+    }
+
+    public boolean isDueOn(LocalDate day) {
+        return days.contains(day.getDayOfWeek());
+    }
+
     public boolean getActive() {
         return active;
     }
@@ -97,11 +116,13 @@ public class Habit {
     }
 
     /** An edit changes what the habit is from now on; what past completions paid stays as it was. */
-    public void edit(String title, Difficulty difficulty, Set<Stat> stats) {
+    public void edit(String title, Difficulty difficulty, Set<Stat> stats, Set<DayOfWeek> days) {
         this.title = title;
         this.difficulty = difficulty;
         this.stats.clear();
         this.stats.addAll(stats);
+        this.days.clear();
+        this.days.addAll(days);
     }
 
     /** Deleted: switched off for good and out of every list. */
@@ -110,12 +131,13 @@ public class Habit {
         this.deletedAt = at;
     }
 
-    public Habit(Long userId, String title, Difficulty difficulty, Set<Stat> stats, boolean active,
-                 Instant createdAt) {
+    public Habit(Long userId, String title, Difficulty difficulty, Set<Stat> stats, Set<DayOfWeek> days,
+                 boolean active, Instant createdAt) {
         this.userId = userId;
         this.title = title;
         this.difficulty = difficulty;
         this.stats = new HashSet<>(stats);
+        this.days = new HashSet<>(days);
         this.active = active;
         this.createdAt = createdAt;
     }

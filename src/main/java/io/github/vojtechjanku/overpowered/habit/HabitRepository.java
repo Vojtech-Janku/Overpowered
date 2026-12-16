@@ -7,8 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface HabitRepository extends JpaRepository<Habit, Long> {
 
-    /** The player's habits, deleted ones left out. The stats come in the same query (a join). */
-    @EntityGraph(attributePaths = "stats")
+    /** The player's habits, deleted ones left out. The stats and days come in the same query (joins). */
+    @EntityGraph(attributePaths = {"stats", "days"})
     List<Habit> findByUserIdAndDeletedAtIsNullOrderByTitle(Long userId);
 
     long countByUserIdAndActiveTrue(Long userId);
