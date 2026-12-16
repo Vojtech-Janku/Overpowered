@@ -1,7 +1,9 @@
 package io.github.vojtechjanku.overpowered.skill;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,6 +13,9 @@ import java.util.Map;
 import io.github.vojtechjanku.overpowered.TestPlayers;
 import io.github.vojtechjanku.overpowered.TestPlayers.Player;
 import io.github.vojtechjanku.overpowered.TestcontainersConfiguration;
+import io.github.vojtechjanku.overpowered.progression.LevelCurve;
+
+import com.jayway.jsonpath.JsonPath;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,14 +87,155 @@ class ClassSkillIntegrationTest {
                 .andExpect(jsonPath("$.ready").value(true));
     }
 
+    // --- Damage skills ------------------------------------------------------------------------
+
+    @Test
+    void devastatingBlowHitsTheRaidScaledByStrength() throws Exception {
+        damageSkillScalesWith("FIGHTER", "STR", "DEVASTATING_BLOW");
+    }
+
+    @Test
+    void astralBoltScalesWithIntelligence() throws Exception {
+        damageSkillScalesWith("SORCERER", "INT", "ASTRAL_BOLT");
+    }
+
+    @Test
+    void anUnchargedSkillCannotBeUsed() throws Exception {
+        var fighter = players.register("FIGHTER");
+        players.newGuild(fighter);
+        charge(fighter, 19 - (int) auraGained(fighter));
+
+        use(fighter).andExpect(status().isConflict());
+
+        assertThat(skillHits(fighter)).isZero();
+    }
+
+    @Test
+    void aChargeHoldsOneUse() throws Exception {
+        var fighter = players.register("FIGHTER");
+        players.newGuild(fighter);
+        charge(fighter, 20);
+        charge(fighter, 20);
+
+        use(fighter).andExpect(status().isOk());
+        use(fighter).andExpect(status().isConflict());
+
+        assertThat(skillHits(fighter)).isEqualTo(1);
+    }
+
+    @Test
+    void aSkillNeedsAGuildAndAnActiveRaid() throws Exception {
+        var loner = players.register("FIGHTER");
+        charge(loner, 20);
+        use(loner).andExpect(status().isConflict());
+        skill(loner).andExpect(jsonPath("$.ready").value(true));
+
+        var fighter = players.register("FIGHTER");
+        long guildId = players.newGuild(fighter);
+        charge(fighter, 20);
+        raid(fighter);
+        jdbc.sql("UPDATE raid SET hp_remaining = 0, status = 'DEFEATED' WHERE guild_id = :guildId")
+                .param("guildId", guildId)
+                .update();
+
+        use(fighter).andExpect(status().isConflict());
+        assertThat(skillHits(fighter)).isZero();
+    }
+
+    @Test
+    void aSkillCanLandTheKillingBlow() throws Exception {
+        var fighter = players.register("FIGHTER");
+        long guildId = players.newGuild(fighter);
+        charge(fighter, 20);
+        raid(fighter);
+        jdbc.sql("UPDATE raid SET hp_remaining = 5 WHERE guild_id = :guildId")
+                .param("guildId", guildId)
+                .update();
+
+        use(fighter)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.killingBlow").value(true))
+                .andExpect(jsonPath("$.reward.aura").value(20));
+
+        long killingBlows = jdbc.sql("""
+                        SELECT COUNT(*) FROM xp_event e
+                        JOIN skill_use s ON s.id = e.skill_use_id
+                        WHERE e.user_id = :userId AND e.source = 'KILLING_BLOW' AND e.amount = 20
+                        """)
+                .param("userId", fighter.id())
+                .query(Long.class)
+                .single();
+        assertThat(killingBlows).isEqualTo(1);
+        assertThat(JsonPath.<String>read(raid(fighter), "$.status")).isEqualTo("DEFEATED");
+    }
+
     // --- Login --------------------------------------------------------------------------------
 
     @Test
     void skillsNeedALogin() throws Exception {
         mvc.perform(get("/api/me/skill")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/me/skill").with(csrf())).andExpect(status().isUnauthorized());
     }
 
     // --- Helpers ------------------------------------------------------------------------------
+
+    /**
+     * Charges and uses the class's damage skill twice: once at the class's starting level of the
+     * stat, then after two HARD quests in that stat have raised it.
+     */
+    private void damageSkillScalesWith(String classCode, String stat, String skillCode) throws Exception {
+        var player = players.register(classCode);
+        players.newGuild(player);
+        charge(player, 20);
+
+        int expected = 20 + 10 * LevelCurve.of(players.totalXp(player, stat)).level();
+        int before = JsonPath.read(raid(player), "$.hpRemaining");
+
+        use(player)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.damage").value(expected))
+                .andExpect(jsonPath("$.skill.charge").value(0))
+                .andExpect(jsonPath("$.skill.ready").value(false));
+
+        String raid = raid(player);
+        assertThat(JsonPath.<Integer>read(raid, "$.hpRemaining")).isEqualTo(before - expected);
+        assertThat(JsonPath.<String>read(raid, "$.hits[-1].skillCode")).isEqualTo(skillCode);
+
+        players.doQuest(player, "HARD", "[\"%s\"]".formatted(stat)).andExpect(status().isOk());
+        players.doQuest(player, "HARD", "[\"%s\"]".formatted(stat)).andExpect(status().isOk());
+        int level = LevelCurve.of(players.totalXp(player, stat)).level();
+        assertThat(level).isEqualTo(1);
+        charge(player, 20);
+
+        use(player)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.damage").value(30));
+    }
+
+    private ResultActions use(Player player) throws Exception {
+        return mvc.perform(post("/api/me/skill").session(player.session()).with(csrf()));
+    }
+
+    /** The guild's raid as JSON; the first call this week creates it. */
+    private String raid(Player player) throws Exception {
+        return mvc.perform(get("/api/me/raid").session(player.session()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private int freshDay = 10;
+
+    /** Aura gained on a day no other test event uses, so the unique day index never clashes. */
+    private void charge(Player player, int amount) {
+        aura(player, "PERFECT_DAY", amount, freshDay++);
+    }
+
+    private long skillHits(Player player) {
+        return jdbc.sql("SELECT COUNT(*) FROM raid_hit WHERE user_id = :userId AND skill_use_id IS NOT NULL")
+                .param("userId", player.id())
+                .query(Long.class)
+                .single();
+    }
 
     private ResultActions skill(Player player) throws Exception {
         return mvc.perform(get("/api/me/skill").session(player.session())).andExpect(status().isOk());

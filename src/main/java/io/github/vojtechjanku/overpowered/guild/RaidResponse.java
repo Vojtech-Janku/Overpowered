@@ -12,6 +12,10 @@ import java.util.List;
 public record RaidResponse(Long id, LocalDate weekStart, String bossCode, String bossName, String bossTagline,
                            String bossVice, int maxHp, int hpRemaining, String status, List<Hit> hits) {
 
-    /** One hit on the boss. OffsetDateTime, not Instant: what the Postgres driver reads a timestamptz as. */
-    public record Hit(String displayName, int damage, boolean killingBlow, OffsetDateTime createdAt) { }
+    /**
+     * One hit on the boss. {@code skillCode} names the skill that landed it, null for a finished
+     * habit or quest. OffsetDateTime, not Instant: what the Postgres driver reads a timestamptz as.
+     */
+    public record Hit(String displayName, String skillCode, int damage, boolean killingBlow,
+                      OffsetDateTime createdAt) { }
 }

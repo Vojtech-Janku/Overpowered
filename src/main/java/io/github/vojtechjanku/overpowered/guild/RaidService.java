@@ -1,5 +1,6 @@
 package io.github.vojtechjanku.overpowered.guild;
 
+import java.sql.Types;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -90,6 +91,22 @@ public class RaidService {
                 .single();
     }
 
+    /** What one hit did to the boss. */
+    public record HitResult(int damage, boolean killingBlow) { }
+
+    /**
+     * This week's raid of the guild while it is ACTIVE; empty once the boss is defeated (or, as the
+     * job may not have run yet, if the raid is somehow closed already).
+     */
+    @Transactional
+    public Optional<Long> activeRaid(long guildId) {
+        long raidId = currentRaid(guildId);
+        return jdbc.sql("SELECT id FROM raid WHERE id = :raidId AND status = 'ACTIVE'")
+                .param("raidId", raidId)
+                .query(Long.class)
+                .optional();
+    }
+
     /**
      * Called at the end of {@code ActivityService.complete}, inside its transaction
      * ({@code REQUIRED} joins it). No guild, or an activity that paid no XP, means no hit: the
@@ -101,10 +118,17 @@ public class RaidService {
             return;
         }
         members.findById(userId)
-                .ifPresent(m -> hit(userId, m.getGuildId(), activityId, damage, now));
+                .ifPresent(m -> hit(userId, m.getGuildId(), activityId, null, damage, now));
     }
 
-    void hit(long userId, long guildId, long activityId, int damage, Instant now) {
+    /**
+     * One hit on this week's boss, caused by a finished activity or by a skill: exactly one of
+     * {@code activityId} and {@code skillUseId} is set. Empty when the boss was already at 0, so
+     * nothing landed.
+     */
+    @Transactional
+    public Optional<HitResult> hit(long userId, long guildId, Long activityId, Long skillUseId, int damage,
+                                   Instant now) {
         long raidId = currentRaid(guildId);
 
         Optional<Integer> remaining = jdbc.sql("""
@@ -119,14 +143,15 @@ public class RaidService {
         .query(Integer.class)
         .optional();
         
-        if (remaining.isEmpty()) return;
+        if (remaining.isEmpty()) return Optional.empty();
         boolean killingBlow = remaining.get() == 0;
         jdbc.sql("""
-                INSERT INTO raid_hit (raid_id, activity_id, user_id, damage, killing_blow, created_at) 
-                VALUES (:raidId, :activityId, :userId, :damage, :killingBlow, :now)    
+                INSERT INTO raid_hit (raid_id, activity_id, skill_use_id, user_id, damage, killing_blow, created_at) 
+                VALUES (:raidId, :activityId, :skillUseId, :userId, :damage, :killingBlow, :now)    
         """)
         .param("raidId", raidId)
-        .param("activityId", activityId)
+        .param("activityId", activityId, Types.BIGINT)
+        .param("skillUseId", skillUseId, Types.BIGINT)
         .param("userId", userId)
         .param("damage", damage)
         .param("killingBlow", killingBlow)
@@ -134,25 +159,26 @@ public class RaidService {
         .update();
 
         if (killingBlow) {
-            payKillingBlow(userId, activityId, now);
+            payKillingBlow(userId, activityId, skillUseId, now);
         }
-
+        return Optional.of(new HitResult(damage, killingBlow));
     }
 
     /**
-     * The aura for the killing blow, tied to the activity that landed it. No ON CONFLICT, unlike
-     * the daily close: that one is rerun on purpose, while a killing blow happens once per raid
-     * (the atomic UPDATE and raid_one_killing_blow see to it). A duplicate here would be a bug,
-     * and it should fail loudly instead of being skipped.
+     * The aura for the killing blow, tied to the activity or the skill use that landed it. No ON
+     * CONFLICT, unlike the daily close: that one is rerun on purpose, while a killing blow happens
+     * once per raid (the atomic UPDATE and raid_one_killing_blow see to it). A duplicate here
+     * would be a bug, and it should fail loudly instead of being skipped.
      */
-    private void payKillingBlow(long userId, long activityId, Instant now) {
+    private void payKillingBlow(long userId, Long activityId, Long skillUseId, Instant now) {
         jdbc.sql("""
-                INSERT INTO xp_event (user_id, stat, amount, source, activity_id, created_at)
-                VALUES (:userId, 'AURA', :amount, 'KILLING_BLOW', :activityId, :now)
+                INSERT INTO xp_event (user_id, stat, amount, source, activity_id, skill_use_id, created_at)
+                VALUES (:userId, 'AURA', :amount, 'KILLING_BLOW', :activityId, :skillUseId, :now)
                 """)
                 .param("userId", userId)
                 .param("amount", Rewards.KILLING_BLOW_AURA)
-                .param("activityId", activityId)
+                .param("activityId", activityId, Types.BIGINT)
+                .param("skillUseId", skillUseId, Types.BIGINT)
                 .param("now", now.atOffset(ZoneOffset.UTC))
                 .update();
     }
@@ -204,9 +230,10 @@ public class RaidService {
                 .single();
 
         List<RaidResponse.Hit> hits = jdbc.sql("""
-                SELECT u.display_name, h.damage, h.killing_blow, h.created_at
+                SELECT u.display_name, s.skill_code, h.damage, h.killing_blow, h.created_at
                 FROM raid_hit h
                 JOIN app_user u ON u.id = h.user_id
+                LEFT JOIN skill_use s ON s.id = h.skill_use_id
                 WHERE h.raid_id = :raidId
                 ORDER BY h.created_at, h.id
                 """)
