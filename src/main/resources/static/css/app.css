@@ -552,6 +552,35 @@ button.task:hover .check { border-color: var(--accent); }
 .quick .picks { display: flex; flex-wrap: wrap; gap: 4px; }
 .quick .picks button { padding: 5px 10px; font-size: 0.78rem; }
 .meta .days { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.quick .questline-pick { width: auto; flex: 0 1 12em; padding: 6px 8px; }
+.quick .questline-pick[hidden] { display: none; }
+
+/* ---- Questlines: the goal on top, its quests stacked under it ---- */
+
+.questlines { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.questlines:not(:empty) { margin-bottom: 10px; }
+.questline {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.12);
+}
+.questline-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.questline-head strong { overflow-wrap: anywhere; }
+.questline-head .actions { display: flex; gap: 6px; flex: none; align-items: center; }
+.questline .rows { padding-left: 8px; }
+.row .actions select.move { width: auto; max-width: 8.5em; padding: 5px 6px; font-size: 0.8rem; }
+/* A quest row with a move menu: on a phone the buttons go under the title rather than squeeze it. */
+#quests .row, .questline .row { flex-wrap: wrap; }
+#quests .row > .main, .questline .row > .main { flex: 1 1 11em; }
+#quests .row .actions, .questline .row .actions { margin-left: auto; }
+/* The questline form is only a title: always one line. */
+.quick.questline-form { flex-wrap: nowrap; }
+.quick.questline-form .quick-title { flex: 1 1 auto; }
+.quick.questline-form .add { margin-left: 0; }
 
 @media (min-width: 560px) {
   .quick { flex-wrap: nowrap; }
