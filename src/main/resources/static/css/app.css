@@ -674,8 +674,53 @@ button.task:hover .check { border-color: var(--accent); }
   15% { opacity: 1; transform: translate(-50%, 0) scale(1.1); }
   100% { opacity: 0; transform: translate(-50%, -46px) scale(1); }
 }
+/* A class skill on the boss, for about a second: a slash, a falling bolt or a golden pulse. */
+.skill-effect { position: absolute; pointer-events: none; }
+.skill-effect[data-skill="DEVASTATING_BLOW"] {
+  inset: 8% 12%;
+  background: linear-gradient(118deg, transparent 46%, rgba(255, 244, 228, 0.95) 49.5%, #ff9a52 50.5%, transparent 54%);
+  filter: drop-shadow(0 0 10px rgba(255, 120, 50, 0.9));
+  animation: skill-slash 0.5s ease-out forwards;
+}
+.skill-effect[data-skill="ASTRAL_BOLT"] {
+  left: calc(50% - 4px);
+  top: 0;
+  width: 8px;
+  height: 78%;
+  border-radius: 4px;
+  background: linear-gradient(to bottom, transparent, #9f8cff 35%, #f2eeff);
+  box-shadow: 0 0 18px 4px rgba(150, 125, 255, 0.75);
+  transform-origin: 50% 0;
+  animation: skill-bolt 0.6s ease-in forwards;
+}
+.skill-effect[data-skill="INSPIRING_SHOUT"] {
+  left: calc(50% - 60px);
+  top: calc(50% - 60px);
+  width: 120px;
+  height: 120px;
+  border: 3px solid var(--gold);
+  border-radius: 50%;
+  box-shadow: 0 0 24px rgba(242, 193, 78, 0.7), inset 0 0 24px rgba(242, 193, 78, 0.5);
+  animation: skill-pulse 1s ease-out forwards;
+}
+@keyframes skill-slash {
+  0% { opacity: 0; clip-path: inset(0 100% 0 0); }
+  30% { opacity: 1; }
+  60% { clip-path: inset(0 0 0 0); }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); }
+}
+@keyframes skill-bolt {
+  0% { opacity: 0; transform: scaleY(0); }
+  45% { opacity: 1; transform: scaleY(1); }
+  100% { opacity: 0; transform: scaleY(1); }
+}
+@keyframes skill-pulse {
+  0% { opacity: 1; transform: scale(0.2); }
+  100% { opacity: 0; transform: scale(1.8); }
+}
 @media (prefers-reduced-motion: reduce) {
   .boss-stage * { animation: none !important; transition: none !important; }
+  .skill-effect { display: none; }
 }
 
 .boss-name { margin: 0; font-family: var(--serif); font-size: 1.35rem; font-weight: 600; letter-spacing: 0.03em; }
@@ -684,6 +729,16 @@ button.task:hover .check { border-color: var(--accent); }
 .boss-vice strong { color: var(--text); font-weight: 600; }
 .hp-line { display: flex; justify-content: space-between; margin: 6px 0 0; font-size: 0.82rem; color: var(--muted); }
 .raid-status { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ok); }
+.buff { margin: 6px 0 0; font-size: 0.85rem; color: var(--gold); }
+
+/* The class skill under the boss: its button, and the charge filling up beside it. */
+.skill { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; }
+.skill-use { flex: none; }
+.skill[data-ready="true"] .skill-use:enabled { border-color: var(--gold); box-shadow: 0 0 14px rgba(242, 193, 78, 0.35); }
+.skill .charge { flex: 1; min-width: 0; }
+.skill .charge progress { display: block; width: 100%; }
+.skill .charge small { display: block; margin-top: 4px; font-size: 0.78rem; color: var(--muted); }
+progress.charge { --bar: var(--gold); height: 8px; }
 .hits .row { padding: 8px 12px; font-size: 0.9rem; }
 .hits .row.kill { border-color: var(--gold); box-shadow: 0 0 12px rgba(242, 193, 78, 0.25); }
 .hits small { color: var(--muted); }

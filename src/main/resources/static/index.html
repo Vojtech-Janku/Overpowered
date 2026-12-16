@@ -55,11 +55,11 @@
   <script type="module">
     import { activityForm, daysLabel } from "/js/activity-form.js";
     import { api } from "/js/api.js";
-    import { bossHit, bossStage } from "/js/boss.js";
+    import { bossHit, bossStage, skillEffect } from "/js/boss.js";
     import { copy } from "/js/copy.js";
     import {
       applyCopy, bar, difficultyTag, el, formatDay, messageFor, mountNav, plusDays, refreshHeader,
-      showLoadFailure, showReward, statChips, timeAgo, toast,
+      rewardText, showLoadFailure, showReward, statChips, timeAgo, toast,
     } from "/js/ui.js";
 
     const t = copy.dungeon;
@@ -131,10 +131,11 @@
         return;
       }
       showReward(result.reward);
-      // XP, gold, Aura and the boss's HP may all have changed: the server is the authority.
-      const damage = result.reward.damage;
+      // XP, gold, Aura and the boss's HP may all have changed: the server is the authority. Aura
+      // gained also charges the skill under the boss.
+      const { damage, aura } = result.reward;
       await Promise.allSettled([reload(), refreshHeader(),
-        damage > 0 && loadRaid().then((stage) => stage && bossHit(stage, damage))]);
+        (damage > 0 || aura) && loadRaid().then((stage) => stage && damage > 0 && bossHit(stage, damage))]);
     }
 
     // ---- Quests and questlines ----
@@ -239,7 +240,8 @@
         const result = await api.post(`/api/me/questlines/${line.id}/${action}`);
         if (action === "finish" && !result.reward.aura) toast(t.finishedSameDay);
         else showReward(result.reward);
-        await Promise.allSettled([loadQuests(), refreshHeader()]);
+        // A finish's Aura charges the skill under the boss.
+        await Promise.allSettled([loadQuests(), refreshHeader(), result.reward.aura > 0 && loadRaid()]);
       } catch (error) {
         toast(messageFor(error, t.questlineErrors), "error");
         await loadQuests();
@@ -323,10 +325,17 @@
 
     // ---- The guild's boss of the week ----
 
-    /** Draws the raid, and resolves to the boss's stage (null for a boss without art yet). */
+    /** The raid as last drawn: a shout's toast reads the buff from it. */
+    let shownRaid = null;
+
+    /**
+     * Draws the raid with the player's skill under the boss, and resolves to the boss's stage
+     * (null for a boss without art yet).
+     */
     async function loadRaid() {
-      // 204 (null) when the player is in no guild.
-      const raid = await api.get("/api/me/raid");
+      // The raid is 204 (null) when the player is in no guild.
+      const [raid, skill] = await Promise.all([api.get("/api/me/raid"), api.get("/api/me/skill")]);
+      shownRaid = raid;
       const box = document.getElementById("raid");
       if (!raid) {
         box.replaceChildren(el("p", { className: "empty" }, t.noGuild, " ",
@@ -340,19 +349,75 @@
         stage ?? "",
         el("p", { className: "boss-name" }, raid.bossName, " ",
           t.raidStatus[raid.status] && el("span", { className: "raid-status" }, t.raidStatus[raid.status])),
-        raid.bossTagline && el("p", { className: "boss-tagline" }, raid.bossTagline),
-        raid.bossVice && el("p", { className: "boss-vice" }, `${t.vice}: `, el("strong", {}, raid.bossVice)),
+        // replaceChildren, unlike el, would print a null: "" stands for nothing here.
+        raid.buff ? el("p", { className: "buff" },
+          t.inspired(raid.buff.displayName, raid.buff.percent, untilTime(raid.buff.until))) : "",
+        raid.bossTagline ? el("p", { className: "boss-tagline" }, raid.bossTagline) : "",
+        // The first bosses stand for no vice yet (null): no line rather than "null".
+        raid.bossVice ? el("p", { className: "boss-vice" }, `${t.vice}: `, el("strong", {}, raid.bossVice)) : "",
         bar(raid.hpRemaining, raid.maxHp, t.hp(raid.hpRemaining, raid.maxHp), "hp"),
         el("p", { className: "hp-line" }, el("span", {}, t.hp(raid.hpRemaining, raid.maxHp))),
+        skillBlock(skill, raid),
         el("h3", {}, t.hits),
         hits.length === 0
           ? el("p", { className: "empty" }, t.noHits)
           : el("ul", { className: "rows hits" }, hits.map((hit) =>
               el("li", { className: hit.killingBlow ? "row kill" : "row" },
-                el("span", { className: "main" }, el("strong", {}, hit.displayName),
+                // A skill's hit leads with the skill; a habit's or a quest's with the player.
+                el("span", { className: "main" },
+                  hit.skillCode ? [el("strong", {}, copy.skills[hit.skillCode]), ` ${hit.displayName}`]
+                    : el("strong", {}, hit.displayName),
                   el("small", {}, timeAgo(hit.createdAt))),
                 el("span", {}, t.hitDamage(hit.damage), hit.killingBlow ? ` · ${t.killingBlow}` : "")))));
       return stage;
+    }
+
+    /** "Thu 14:05": when the guild's shout runs out, a day after it was shouted. */
+    function untilTime(instant) {
+      return new Date(instant).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    }
+
+    /**
+     * The player's class skill: a button with the skill's name, usable once the charge is full and
+     * while there is a boss to fight, and the charge filling up with the Aura gained.
+     */
+    function skillBlock(skill, raid) {
+      const name = copy.skills[skill.code];
+      const charge = t.skillCharge(skill.charge, skill.full);
+      return el("div", { className: "skill", dataset: { skill: skill.code, ready: skill.ready } },
+        el("button", {
+          type: "button", className: "skill-use", ariaLabel: t.useSkill(name),
+          disabled: !skill.ready || raid.status !== "ACTIVE",
+          onclick: (event) => useSkill(event.currentTarget, skill.code),
+        }, name),
+        el("div", { className: "charge" }, bar(skill.charge, skill.full, charge, "charge"), el("small", {}, charge)));
+    }
+
+    /**
+     * Uses the skill, then shows it land: the effect on the boss and the toast. Disabled at once:
+     * a double tap is one use (the server answers the second with a 409 anyway).
+     */
+    async function useSkill(button, code) {
+      button.disabled = true;
+      let result;
+      try {
+        result = await api.post("/api/me/skill");
+      } catch (error) {
+        toast(messageFor(error, t.skillErrors), "error");
+        await loadRaid();
+        return;
+      }
+      const { reward } = result;
+      const stage = await loadRaid();
+      const buff = shownRaid?.buff;
+      if (code === "INSPIRING_SHOUT" && buff) {
+        const hours = Math.round((Date.parse(buff.until) - Date.now()) / 3600000);
+        toast(t.shouted(copy.skills[code], buff.percent, hours));
+      } else {
+        toast(t.skillUsed(copy.skills[code], rewardText(reward)), reward.killingBlow ? "kill" : "ok");
+      }
+      if (stage) skillEffect(stage, code, reward.damage);
+      if (reward.aura) await refreshHeader();
     }
 
     // ---- All habits: switch them on and off, edit one, delete one, add one ----

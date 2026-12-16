@@ -91,6 +91,19 @@ public final class Rewards {
     /** Aura for a flex's author per kudos from a guildmate, only on a flex that earned Aura itself. */
     public static final int KUDOS_AURA = 1;
 
+    // --- Class skills ---------------------------------------------------------------------------
+
+    /** Aura gained since the last use that fills a skill. A full skill holds one use. */
+    public static final int SKILL_CHARGE = 20;
+    /** Damage of a Devastating Blow or an Astral Bolt at level 0 of its stat. */
+    public static final int SKILL_BASE_DAMAGE = 20;
+    /** Extra damage per level of the skill's stat: STR for the Blow, INT for the Bolt. */
+    public static final int SKILL_DAMAGE_PER_LEVEL = 10;
+    /** How much harder every hit in the guild lands while an Inspiring Shout lasts, in percent. */
+    public static final int SHOUT_BONUS_PERCENT = 25;
+    /** How long an Inspiring Shout lasts. A second shout starts it again; shouts don't stack. */
+    public static final int SHOUT_HOURS = 24;
+
     // --- The Agora (the market) -------------------------------------------------------------------
 
     /** The player's day on which the Agora (the market) opens; the day of registering is day 1. */

@@ -1,9 +1,12 @@
 package io.github.vojtechjanku.overpowered.guild;
 
+import java.sql.Types;
 import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
@@ -90,6 +93,22 @@ public class RaidService {
                 .single();
     }
 
+    /** What one hit did to the boss. */
+    public record HitResult(int damage, boolean killingBlow) { }
+
+    /**
+     * This week's raid of the guild while it is ACTIVE; empty once the boss is defeated (or, as the
+     * job may not have run yet, if the raid is somehow closed already).
+     */
+    @Transactional
+    public Optional<Long> activeRaid(long guildId) {
+        long raidId = currentRaid(guildId);
+        return jdbc.sql("SELECT id FROM raid WHERE id = :raidId AND status = 'ACTIVE'")
+                .param("raidId", raidId)
+                .query(Long.class)
+                .optional();
+    }
+
     /**
      * Called at the end of {@code ActivityService.complete}, inside its transaction
      * ({@code REQUIRED} joins it). No guild, or an activity that paid no XP, means no hit: the
@@ -101,11 +120,20 @@ public class RaidService {
             return;
         }
         members.findById(userId)
-                .ifPresent(m -> hit(userId, m.getGuildId(), activityId, damage, now));
+                .ifPresent(m -> hit(userId, m.getGuildId(), activityId, null, damage, now));
     }
 
-    void hit(long userId, long guildId, long activityId, int damage, Instant now) {
+    /**
+     * One hit on this week's boss, caused by a finished activity or by a skill: exactly one of
+     * {@code activityId} and {@code skillUseId} is set. While the guild's Inspiring Shout lasts,
+     * every hit lands harder, whatever its cause. Returns what was dealt; empty when the boss was
+     * already at 0, so nothing landed.
+     */
+    @Transactional
+    public Optional<HitResult> hit(long userId, long guildId, Long activityId, Long skillUseId, int damage,
+                                   Instant now) {
         long raidId = currentRaid(guildId);
+        int dealt = shout(guildId, now).isPresent() ? shouted(damage) : damage;
 
         Optional<Integer> remaining = jdbc.sql("""
                 UPDATE raid 
@@ -114,47 +142,75 @@ public class RaidService {
                 WHERE id = :raidId AND hp_remaining > 0 
                 RETURNING hp_remaining
         """)
-        .param("damage", damage)
+        .param("damage", dealt)
         .param("raidId", raidId)
         .query(Integer.class)
         .optional();
         
-        if (remaining.isEmpty()) return;
+        if (remaining.isEmpty()) return Optional.empty();
         boolean killingBlow = remaining.get() == 0;
         jdbc.sql("""
-                INSERT INTO raid_hit (raid_id, activity_id, user_id, damage, killing_blow, created_at) 
-                VALUES (:raidId, :activityId, :userId, :damage, :killingBlow, :now)    
+                INSERT INTO raid_hit (raid_id, activity_id, skill_use_id, user_id, damage, killing_blow, created_at) 
+                VALUES (:raidId, :activityId, :skillUseId, :userId, :damage, :killingBlow, :now)    
         """)
         .param("raidId", raidId)
-        .param("activityId", activityId)
+        .param("activityId", activityId, Types.BIGINT)
+        .param("skillUseId", skillUseId, Types.BIGINT)
         .param("userId", userId)
-        .param("damage", damage)
+        .param("damage", dealt)
         .param("killingBlow", killingBlow)
         .param("now", now.atOffset(ZoneOffset.UTC))
         .update();
 
         if (killingBlow) {
-            payKillingBlow(userId, activityId, now);
+            payKillingBlow(userId, activityId, skillUseId, now);
         }
-
+        return Optional.of(new HitResult(dealt, killingBlow));
     }
 
     /**
-     * The aura for the killing blow, tied to the activity that landed it. No ON CONFLICT, unlike
-     * the daily close: that one is rerun on purpose, while a killing blow happens once per raid
-     * (the atomic UPDATE and raid_one_killing_blow see to it). A duplicate here would be a bug,
-     * and it should fail loudly instead of being skipped.
+     * The aura for the killing blow, tied to the activity or the skill use that landed it. No ON
+     * CONFLICT, unlike the daily close: that one is rerun on purpose, while a killing blow happens
+     * once per raid (the atomic UPDATE and raid_one_killing_blow see to it). A duplicate here
+     * would be a bug, and it should fail loudly instead of being skipped.
      */
-    private void payKillingBlow(long userId, long activityId, Instant now) {
+    private void payKillingBlow(long userId, Long activityId, Long skillUseId, Instant now) {
         jdbc.sql("""
-                INSERT INTO xp_event (user_id, stat, amount, source, activity_id, created_at)
-                VALUES (:userId, 'AURA', :amount, 'KILLING_BLOW', :activityId, :now)
+                INSERT INTO xp_event (user_id, stat, amount, source, activity_id, skill_use_id, created_at)
+                VALUES (:userId, 'AURA', :amount, 'KILLING_BLOW', :activityId, :skillUseId, :now)
                 """)
                 .param("userId", userId)
                 .param("amount", Rewards.KILLING_BLOW_AURA)
-                .param("activityId", activityId)
+                .param("activityId", activityId, Types.BIGINT)
+                .param("skillUseId", skillUseId, Types.BIGINT)
                 .param("now", now.atOffset(ZoneOffset.UTC))
                 .update();
+    }
+
+    /** A hit raised by an Inspiring Shout, rounded up so even a 1 gains something. */
+    static int shouted(int damage) {
+        return Math.ceilDiv(damage * (100 + Rewards.SHOUT_BONUS_PERCENT), 100);
+    }
+
+    /**
+     * The guild's newest Inspiring Shout that still lasts at {@code now}. A second shout restarts
+     * the buff instead of stacking on the first, because only the newest one counts.
+     */
+    private Optional<RaidResponse.Buff> shout(long guildId, Instant now) {
+        Duration lasts = Duration.ofHours(Rewards.SHOUT_HOURS);
+        return jdbc.sql("""
+                        SELECT u.display_name, s.created_at
+                        FROM skill_use s
+                        JOIN app_user u ON u.id = s.user_id
+                        WHERE s.guild_id = :guildId AND s.skill_code = 'INSPIRING_SHOUT' AND s.created_at > :since
+                        ORDER BY s.created_at DESC, s.id DESC
+                        LIMIT 1
+                        """)
+                .param("guildId", guildId)
+                .param("since", now.minus(lasts).atOffset(ZoneOffset.UTC))
+                .query((rs, row) -> new RaidResponse.Buff(rs.getString("display_name"),
+                        rs.getObject("created_at", OffsetDateTime.class).plus(lasts), Rewards.SHOUT_BONUS_PERCENT))
+                .optional();
     }
 
     /**
@@ -192,7 +248,7 @@ public class RaidService {
 
     private RaidResponse view(long raidId) {
         RaidRow raid = jdbc.sql("""
-                SELECT r.id, r.week_start, b.code AS boss_code, b.name AS boss_name, b.tagline AS boss_tagline,
+                SELECT r.id, r.guild_id, r.week_start, b.code AS boss_code, b.name AS boss_name, b.tagline AS boss_tagline,
                        b.vice AS boss_vice,
                        r.max_hp, r.hp_remaining, r.status
                 FROM raid r
@@ -204,9 +260,10 @@ public class RaidService {
                 .single();
 
         List<RaidResponse.Hit> hits = jdbc.sql("""
-                SELECT u.display_name, h.damage, h.killing_blow, h.created_at
+                SELECT u.display_name, s.skill_code, h.damage, h.killing_blow, h.created_at
                 FROM raid_hit h
                 JOIN app_user u ON u.id = h.user_id
+                LEFT JOIN skill_use s ON s.id = h.skill_use_id
                 WHERE h.raid_id = :raidId
                 ORDER BY h.created_at, h.id
                 """)
@@ -215,9 +272,10 @@ public class RaidService {
                 .list();
 
         return new RaidResponse(raid.id(), raid.weekStart(), raid.bossCode(), raid.bossName(), raid.bossTagline(),
-                raid.bossVice(), raid.maxHp(), raid.hpRemaining(), raid.status(), hits);
+                raid.bossVice(), raid.maxHp(), raid.hpRemaining(), raid.status(), hits,
+                shout(raid.guildId(), clock.instant()).orElse(null));
     }
 
-    private record RaidRow(Long id, LocalDate weekStart, String bossCode, String bossName, String bossTagline,
+    private record RaidRow(Long id, long guildId, LocalDate weekStart, String bossCode, String bossName, String bossTagline,
                            String bossVice, int maxHp, int hpRemaining, String status) { }
 }

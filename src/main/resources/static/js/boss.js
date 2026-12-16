@@ -12,6 +12,9 @@ const WITH_ART = new Set(["CORRECTOR", "PALE_WEAVE", "SEALED_KNIGHT"]);
 const POSES = ["idle", "hit"];
 
 const HIT_MS = 1300;
+/** How long a skill's effect shows, and when in it the blow lands on the boss. */
+const EFFECT_MS = 1100;
+const LANDS_MS = 350;
 
 /**
  * The stage for a raid, or null when its boss has no art yet. {@code previous} is the stage
@@ -40,6 +43,18 @@ export function bossHit(stage, damage) {
   const number = el("span", { className: "boss-damage" }, `\u2212${damage}`);
   stage.append(number);
   setTimeout(() => number.remove(), HIT_MS + 200);
+}
+
+/**
+ * Shows a class skill on the boss: a slash for the Devastating Blow, a falling bolt for the
+ * Astral Bolt, a golden pulse for the Inspiring Shout (all drawn in CSS, by data-skill). A damage
+ * skill then lands as a hit of {@code damage}.
+ */
+export function skillEffect(stage, code, damage) {
+  const effect = el("span", { className: "skill-effect", dataset: { skill: code } });
+  stage.append(effect);
+  setTimeout(() => effect.remove(), EFFECT_MS);
+  if (damage > 0) setTimeout(() => bossHit(stage, damage), LANDS_MS);
 }
 
 const backToIdle = new WeakMap();

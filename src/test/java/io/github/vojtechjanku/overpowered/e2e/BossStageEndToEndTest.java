@@ -35,6 +35,9 @@ class BossStageEndToEndTest extends EndToEndTest {
         page.reload();
         assertThat(page.locator(".boss-name")).containsText("Shambler");
         assertThat(stage).hasCount(0);
+        // The first bosses stand for no vice yet: the line is left out, not shown as "null".
+        assertThat(page.locator(".boss-vice")).hasCount(0);
+        assertThat(page.locator("#raid")).not().containsText("null");
 
         meet(username, "SEALED_KNIGHT");
         page.reload();

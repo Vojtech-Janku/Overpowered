@@ -56,6 +56,9 @@ lasts 30 days, and with nightly backups.
   market. After a fall, a reflection in the Monastery wins some Aura back; skipping it wins nothing.
 - **Guilds and raids.** Friends join a guild with an invite code and fight a weekly boss whose HP
   grows with the guild. A leaderboard ranks the members by Aura.
+- **Class skills.** Each class has one skill against the boss, charged by the Aura the player
+  gains: the Fighter's Devastating Blow and the Sorcerer's Astral Bolt hit harder as their stat
+  levels up, and the Bard's Inspiring Shout makes every guildmate's hit land harder for a day.
 
 ## The engineering
 
