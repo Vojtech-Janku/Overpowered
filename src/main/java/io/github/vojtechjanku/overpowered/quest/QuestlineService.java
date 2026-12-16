@@ -49,7 +49,7 @@ public class QuestlineService {
     }
 
     /**
-     * A questline as the client sees it, with all its quests, open and done, oldest first.
+     * A questline as the client sees it, with all its quests, open and done, in the player's order.
      * {@code daysLeft} counts from the player's today to the deadline: 0 on the deadline day,
      * negative once it has passed and the player is asked whether they made it.
      */
@@ -72,7 +72,7 @@ public class QuestlineService {
         LocalDate today = today(userId);
         List<Questline> open = questlines.findByUserIdAndStatusOrderByCreatedAtAscIdAsc(userId, "OPEN");
         Map<Long, List<QuestView>> stacks = quests
-                .findByQuestlineIdInOrderByCreatedAtAscIdAsc(open.stream().map(Questline::getId).toList())
+                .findByQuestlineIdInOrderByPositionAscIdAsc(open.stream().map(Questline::getId).toList())
                 .stream()
                 .collect(Collectors.groupingBy(Quest::getQuestlineId,
                         Collectors.mapping(QuestView::of, Collectors.toList())));
@@ -170,9 +170,13 @@ public class QuestlineService {
     private int closeAsFailed(long userId, Questline questline) {
         Instant now = clock.instant();
         questline.fail(now);
-        quests.findByQuestlineIdInOrderByCreatedAtAscIdAsc(List.of(questline.getId())).stream()
-                .filter(Quest::isOpen)
-                .forEach(quest -> quest.moveTo(null));
+        // Handed back in their order, after everything already on the loose list.
+        int position = quests.maxPosition(userId);
+        for (Quest quest : quests.findByQuestlineIdInOrderByPositionAscIdAsc(List.of(questline.getId()))) {
+            if (quest.isOpen()) {
+                quest.moveTo(null, ++position);
+            }
+        }
         return closingAura(userId, questline, "QUESTLINE_FAILED", Rewards.QUESTLINE_FAILED_AURA, now);
     }
 
@@ -211,7 +215,7 @@ public class QuestlineService {
     }
 
     private List<QuestView> stackOf(long questlineId) {
-        return quests.findByQuestlineIdInOrderByCreatedAtAscIdAsc(List.of(questlineId)).stream()
+        return quests.findByQuestlineIdInOrderByPositionAscIdAsc(List.of(questlineId)).stream()
                 .map(QuestView::of).toList();
     }
 

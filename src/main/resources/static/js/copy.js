@@ -128,9 +128,7 @@ export const copy = {
     },
     newQuestline: "Start a questline",
     addQuestline: "Add questline",
-    questlinePick: "Questline",
-    noQuestline: "No questline",
-    emptyQuestline: "No quests in it yet.",
+    emptyQuestline: "No quests in it yet. Drag one here.",
     finishQuestline: "Finish",
     finishLabel: (title) => `Finish ${title}`,
     finishedSameDay: "Finished. A questline started today pays no Aura.",
@@ -146,8 +144,6 @@ export const copy = {
     dropQuestlineLabel: (title) => `Drop questline ${title}`,
     dropQuestlineConfirm: (title) =>
       `Drop "${title}"? Its open quests go back to your quest list, and what it earned stays yours.`,
-    move: "Move to…",
-    moveLabel: (title) => `Move ${title}`,
     questlineErrors: {
       400: "At most 5 questlines can be open at once.",
       409: "That questline has changed. Here it is as it is now.",

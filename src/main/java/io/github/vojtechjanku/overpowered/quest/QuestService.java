@@ -23,7 +23,7 @@ import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerClassRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
-/** Quests: created in one line, done once, dropped while still open, moved in and out of questlines. */
+/** Quests: created in one line, done once, dropped while still open, dragged in and out of questlines and into an order. */
 @Service
 public class QuestService {
 
@@ -93,7 +93,7 @@ public class QuestService {
                 ? Set.of(classes.findById(user.getClassCode()).orElseThrow().getMainStat())
                 : stats;
         return QuestView.of(quests.save(new Quest(userId, title.strip(), difficulty, trained, questlineId,
-                clock.instant())));
+                quests.maxPosition(userId) + 1, clock.instant())));
     }
 
     /**
@@ -115,18 +115,37 @@ public class QuestService {
     }
 
     /**
-     * Moves an open quest into a questline, or back to the loose list with null. A done quest
+     * Moves an open quest into a questline, or to the loose list with null, and puts it just
+     * before {@code beforeQuestId} there; with null, or a quest that isn't in that list (it was
+     * done or moved meanwhile), it goes last. The same list is a plain reorder. A done quest
      * stays where it was done: 409.
      */
     @Transactional
-    public QuestView move(long userId, long questId, Long questlineId) {
+    public QuestView move(long userId, long questId, Long questlineId, Long beforeQuestId) {
         playerLock.lock(userId);
         Quest quest = ownQuest(userId, questId);
         if (!quest.isOpen()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A finished quest stays where it is");
         }
         ownOpenQuestline(userId, questlineId);
-        quest.moveTo(questlineId);
+        List<Quest> order = new ArrayList<>(questlineId == null
+                ? quests.findLooseOpen(userId)
+                : quests.findByQuestlineIdInOrderByPositionAscIdAsc(List.of(questlineId)));
+        order.removeIf(other -> other.getId().equals(questId));
+        int at = order.size();
+        for (int i = 0; i < order.size(); i++) {
+            if (order.get(i).getId().equals(beforeQuestId)) {
+                at = i;
+            }
+        }
+        order.add(at, quest);
+        // The list is numbered again from the end of the player's positions, so that a quest
+        // created or handed back later (always one past the highest) still comes last.
+        int first = quests.maxPosition(userId) + 1;
+        quest.moveTo(questlineId, first + at);
+        for (int i = 0; i < order.size(); i++) {
+            order.get(i).setPosition(first + i);
+        }
         return QuestView.of(quest);
     }
 

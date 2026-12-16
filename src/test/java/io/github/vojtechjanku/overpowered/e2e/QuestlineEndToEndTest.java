@@ -19,7 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * A questline in the Dungeon: quests stacked under a goal, created there or moved in. No count
+ * A questline in the Dungeon: quests are cards, stacked under a goal by dragging them in. No count
  * of done quests: the stack is the progress. The player finishes it by hand, by its deadline, or
  * answers for it once the deadline has passed.
  */
@@ -42,25 +42,36 @@ class QuestlineEndToEndTest extends EndToEndTest {
         // The form's deadline is a week ahead by default.
         assertThat(questline).containsText("7 days left");
 
-        // Created under it, from the quest form.
-        Locator questForm = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
-        questForm.getByRole(AriaRole.COMBOBOX).selectOption(new com.microsoft.playwright.options.SelectOption()
-                .setLabel("Run a half marathon"));
-        questForm.getByLabel("New quest").fill("Buy running shoes");
-        questForm.getByLabel("New quest").press("Enter");
-        assertThat(questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Buy running shoes")))
-                .isVisible();
-
-        // Created loose, then moved in.
-        questForm.getByRole(AriaRole.COMBOBOX).selectOption(new com.microsoft.playwright.options.SelectOption()
-                .setLabel("No questline"));
-        questForm.getByLabel("New quest").fill("Book a physio");
-        questForm.getByLabel("New quest").press("Enter");
-        Locator loose = page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText("Book a physio"));
-        loose.getByRole(AriaRole.COMBOBOX, new Locator.GetByRoleOptions().setName("Move Book a physio"))
-                .selectOption(new com.microsoft.playwright.options.SelectOption().setLabel("Run a half marathon"));
-        assertThat(questline.locator(".row")).hasCount(2);
+        // A quest is created loose and dragged in: no questline to choose in the form, no menu on the card.
+        assertThat(page.locator("#quest-form select, #quests select, #questlines select")).hasCount(0);
+        newQuest(page, "Buy running shoes");
+        newQuest(page, "Book a physio");
+        dragInto(page, "Buy running shoes", "Run a half marathon");
+        dragInto(page, "Book a physio", "Run a half marathon");
+        assertThat(questline.locator(".row strong")).hasText(new String[] {"Buy running shoes", "Book a physio"});
         assertThat(page.locator("#quests")).not().containsText("Book a physio");
+
+        // Dragged above the other card: the order changes, and it is still there after a reload.
+        Locator shoes = questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Buy running shoes"));
+        questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Book a physio"))
+                .dragTo(shoes, new Locator.DragToOptions().setSourcePosition(60, 10).setTargetPosition(60, 3));
+        saved(page);
+        assertThat(questline.locator(".row strong")).hasText(new String[] {"Book a physio", "Buy running shoes"});
+        page.reload();
+        assertThat(questline.locator(".row strong")).hasText(new String[] {"Book a physio", "Buy running shoes"});
+
+        // Dragged out to the quest list and back in.
+        newQuest(page, "Stretch");
+        questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Buy running shoes"))
+                .dragTo(page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText("Stretch")),
+                        new Locator.DragToOptions().setSourcePosition(60, 10).setTargetPosition(60, 3));
+        saved(page);
+        assertThat(page.locator("#quests .row strong")).hasText(new String[] {"Buy running shoes", "Stretch"});
+        assertThat(questline.locator(".row")).hasCount(1);
+        dragInto(page, "Buy running shoes", "Run a half marathon");
+        assertThat(questline.locator(".row")).hasCount(2);
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Drop Stretch").setExact(true)).click();
+        assertThat(page.locator("#quests")).not().containsText("Stretch");
 
         // The stack is the progress: no "1 of 2", and no Finish while a quest is open.
         assertThat(questline).not().containsText(PROGRESS_COUNT);
@@ -85,11 +96,8 @@ class QuestlineEndToEndTest extends EndToEndTest {
     void droppingAQuestlineWithQuestsAsksFirst() {
         Page page = register(uniqueUsername("drop"), "Bard");
         startQuestline(page, "Write a novel");
-        Locator questForm = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
-        questForm.getByRole(AriaRole.COMBOBOX).selectOption(new com.microsoft.playwright.options.SelectOption()
-                .setLabel("Write a novel"));
-        questForm.getByLabel("New quest").fill("Outline the plot");
-        questForm.getByLabel("New quest").press("Enter");
+        newQuest(page, "Outline the plot");
+        dragInto(page, "Outline the plot", "Write a novel");
         Locator questlines = page.locator("#questlines");
         assertThat(questlines).containsText("Outline the plot");
 
@@ -124,11 +132,8 @@ class QuestlineEndToEndTest extends EndToEndTest {
         String username = uniqueUsername("late");
         Page page = register(username, "Fighter");
         startQuestline(page, "Learn to juggle");
-        Locator questForm = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
-        questForm.getByRole(AriaRole.COMBOBOX).selectOption(new com.microsoft.playwright.options.SelectOption()
-                .setLabel("Learn to juggle"));
-        questForm.getByLabel("New quest").fill("Juggle three balls");
-        questForm.getByLabel("New quest").press("Enter");
+        newQuest(page, "Juggle three balls");
+        dragInto(page, "Juggle three balls", "Learn to juggle");
         assertThat(page.locator("#questlines")).containsText("Juggle three balls");
 
         // A week ahead by default: 8 days back is yesterday.
@@ -185,6 +190,33 @@ class QuestlineEndToEndTest extends EndToEndTest {
         form.getByLabel("Start a questline").fill(title);
         form.getByLabel("Start a questline").press("Enter");
         assertThat(page.locator("#questlines")).containsText(title);
+    }
+
+    /** A new quest from the form: it lands on the quest list, outside any questline. */
+    private static void newQuest(Page page, String title) {
+        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        form.getByLabel("New quest").fill(title);
+        form.getByLabel("New quest").press("Enter");
+        assertThat(page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText(title))).isVisible();
+    }
+
+    /**
+     * Drags a card from the quest list to the bottom edge of a questline, under its cards: it
+     * lands last in it. (A card goes before the first one whose middle is below the pointer.)
+     */
+    private static void dragInto(Page page, String quest, String questlineTitle) {
+        Locator questline = page.locator("#questlines .questline")
+                .filter(new Locator.FilterOptions().setHasText(questlineTitle));
+        page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText(quest))
+                .dragTo(questline, new Locator.DragToOptions().setSourcePosition(60, 10)
+                        .setTargetPosition(60, questline.boundingBox().height - 3));
+        saved(page);
+        assertThat(questline.locator(".row").filter(new Locator.FilterOptions().setHasText(quest))).isVisible();
+    }
+
+    /** Waits until a dropped card is saved and the lists are drawn again. */
+    private static void saved(Page page) {
+        assertThat(page.locator(".panel[aria-busy=true]")).hasCount(0);
     }
 
     private static Locator dropButton(Page page, String title) {

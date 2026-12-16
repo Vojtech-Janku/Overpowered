@@ -57,6 +57,7 @@
     import { api } from "/js/api.js";
     import { bossHit, bossStage, skillEffect } from "/js/boss.js";
     import { copy } from "/js/copy.js";
+    import { questDrag } from "/js/quest-drag.js";
     import {
       applyCopy, bar, difficultyTag, el, formatDay, messageFor, mountNav, plusDays, refreshHeader,
       rewardText, showLoadFailure, showReward, statChips, timeAgo, toast,
@@ -140,30 +141,14 @@
 
     // ---- Quests and questlines ----
 
-    /** The open questlines, as last loaded: the quest form's choice and the move menus list them. */
-    let questlines = [];
-    /** The quest form's questline choice; hidden while there is no questline to choose. */
-    const questlinePick = el("select", { name: "quest-questline", className: "questline-pick", ariaLabel: t.questlinePick });
-
     async function loadQuests() {
       const [quests, lines] = await Promise.all([api.get("/api/me/quests"), api.get("/api/me/questlines")]);
-      questlines = lines;
-      refreshQuestlinePick();
       document.getElementById("questlines").replaceChildren(...lines.map(questlineCard));
       const list = document.getElementById("quests");
       list.replaceChildren(...quests.map(questRow));
       if (!lines.length && !quests.some((quest) => quest.status === "OPEN")) {
         list.prepend(el("li", { className: "empty" }, t.noQuests));
       }
-    }
-
-    /** Keeps the chosen questline while it is still open: the next step often goes to the same goal. */
-    function refreshQuestlinePick() {
-      const chosen = questlinePick.value;
-      questlinePick.replaceChildren(el("option", { value: "" }, t.noQuestline),
-        ...questlines.map((line) => el("option", { value: String(line.id) }, line.title)));
-      questlinePick.value = questlines.some((line) => String(line.id) === chosen) ? chosen : "";
-      questlinePick.hidden = questlines.length === 0;
     }
 
     /** Days after the deadline to answer before it fails on its own (Rewards.QUESTLINE_ANSWER_DAYS). */
@@ -263,38 +248,40 @@
       await loadQuests();
     }
 
-    /** "Move to…": the other questlines, and the loose list for a quest that is in one. */
-    function moveMenu(quest) {
-      const select = el("select", {
-        className: "move",
-        ariaLabel: t.moveLabel(quest.title),
-        onchange: () => moveQuest(select, quest),
-      },
-        el("option", { value: "", disabled: true, selected: true }, t.move),
-        quest.questlineId != null && el("option", { value: "none" }, t.noQuestline),
-        questlines.filter((line) => line.id !== quest.questlineId)
-          .map((line) => el("option", { value: String(line.id) }, line.title)));
-      return select;
-    }
-
-    async function moveQuest(select, quest) {
-      select.disabled = true;
+    /**
+     * Saves a card's drop: into a questline (null is the loose list), just before another quest
+     * (null is last). The lists are drawn again either way: after an error, as they really are.
+     * The panel is aria-busy until then: the card already sits where it was dropped, but the rest
+     * of what is on screen (a questline's Finish, its drop question) is from before the move.
+     */
+    async function moveQuest(questId, questlineId, beforeQuestId) {
+      questPanel.setAttribute("aria-busy", "true");
       try {
-        await api.patch(`/api/me/quests/${quest.id}`,
-          { questlineId: select.value === "none" ? null : Number(select.value) });
+        await api.patch(`/api/me/quests/${questId}`, { questlineId, beforeQuestId });
       } catch (error) {
         toast(messageFor(error, t.questlineErrors), "error");
       }
-      await loadQuests();
+      try {
+        await loadQuests();
+      } finally {
+        questPanel.removeAttribute("aria-busy");
+      }
     }
 
+    const questPanel = document.getElementById("quests").closest(".panel");
+    questDrag(questPanel, document.getElementById("quests"), moveQuest);
+
+    /**
+     * A quest is a card. An open one is dragged into a questline, out of one, or up and down its
+     * list (quest-drag.js); a done one stays where it was done.
+     */
     function questRow(quest) {
       const main = el("span", { className: "main" },
         el("strong", {}, quest.title),
         el("span", { className: "meta" }, difficultyTag(quest.difficulty), statChips(quest.stats)));
-      const actions = quest.status === "OPEN"
+      const open = quest.status === "OPEN";
+      const actions = open
         ? el("span", { className: "actions" },
-            questlines.length > 0 && moveMenu(quest),
             el("button", {
               type: "button",
               className: "small",
@@ -309,7 +296,13 @@
               onclick: (event) => drop(event.currentTarget, quest),
             }, "×"))
         : el("span", { className: "badge done" }, t.done);
-      return el("li", { className: "row", dataset: { status: quest.status } }, main, actions);
+      const card = el("li", { className: "row", dataset: { id: String(quest.id), status: quest.status } },
+        main, actions);
+      if (open) {
+        card.dataset.drag = "";
+        card.tabIndex = 0; // the keyboard moves a focused card with the arrow keys
+      }
+      return card;
     }
 
     async function drop(button, quest) {
@@ -594,10 +587,6 @@
         mainStat: status.mainStat,
         stats,
         errors: t.questErrors,
-        slot: questlinePick,
-        extend: (body) => {
-          if (questlinePick.value) body.questlineId = Number(questlinePick.value);
-        },
         send: async (body) => {
           await api.post("/api/me/quests", body);
           await loadQuests();

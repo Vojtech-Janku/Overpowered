@@ -46,11 +46,14 @@ public class QuestController {
                 request.questlineId());
     }
 
-    /** Moves an open quest into a questline, or back to the loose list: a done one is 409. */
+    /**
+     * Moves an open quest into a questline or to the loose list, before another quest there or
+     * last: also how a list is put in order. A done one is 409.
+     */
     @PatchMapping("/api/me/quests/{id}")
     public QuestView move(@PathVariable long id, @RequestBody MoveRequest request,
                           @AuthenticationPrincipal AppUserPrincipal me) {
-        return service.move(me.id(), id, request.questlineId());
+        return service.move(me.id(), id, request.questlineId(), request.beforeQuestId());
     }
 
     @PostMapping("/api/me/quests/{id}/complete")
@@ -72,6 +75,9 @@ public class QuestController {
     record QuestRequest(@NotBlank @Size(max = 64) String title, @NotNull Difficulty difficulty,
                         Set<@NotNull Stat> stats, Long questlineId) { }
 
-    /** The questline to move into; null or left out means back to the loose list. */
-    record MoveRequest(Long questlineId) { }
+    /**
+     * The questline to move into; null or left out means the loose list. {@code beforeQuestId}
+     * is the quest it goes just before; null or left out means last.
+     */
+    record MoveRequest(Long questlineId, Long beforeQuestId) { }
 }

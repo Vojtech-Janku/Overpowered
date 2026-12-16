@@ -27,15 +27,16 @@ class ServiceWorkerEndToEndTest extends EndToEndTest {
                 .isEqualTo(false);
     }
 
-    /** Version 4 of the shell (with the boss stage), and the places' art kept once fetched. */
+    /** Version 5 of the shell (with the boss stage and the quest cards), and the places' art kept once fetched. */
     @Test
-    void theShellIsVersionFourAndKeepsTheArt() {
+    void theShellIsVersionFiveAndKeepsTheArt() {
         Page page = newPlayerPage();
         page.navigate(url("/login.html"));
         page.waitForFunction("() => navigator.serviceWorker.controller !== null");
 
-        assertThat(page.evaluate("() => caches.keys()")).asInstanceOf(LIST).containsExactly("overpowered-shell-v4");
+        assertThat(page.evaluate("() => caches.keys()")).asInstanceOf(LIST).containsExactly("overpowered-shell-v5");
         assertThat(page.evaluate("async () => Boolean(await caches.match('/js/boss.js'))")).isEqualTo(true);
+        assertThat(page.evaluate("async () => Boolean(await caches.match('/js/quest-drag.js'))")).isEqualTo(true);
 
         Object status = page.evaluate("() => fetch('/img/places/dungeon.jpg').then((res) => res.status)");
         assertThat(status).isEqualTo(200);
