@@ -99,6 +99,34 @@ class ClassSkillIntegrationTest {
                 .andExpect(jsonPath("$.ready").value(true));
     }
 
+    /**
+     * A guildmate's kudos is written by their request, not the player's, so its row can take its
+     * number before the player's own Aura and still appear after the skill is used. It must charge
+     * the next use all the same. The test takes the row's number first and writes it last.
+     */
+    @Test
+    void aKudosThatLandsLateStillCharges() throws Exception {
+        var fighter = players.register("FIGHTER");
+        players.newGuild(fighter);
+        long lateId = jdbc.sql("SELECT nextval(pg_get_serial_sequence('xp_event', 'id'))")
+                .query(Long.class)
+                .single();
+        charge(fighter, 20);
+        use(fighter).andExpect(status().isOk());
+
+        jdbc.sql("""
+                        INSERT INTO xp_event (id, user_id, stat, amount, source, period_start, created_at)
+                        OVERRIDING SYSTEM VALUE
+                        VALUES (:id, :userId, 'AURA', 1, 'PERFECT_DAY', :day, now())
+                        """)
+                .param("id", lateId)
+                .param("userId", fighter.id())
+                .param("day", LocalDate.now().minusDays(freshDay++))
+                .update();
+
+        skill(fighter).andExpect(jsonPath("$.charge").value(1));
+    }
+
     // --- Damage skills ------------------------------------------------------------------------
 
     @Test
@@ -172,8 +200,8 @@ class ClassSkillIntegrationTest {
         use(fighter).andExpect(status().isOk());
 
         assertThatThrownBy(() -> jdbc.sql("""
-                        INSERT INTO skill_use (user_id, guild_id, skill_code, charged_through, created_at)
-                        SELECT user_id, guild_id, skill_code, charged_through, now() FROM skill_use
+                        INSERT INTO skill_use (user_id, guild_id, skill_code, aura_gained, created_at)
+                        SELECT user_id, guild_id, skill_code, aura_gained, now() FROM skill_use
                         WHERE user_id = :userId
                         """)
                 .param("userId", fighter.id())

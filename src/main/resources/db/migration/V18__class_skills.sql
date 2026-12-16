@@ -1,20 +1,22 @@
 -- Class skills: one per class, acting on the guild's boss. The charge is not stored: it is the
--- Aura the player gained since their last use, read from xp_event. A use records charged_through,
--- the player's newest xp_event id at that moment, and the charge counts from above it.
+-- Aura the player gained since their last use, read from xp_event. A use records aura_gained, the
+-- player's total Aura gained at that moment, and the charge is the total now minus that one. A
+-- total, not the newest xp_event id: Aura written by another player's request (a kudos) can take
+-- an id before the use and appear after it, and it would fall below such a mark and never count.
 CREATE TABLE skill_use (
     id              bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id         bigint      NOT NULL REFERENCES app_user (id),
     guild_id        bigint      NOT NULL REFERENCES guild (id),
     skill_code      varchar(20) NOT NULL
                     CHECK (skill_code IN ('DEVASTATING_BLOW', 'ASTRAL_BOLT', 'INSPIRING_SHOUT')),
-    charged_through bigint      NOT NULL,
+    aura_gained     bigint      NOT NULL,
     created_at      timestamptz NOT NULL
 );
 CREATE INDEX skill_use_user ON skill_use (user_id, id);
--- A charge is spent once. A real second use needs new Aura, so a newer charged_through; two uses
+-- A charge is spent once. A real second use needs new Aura, so a larger aura_gained; two uses
 -- racing on one charge would record the same one. The player lock stops that first; this is the
 -- database's own guard behind it.
-CREATE UNIQUE INDEX skill_use_one_per_charge ON skill_use (user_id, charged_through);
+CREATE UNIQUE INDEX skill_use_one_per_charge ON skill_use (user_id, aura_gained);
 -- The guild's newest Inspiring Shout, read on every hit.
 CREATE INDEX skill_use_shout ON skill_use (guild_id, created_at) WHERE skill_code = 'INSPIRING_SHOUT';
 

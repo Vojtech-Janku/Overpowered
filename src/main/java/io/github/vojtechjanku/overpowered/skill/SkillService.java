@@ -23,8 +23,9 @@ import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
 /**
  * Class skills. The charge is never stored: it is the Aura the player gained since their last use,
- * read from the xp_event ledger, so there is no counter to keep in step with it. Losses don't
- * drain it, and Aura beyond a full charge doesn't carry over to a second use.
+ * read from the xp_event ledger, so there is no counter to keep in step with it. Each use records
+ * the player's total Aura gained at that moment, and the charge is the total now minus that one.
+ * Losses don't drain it, and Aura beyond a full charge doesn't carry over to a second use.
  */
 @Service
 public class SkillService {
@@ -55,15 +56,15 @@ public class SkillService {
     @Transactional(readOnly = true)
     public SkillView view(long userId) {
         Skill skill = Skill.of(users.findById(userId).orElseThrow().getClassCode());
-        int charge = charge(userId);
-        return new SkillView(skill, Math.min(charge, Rewards.SKILL_CHARGE), Rewards.SKILL_CHARGE,
+        long charge = auraGained(userId) - auraGainedAtLastUse(userId);
+        return new SkillView(skill, (int) Math.min(charge, Rewards.SKILL_CHARGE), Rewards.SKILL_CHARGE,
                 charge >= Rewards.SKILL_CHARGE);
     }
 
     /**
      * Uses the player's skill on their guild's boss. Under the player lock, so a double tap finds
      * the charge spent by the first and gets a 409, not a second hit. The use records the player's
-     * newest xp_event id, and the next charge counts from above it.
+     * total Aura gained, and the next charge counts from there.
      */
     @Transactional
     public SkillResult use(long userId) {
@@ -75,12 +76,15 @@ public class SkillService {
         if (raids.activeRaid(guildId).isEmpty()) {
             throw noBoss();
         }
-        if (charge(userId) < Rewards.SKILL_CHARGE) {
+        // Read once: the check and the record use the same total, so Aura that lands between them
+        // charges the next use instead of slipping past both.
+        long gained = auraGained(userId);
+        if (gained - auraGainedAtLastUse(userId) < Rewards.SKILL_CHARGE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Not charged yet");
         }
 
         Instant now = clock.instant();
-        long skillUseId = record(userId, guildId, skill, now);
+        long skillUseId = record(userId, guildId, skill, gained, now);
 
         Reward reward = Reward.NOTHING;
         if (skill.scalingStat().isPresent()) {
@@ -99,16 +103,16 @@ public class SkillService {
         return new ResponseStatusException(HttpStatus.CONFLICT, "No boss to fight");
     }
 
-    private long record(long userId, long guildId, Skill skill, Instant now) {
+    private long record(long userId, long guildId, Skill skill, long auraGained, Instant now) {
         return jdbc.sql("""
-                        INSERT INTO skill_use (user_id, guild_id, skill_code, charged_through, created_at)
-                        VALUES (:userId, :guildId, :skillCode,
-                                (SELECT COALESCE(MAX(id), 0) FROM xp_event WHERE user_id = :userId), :now)
+                        INSERT INTO skill_use (user_id, guild_id, skill_code, aura_gained, created_at)
+                        VALUES (:userId, :guildId, :skillCode, :auraGained, :now)
                         RETURNING id
                         """)
                 .param("userId", userId)
                 .param("guildId", guildId)
                 .param("skillCode", skill.name())
+                .param("auraGained", auraGained)
                 .param("now", now.atOffset(ZoneOffset.UTC))
                 .query(Long.class)
                 .single();
@@ -123,19 +127,23 @@ public class SkillService {
         return LevelCurve.of(totalXp).level();
     }
 
-    /**
-     * The Aura gained since the last use, uncapped: every positive Aura event newer than the
-     * {@code charged_through} id the last use recorded (all of them before a first use).
-     */
-    int charge(long userId) {
+    /** All the Aura the player has ever gained: every positive Aura event, losses left out. */
+    private long auraGained(long userId) {
         return jdbc.sql("""
                         SELECT COALESCE(SUM(amount), 0) FROM xp_event
                         WHERE user_id = :userId AND stat = 'AURA' AND amount > 0
-                          AND id > COALESCE((SELECT charged_through FROM skill_use
-                                             WHERE user_id = :userId ORDER BY id DESC LIMIT 1), 0)
                         """)
                 .param("userId", userId)
-                .query(Integer.class)
+                .query(Long.class)
                 .single();
+    }
+
+    /** The Aura gained by the time of the last use; 0 before a first use. */
+    private long auraGainedAtLastUse(long userId) {
+        return jdbc.sql("SELECT aura_gained FROM skill_use WHERE user_id = :userId ORDER BY id DESC LIMIT 1")
+                .param("userId", userId)
+                .query(Long.class)
+                .optional()
+                .orElse(0L);
     }
 }
