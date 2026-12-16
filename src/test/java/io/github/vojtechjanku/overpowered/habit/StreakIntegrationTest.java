@@ -79,21 +79,32 @@ class StreakIntegrationTest {
     }
 
     @Test
-    void aGapStartsTheStreakAgain() throws Exception {
+    void aMissedDayStartsTheStreakAgain() throws Exception {
         var player = newPlayer();
         long habitId = createHabit(player, "Read");
-        doneOn(player, habitId, -6, -5, -4, -2, -1); // -3 missing
+        doneOn(player, habitId, -6, -5, -4, -2, -1);
+        failedOn(player, habitId, -3);
 
         todaysList(player).andExpect(jsonPath(READ_STREAK).value(2));
     }
 
     @Test
-    void aStreakThatEndedBeforeYesterdayIsOver() throws Exception {
+    void aStreakFollowedByMissedDaysIsOver() throws Exception {
         var player = newPlayer();
         long habitId = createHabit(player, "Read");
         doneOn(player, habitId, -5, -4, -3);
+        failedOn(player, habitId, -2, -1);
 
         todaysList(player).andExpect(jsonPath(READ_STREAK).value(0));
+    }
+
+    @Test
+    void aDayTheHabitWasNotDueNeitherCountsNorBreaks() throws Exception {
+        var player = newPlayer();
+        long habitId = createHabit(player, "Read");
+        doneOn(player, habitId, -4, -2, -1); // -3: not due, so no day on the list at all
+
+        todaysList(player).andExpect(jsonPath(READ_STREAK).value(3));
     }
 
     @Test
@@ -144,6 +155,22 @@ class StreakIntegrationTest {
         List<Number> ids = JsonPath.read(result.getResponse().getContentAsString(),
                 "$[?(@.title == '%s')].instanceId".formatted(title));
         return ids.getFirst().longValue();
+    }
+
+    /** Writes a FAILED instance of the habit for each day, as the daily reset leaves a missed one. */
+    private void failedOn(MockHttpSession player, long habitId, int... offsets) {
+        long userId = userIdOf(player);
+        LocalDate today = LocalDate.now(PRAGUE);
+        for (int offset : offsets) {
+            jdbc.sql("""
+                    INSERT INTO habit_instance (habit_id, user_id, period_start, status)
+                    VALUES (:habitId, :userId, :day, 'FAILED')
+                    """)
+                    .param("habitId", habitId)
+                    .param("userId", userId)
+                    .param("day", today.plusDays(offset))
+                    .update();
+        }
     }
 
     /** Writes a DONE instance of the habit for each day, given as an offset from today (-1 = yesterday). */

@@ -292,26 +292,27 @@ public class HabitService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance is already done");
             }
         }
-        return new HabitCompletion(view(userId, instanceId, today), result.reward());
+        return new HabitCompletion(view(userId, instanceId), result.reward());
 	}
 
     /**
-     * Each habit's current streak: consecutive DONE days ending today or yesterday (gaps and
-     * islands). Within a run of days, day - row number is constant; a gap changes it, so grouping
-     * by it gives one row per run. Only the run that reaches yesterday or today is current; an
-     * unfinished today doesn't break it.
+     * Each habit's current streak: its DONE days since the last day it was missed (all of them if
+     * it never was). A habit is on a day's list only when it is due, so its instances are exactly
+     * the days it was due: a day it wasn't due, or was switched off, neither counts nor breaks the
+     * streak. Only the daily reset marks a day FAILED, so an unfinished today doesn't break it.
      */
     private static final String STREAKS = """
-            WITH done AS (
-                SELECT habit_id, period_start AS day,
-                       period_start - (ROW_NUMBER() OVER (PARTITION BY habit_id ORDER BY period_start))::int AS island
+            WITH last_missed AS (
+                SELECT habit_id, MAX(period_start) AS day
                 FROM habit_instance
-                WHERE user_id = :userId AND status = 'DONE'
+                WHERE user_id = :userId AND status = 'FAILED'
+                GROUP BY habit_id
             ), streaks AS (
-                SELECT habit_id, COUNT(*) AS length
-                FROM done
-                GROUP BY habit_id, island
-                HAVING MAX(day) >= :yesterday
+                SELECT i.habit_id, COUNT(*) AS length
+                FROM habit_instance i
+                LEFT JOIN last_missed m ON m.habit_id = i.habit_id
+                WHERE i.user_id = :userId AND i.status = 'DONE' AND (m.day IS NULL OR i.period_start > m.day)
+                GROUP BY i.habit_id
             )
             """;
 
@@ -345,16 +346,14 @@ public class HabitService {
                         + "ORDER BY h.title")
                 .param("userId", userId)
                 .param("today", today)
-                .param("yesterday", today.minusDays(1))
                 .query(HabitService::toTodayHabit)
                 .list();
     }
 
-    private TodayHabit view(Long userId, Long instanceId, LocalDate today) {
+    private TodayHabit view(Long userId, Long instanceId) {
         return jdbc.sql(VIEW + "WHERE i.user_id = :userId AND i.id = :instanceId")
                 .param("userId", userId)
                 .param("instanceId", instanceId)
-                .param("yesterday", today.minusDays(1))
                 .query(HabitService::toTodayHabit)
                 .single();
     }
