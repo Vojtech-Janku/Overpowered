@@ -4,10 +4,12 @@ import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
@@ -61,8 +63,8 @@ public class HabitService {
     public record HabitCompletion(TodayHabit habit, Reward reward) { }
 
     /**
-     * A player's own habit, on today's list at once. Under the player's lock, so two requests at
-     * the same moment cannot both be the tenth active habit.
+     * A player's own habit, on today's list at once if it is due today. Under the player's lock,
+     * so two requests at the same moment cannot both be the tenth active habit.
      */
     @Transactional
     public Habit create(long userId, HabitRequest request) {
@@ -71,7 +73,7 @@ public class HabitService {
         requireRoomForAnotherActiveHabit(userId);
 
         var habit = new Habit(userId, request.title().strip(), request.difficulty(),
-                statsOrMainStat(request.stats(), user), true, clock.instant());
+                statsOrMainStat(request.stats(), user), daysOrEveryDay(request.days()), true, clock.instant());
         Habit saved;
         try {
             saved = habits.saveAndFlush(habit);
@@ -85,22 +87,39 @@ public class HabitService {
     }
 
     /**
-     * A new title, difficulty or stats for one of the player's habits. Today's item shows the
-     * change at once, and the next completion pays by it; completions already made keep what
-     * they paid. Same title as another habit: 409.
+     * A new title, difficulty, stats or days for one of the player's habits. Today's item shows
+     * the change at once, and the next completion pays by it; completions already made keep what
+     * they paid. The days apply from today: a habit now due today joins today's list, and one no
+     * longer due today leaves it, unless it is already done. Same title as another habit: 409.
      */
     @Transactional
     public Habit update(long userId, long habitId, HabitRequest request) {
         playerLock.lock(userId);
         AppUser user = users.findById(userId).orElseThrow();
         Habit habit = ownHabit(userId, habitId);
-        habit.edit(request.title().strip(), request.difficulty(), statsOrMainStat(request.stats(), user));
+        habit.edit(request.title().strip(), request.difficulty(), statsOrMainStat(request.stats(), user),
+                daysOrEveryDay(request.days()));
+        Habit saved;
         try {
-            return habits.saveAndFlush(habit);
+            saved = habits.saveAndFlush(habit);
         } catch (DataIntegrityViolationException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "You already have a habit called '%s'".formatted(habit.getTitle()));
         }
+
+        LocalDate today = user.today(clock);
+        if (saved.isDueOn(today)) {
+            generateFor(userId, today); // does nothing for a switched-off habit
+        } else {
+            jdbc.sql("""
+                    DELETE FROM habit_instance
+                    WHERE habit_id = :habitId AND period_start = :today AND status = 'OPEN'
+                    """)
+                    .param("habitId", habitId)
+                    .param("today", today)
+                    .update();
+        }
+        return saved;
     }
 
     /**
@@ -125,6 +144,11 @@ public class HabitService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit"));
     }
 
+    /** No days given means every day. */
+    private static Set<DayOfWeek> daysOrEveryDay(Set<DayOfWeek> days) {
+        return days == null ? EnumSet.allOf(DayOfWeek.class) : days;
+    }
+
     /** No stat ticked means the stat of the player's class: a habit always trains something. */
     private Set<Stat> statsOrMainStat(Set<Stat> stats, AppUser user) {
         if (stats != null && !stats.isEmpty()) {
@@ -140,23 +164,30 @@ public class HabitService {
         }
     }
 
+    /**
+     * Puts the player's switched-on habits that are due on {@code today} on that day's list.
+     * Running it again changes nothing (ON CONFLICT).
+     */
     public void generateFor(Long userId, LocalDate today) {
         jdbc.sql("""
                 INSERT INTO habit_instance (habit_id, user_id, period_start, status)
-                SELECT id, user_id, :today, 'OPEN'
-                FROM habit
-                WHERE user_id = :userId AND active
+                SELECT h.id, h.user_id, :today, 'OPEN'
+                FROM habit h
+                WHERE h.user_id = :userId AND h.active
+                  AND EXISTS (SELECT 1 FROM habit_day d WHERE d.habit_id = h.id AND d.day = :day)
                 ON CONFLICT DO NOTHING
                 """)
                 .param("userId", userId)
                 .param("today", today)
+                .param("day", today.getDayOfWeek().name())
                 .update();
     }
 
     /**
-     * Copies the class's starter habits to a new player, with the stats each one trains, and puts
-     * them on today's list. A starter habit without stats gets the class's main stat (LEFT JOIN
-     * and COALESCE), so no habit trains nothing. ON CONFLICT: running it twice changes nothing.
+     * Copies the class's starter habits to a new player, with the stats each one trains, due every
+     * day, and puts them on today's list. A starter habit without stats gets the class's main stat
+     * (LEFT JOIN and COALESCE), so no habit trains nothing. ON CONFLICT: running it twice changes
+     * nothing.
      */
     @Transactional
     public void addStarterHabits(AppUser user) {
@@ -184,13 +215,26 @@ public class HabitService {
             .param("userId", user.getId())
             .param("classCode", user.getClassCode())
             .update();
+        jdbc.sql("""
+            INSERT INTO habit_day (habit_id, day)
+            SELECT h.id, d.day
+            FROM habit h
+            JOIN starter_habit sh ON sh.class_code = :classCode AND sh.title = h.title
+            CROSS JOIN (VALUES ('MONDAY'), ('TUESDAY'), ('WEDNESDAY'), ('THURSDAY'), ('FRIDAY'),
+                               ('SATURDAY'), ('SUNDAY')) AS d (day)
+            WHERE h.user_id = :userId AND h.deleted_at IS NULL
+            ON CONFLICT DO NOTHING
+            """)
+            .param("userId", user.getId())
+            .param("classCode", user.getClassCode())
+            .update();
         generateFor(user.getId(), user.today(clock));
     }
 
     /**
      * Switching off keeps today's instance; the generator skips the habit from tomorrow.
-     * Switching on puts the habit on today's list at once, without waiting for the daily reset,
-     * and counts against the limit of active habits like a new one.
+     * Switching on puts the habit on today's list at once if it is due today, without waiting for
+     * the daily reset, and counts against the limit of active habits like a new one.
      */
     @Transactional
     public Habit setActive(Long userId, Long habitId, boolean active) {
@@ -248,26 +292,28 @@ public class HabitService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance is already done");
             }
         }
-        return new HabitCompletion(view(userId, instanceId, today), result.reward());
+        return new HabitCompletion(view(userId, instanceId), result.reward());
 	}
 
     /**
-     * Each habit's current streak: consecutive DONE days ending today or yesterday (gaps and
-     * islands). Within a run of days, day - row number is constant; a gap changes it, so grouping
-     * by it gives one row per run. Only the run that reaches yesterday or today is current; an
-     * unfinished today doesn't break it.
+     * Each habit's current streak: its DONE days since the last day it was missed (all of them if
+     * it never was). A habit is on a day's list only when it is due, so its instances are exactly
+     * the days it was due: a day it wasn't due, or a day after it was switched off, neither counts
+     * nor breaks the streak. (Switching off keeps today's item, so today can still be missed.) Only
+     * the daily reset marks a day FAILED, so an unfinished today doesn't break it.
      */
     private static final String STREAKS = """
-            WITH done AS (
-                SELECT habit_id, period_start AS day,
-                       period_start - (ROW_NUMBER() OVER (PARTITION BY habit_id ORDER BY period_start))::int AS island
+            WITH last_missed AS (
+                SELECT habit_id, MAX(period_start) AS day
                 FROM habit_instance
-                WHERE user_id = :userId AND status = 'DONE'
+                WHERE user_id = :userId AND status = 'FAILED'
+                GROUP BY habit_id
             ), streaks AS (
-                SELECT habit_id, COUNT(*) AS length
-                FROM done
-                GROUP BY habit_id, island
-                HAVING MAX(day) >= :yesterday
+                SELECT i.habit_id, COUNT(*) AS length
+                FROM habit_instance i
+                LEFT JOIN last_missed m ON m.habit_id = i.habit_id
+                WHERE i.user_id = :userId AND i.status = 'DONE' AND (m.day IS NULL OR i.period_start > m.day)
+                GROUP BY i.habit_id
             )
             """;
 
@@ -301,16 +347,14 @@ public class HabitService {
                         + "ORDER BY h.title")
                 .param("userId", userId)
                 .param("today", today)
-                .param("yesterday", today.minusDays(1))
                 .query(HabitService::toTodayHabit)
                 .list();
     }
 
-    private TodayHabit view(Long userId, Long instanceId, LocalDate today) {
+    private TodayHabit view(Long userId, Long instanceId) {
         return jdbc.sql(VIEW + "WHERE i.user_id = :userId AND i.id = :instanceId")
                 .param("userId", userId)
                 .param("instanceId", instanceId)
-                .param("yesterday", today.minusDays(1))
                 .query(HabitService::toTodayHabit)
                 .single();
     }

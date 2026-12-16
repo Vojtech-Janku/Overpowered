@@ -1,5 +1,6 @@
 package io.github.vojtechjanku.overpowered.habit;
 
+import java.time.DayOfWeek;
 import java.util.List;
 import java.util.Set;
 
@@ -82,17 +83,22 @@ public class HabitController {
         return service.complete(me.id(), instanceId);
     }
 
-    record HabitResponse(Long id, String title, Difficulty difficulty, List<Stat> stats, boolean active) {
+    record HabitResponse(Long id, String title, Difficulty difficulty, List<Stat> stats, List<DayOfWeek> days,
+                         boolean active) {
 
         static HabitResponse of(Habit habit) {
             return new HabitResponse(habit.getId(), habit.getTitle(), habit.getDifficulty(), habit.getStats(),
-                    habit.getActive());
+                    habit.getDays(), habit.getActive());
         }
     }
 
-    /** {@code stats} may be left out or empty: the habit then trains the class's main stat. */
+    /**
+     * {@code stats} may be left out or empty: the habit then trains the class's main stat.
+     * {@code days} may be left out: the habit is then due every day. An empty list is 400, because
+     * a habit that is never due would never be done.
+     */
     record HabitRequest(@NotBlank @Size(max = 64) String title, @NotNull Difficulty difficulty,
-                        Set<@NotNull Stat> stats) { }
+                        Set<@NotNull Stat> stats, @Size(min = 1) Set<@NotNull DayOfWeek> days) { }
 
     record HabitPatch(@NotNull Boolean active) { }
 }
