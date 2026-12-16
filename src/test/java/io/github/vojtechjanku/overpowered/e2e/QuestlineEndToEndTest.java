@@ -55,6 +55,7 @@ class QuestlineEndToEndTest extends EndToEndTest {
         Locator shoes = questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Buy running shoes"));
         questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Book a physio"))
                 .dragTo(shoes, new Locator.DragToOptions().setSourcePosition(60, 10).setTargetPosition(60, 3));
+        saved(page);
         assertThat(questline.locator(".row strong")).hasText(new String[] {"Book a physio", "Buy running shoes"});
         page.reload();
         assertThat(questline.locator(".row strong")).hasText(new String[] {"Book a physio", "Buy running shoes"});
@@ -64,6 +65,7 @@ class QuestlineEndToEndTest extends EndToEndTest {
         questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Buy running shoes"))
                 .dragTo(page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText("Stretch")),
                         new Locator.DragToOptions().setSourcePosition(60, 10).setTargetPosition(60, 3));
+        saved(page);
         assertThat(page.locator("#quests .row strong")).hasText(new String[] {"Buy running shoes", "Stretch"});
         assertThat(questline.locator(".row")).hasCount(1);
         dragInto(page, "Buy running shoes", "Run a half marathon");
@@ -198,14 +200,23 @@ class QuestlineEndToEndTest extends EndToEndTest {
         assertThat(page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText(title))).isVisible();
     }
 
-    /** Drags a card from the quest list onto a questline's title: it lands last in it. */
+    /**
+     * Drags a card from the quest list to the bottom edge of a questline, under its cards: it
+     * lands last in it. (A card goes before the first one whose middle is below the pointer.)
+     */
     private static void dragInto(Page page, String quest, String questlineTitle) {
         Locator questline = page.locator("#questlines .questline")
                 .filter(new Locator.FilterOptions().setHasText(questlineTitle));
         page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText(quest))
-                .dragTo(questline.locator(".questline-head strong"),
-                        new Locator.DragToOptions().setSourcePosition(60, 10));
+                .dragTo(questline, new Locator.DragToOptions().setSourcePosition(60, 10)
+                        .setTargetPosition(60, questline.boundingBox().height - 3));
+        saved(page);
         assertThat(questline.locator(".row").filter(new Locator.FilterOptions().setHasText(quest))).isVisible();
+    }
+
+    /** Waits until a dropped card is saved and the lists are drawn again. */
+    private static void saved(Page page) {
+        assertThat(page.locator(".panel[aria-busy=true]")).hasCount(0);
     }
 
     private static Locator dropButton(Page page, String title) {

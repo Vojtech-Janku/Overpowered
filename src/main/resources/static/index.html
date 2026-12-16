@@ -251,17 +251,25 @@
     /**
      * Saves a card's drop: into a questline (null is the loose list), just before another quest
      * (null is last). The lists are drawn again either way: after an error, as they really are.
+     * The panel is aria-busy until then: the card already sits where it was dropped, but the rest
+     * of what is on screen (a questline's Finish, its drop question) is from before the move.
      */
     async function moveQuest(questId, questlineId, beforeQuestId) {
+      questPanel.setAttribute("aria-busy", "true");
       try {
         await api.patch(`/api/me/quests/${questId}`, { questlineId, beforeQuestId });
       } catch (error) {
         toast(messageFor(error, t.questlineErrors), "error");
       }
-      await loadQuests();
+      try {
+        await loadQuests();
+      } finally {
+        questPanel.removeAttribute("aria-busy");
+      }
     }
 
-    questDrag(document.getElementById("quests").closest(".panel"), document.getElementById("quests"), moveQuest);
+    const questPanel = document.getElementById("quests").closest(".panel");
+    questDrag(questPanel, document.getElementById("quests"), moveQuest);
 
     /**
      * A quest is a card. An open one is dragged into a questline, out of one, or up and down its

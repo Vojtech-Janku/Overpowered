@@ -604,6 +604,8 @@ button.task:hover .check { border-color: var(--accent); }
   cursor: grabbing;
 }
 .drag-ghost > .main { flex: 1 1 auto; }
+/* While a drop is being saved, the buttons still show the lists as they were: no presses. */
+.panel[aria-busy="true"] { pointer-events: none; }
 /* Where the card would land. */
 .drop-slot { list-style: none; border: 1px dashed var(--accent); border-radius: 10px; background: rgba(233, 169, 72, 0.08); }
 .questline.drop-target { border-color: var(--accent); }

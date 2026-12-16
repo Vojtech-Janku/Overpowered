@@ -200,8 +200,10 @@ class DemoDataLoader implements ApplicationRunner {
     /** A quest created in the morning and done in the evening of a past day. */
     private void pastQuest(long userId, String title, Difficulty difficulty, Set<Stat> stats, LocalDate day) {
         long questId = jdbc.sql("""
-                INSERT INTO quest (user_id, title, difficulty, status, created_at, completed_at)
-                VALUES (:userId, :title, :difficulty, 'DONE', :createdAt, :completedAt)
+                INSERT INTO quest (user_id, title, difficulty, status, position, created_at, completed_at)
+                VALUES (:userId, :title, :difficulty, 'DONE',
+                        (SELECT COALESCE(MAX(position), 0) + 1 FROM quest WHERE user_id = :userId),
+                        :createdAt, :completedAt)
                 RETURNING id
                 """)
                 .param("userId", userId)
