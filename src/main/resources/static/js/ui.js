@@ -194,6 +194,72 @@ export function statChips(stats) {
     stats.map((code) => el("span", { className: "chip", dataset: { stat: code } }, code)));
 }
 
+// ---- What a stat stands for ----
+//
+// Anything that carries a stat's code in data-stat (a chip, a toggle in a form, a row of the stat
+// list) explains the stat in a small bubble: when the mouse rests on it, when it is tapped or
+// clicked, and when a toggle gets the keyboard's focus. Nothing shows until then. One bubble for
+// the page, moved to whatever asked for it.
+
+let statTip = null;
+let statTipFor = null;
+
+function showStatTip(target) {
+  const info = copy.statInfo[target.dataset.stat];
+  if (!info) return;
+  if (!statTip) {
+    statTip = el("div", { className: "stat-tip", role: "tooltip", id: "stat-tip" });
+    document.body.append(statTip);
+  }
+  statTipFor = target;
+  statTip.dataset.stat = target.dataset.stat;
+  statTip.replaceChildren(el("strong", {}, info.name), el("span", {}, info.text));
+  statTip.hidden = false;
+  // Above the stat, or under it when there is no room; kept inside the window.
+  const at = target.getBoundingClientRect();
+  const tip = statTip.getBoundingClientRect();
+  const left = Math.min(Math.max(8, at.left + at.width / 2 - tip.width / 2), innerWidth - tip.width - 8);
+  const top = at.top - tip.height - 8 >= 8 ? at.top - tip.height - 8 : at.bottom + 8;
+  statTip.style.left = `${left}px`;
+  statTip.style.top = `${top}px`;
+}
+
+function hideStatTip() {
+  if (statTip) statTip.hidden = true;
+  statTipFor = null;
+}
+
+const statOf = (event) => event.target instanceof Element ? event.target.closest("[data-stat]:not(.stat-tip)") : null;
+
+document.addEventListener("mouseover", (event) => {
+  const target = statOf(event);
+  if (target && target !== statTipFor) showStatTip(target);
+});
+document.addEventListener("mouseout", (event) => {
+  if (statTipFor && !statTipFor.contains(event.relatedTarget)) hideStatTip();
+});
+document.addEventListener("focusin", (event) => {
+  const target = statOf(event);
+  if (target) showStatTip(target);
+  else hideStatTip();
+});
+// A tap: a finger has no hover. A tap anywhere else puts the bubble away, and so does a tap on
+// a stat inside a button (today's habit): that tap is the button's.
+document.addEventListener("click", (event) => {
+  const target = statOf(event);
+  if (target && !target.closest("button")) showStatTip(target);
+  else hideStatTip();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") hideStatTip();
+});
+// The page moved under the bubble: it follows its stat, or goes when the stat is gone.
+addEventListener("scroll", () => {
+  if (!statTipFor) return;
+  if (statTipFor.isConnected) showStatTip(statTipFor);
+  else hideStatTip();
+}, { passive: true, capture: true });
+
 /** The difficulty as a small tag. */
 export function difficultyTag(difficulty) {
   return el("span", { className: "tag", dataset: { difficulty } }, copy.difficulty[difficulty] ?? difficulty);
