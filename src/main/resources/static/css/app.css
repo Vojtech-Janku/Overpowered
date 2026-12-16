@@ -543,6 +543,15 @@ button.task:hover .check { border-color: var(--accent); }
 }
 .quick fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quick .add { margin-left: auto; padding: 8px 16px; }
+/* A habit's days: the toggles and the quick picks on a line of their own, the buttons after them. */
+.quick.with-days { flex-wrap: wrap; }
+.quick.with-days .add, .quick.with-days .buttons { margin-left: auto; }
+.quick .day-picker { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.quick .days span { min-width: 2.4em; text-align: center; }
+.quick .days input:checked + span { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.quick .picks { display: flex; flex-wrap: wrap; gap: 4px; }
+.quick .picks button { padding: 5px 10px; font-size: 0.78rem; }
+.meta .days { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
 
 @media (min-width: 560px) {
   .quick { flex-wrap: nowrap; }

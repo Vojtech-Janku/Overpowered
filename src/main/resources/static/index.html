@@ -51,7 +51,7 @@
     </div>
   </main>
   <script type="module">
-    import { activityForm } from "/js/activity-form.js";
+    import { activityForm, daysLabel } from "/js/activity-form.js";
     import { api } from "/js/api.js";
     import { bossHit, bossStage } from "/js/boss.js";
     import { copy } from "/js/copy.js";
@@ -233,9 +233,11 @@
         ariaLabel: t.activeLabel(habit.title),
         onchange: () => setActive(habit, toggle),
       });
+      const days = daysLabel(habit.days);
       const row = el("li", { className: "row", dataset: { habit: habit.id } },
         el("span", { className: "main" }, el("strong", {}, habit.title),
-          el("span", { className: "meta" }, difficultyTag(habit.difficulty), statChips(habit.stats))),
+          el("span", { className: "meta" }, difficultyTag(habit.difficulty), statChips(habit.stats),
+            days && el("span", { className: "days" }, days))),
         el("span", { className: "actions" },
           el("button", {
             type: "button",
@@ -289,6 +291,7 @@
         stats: player.stats.map(({ code, name }) => ({ code, name })),
         errors: t.habitEditErrors,
         initial: habit,
+        withDays: true,
         onCancel: close,
         send: async (body) => {
           await api.put(`/api/me/habits/${habit.id}`, body);
@@ -336,6 +339,7 @@
         mainStat: status.mainStat,
         stats,
         errors: t.habitErrors,
+        withDays: true,
         send: async (body) => {
           await api.post("/api/me/habits", body);
           await Promise.all([loadHabits(), loadToday()]);

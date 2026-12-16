@@ -37,6 +37,18 @@ export const copy = {
   },
   // The stat codes as the player sees them. Full names come from GET /api/me/status.
   statLegend: "Stats",
+  days: {
+    legend: "Days",
+    short: { MONDAY: "Mo", TUESDAY: "Tu", WEDNESDAY: "We", THURSDAY: "Th", FRIDAY: "Fr", SATURDAY: "Sa", SUNDAY: "Su" },
+    full: {
+      MONDAY: "Monday", TUESDAY: "Tuesday", WEDNESDAY: "Wednesday", THURSDAY: "Thursday", FRIDAY: "Friday",
+      SATURDAY: "Saturday", SUNDAY: "Sunday",
+    },
+    weekdays: "Weekdays",
+    weekend: "Weekend",
+    everyDay: "Every day",
+    none: "Pick at least one day.",
+  },
   reward: {
     xp: (amount, stat) => `+${amount} ${stat}`,
     aura: (amount) => `${amount > 0 ? "+" : ""}${amount} Aura`,
