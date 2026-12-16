@@ -111,10 +111,10 @@ class DemoDataLoader implements ApplicationRunner {
         habitService.complete(dude.getId(), habitService.todayInstances(dude.getId()).getFirst().instanceId());
         missionService.complete(mate.getId());
         long sofa = questService.create(demo.getId(), "Carry the old sofa to the recycling yard",
-                Difficulty.HARD, Set.of(Stat.STR)).id();
+                Difficulty.HARD, Set.of(Stat.STR), null).id();
         questService.complete(demo.getId(), sofa);
-        questService.create(demo.getId(), "Learn to do a pull-up", Difficulty.HARD, Set.of(Stat.STR));
-        questService.create(demo.getId(), "Call grandma", Difficulty.EASY, Set.of(Stat.CHA));
+        questService.create(demo.getId(), "Learn to do a pull-up", Difficulty.HARD, Set.of(Stat.STR), null);
+        questService.create(demo.getId(), "Call grandma", Difficulty.EASY, Set.of(Stat.CHA), null);
         // The demo player's own habits and today's mission are left for the visitor.
 
         long dudeFlex = flexService.post(dude.getId(), "Read 30 pages tonight.").id();

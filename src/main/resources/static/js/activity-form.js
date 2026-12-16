@@ -28,12 +28,15 @@ export function daysLabel(days) {
  * {@code withDays} adds a habit's days: seven toggles and quick picks (weekdays, weekend, every
  * day); the body then carries {@code days}, and the form refuses to send none.
  *
+ * {@code slot} is one more control, placed after the stat toggles (the quest form's questline
+ * choice); {@code extend(body)} may add its value to the body before it is sent.
+ *
  * To edit an existing habit, pass it as {@code initial}: the form starts with its title,
  * difficulty, stats and days, keeps them after saving, and gets a cancel button ({@code onCancel},
  * also on Escape). {@code buttonText} replaces the "Add" on the submit button.
  */
 export function activityForm({ name, label, buttonLabel, buttonText, mainStat, stats, errors, send, initial, onCancel,
-                               withDays }) {
+                               withDays, slot, extend }) {
   const title = el("input", {
     name: "title",
     required: true,
@@ -78,6 +81,7 @@ export function activityForm({ name, label, buttonLabel, buttonText, mainStat, s
       const ticked = [...form.querySelectorAll(`input[name="${name}-stat"]:checked`)].map((box) => box.value);
       // None ticked means the class's main stat, on the server's side.
       if (ticked.length) body.stats = ticked;
+      extend?.(body);
       if (withDays) {
         // In week order: the boxes are.
         body.days = [...form.querySelectorAll(`input[name="${name}-day"]:checked`)].map((box) => box.value);
@@ -103,6 +107,7 @@ export function activityForm({ name, label, buttonLabel, buttonText, mainStat, s
   el("label", { className: "quick-title" }, el("span", { className: "sr-only" }, label), title),
   difficulty,
   toggles,
+  slot,
   days,
   cancel ? el("span", { className: "buttons" }, cancel, button) : button);
   if (onCancel) {

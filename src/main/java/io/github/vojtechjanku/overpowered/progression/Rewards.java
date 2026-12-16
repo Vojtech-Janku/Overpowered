@@ -36,8 +36,25 @@ public final class Rewards {
     public static final int PAID_HABITS_PER_DAY = 10;
     /** Most habits a player can have switched on at once. */
     public static final int MAX_ACTIVE_HABITS = 10;
-    /** Most quests a player can have open at once. */
+    /** Most quests a player can have open at once, those in questlines included. */
     public static final int MAX_OPEN_QUESTS = 30;
+
+    // --- Questlines ---------------------------------------------------------------------------
+
+    /**
+     * Aura for a finished questline, on time or answered "I made it" after its deadline, however
+     * many in a day. Only one finished on a later day than it started pays: a goal of one quest,
+     * started and finished at once, would be Aura on demand.
+     */
+    public static final int QUESTLINE_AURA = 10;
+    /** Aura for a questline that failed: answered "I didn't", or left unanswered too long. */
+    public static final int QUESTLINE_FAILED_AURA = -10;
+    /** Days after the deadline to answer whether you made it; on the day after, it fails on its own. */
+    public static final int QUESTLINE_ANSWER_DAYS = 7;
+    /** The furthest deadline, in days from today. */
+    public static final int QUESTLINE_MAX_DAYS_AHEAD = 365;
+    /** Most questlines a player can have open at once. */
+    public static final int MAX_OPEN_QUESTLINES = 5;
 
     // --- Today's mission and the Monastery ----------------------------------------------------
 

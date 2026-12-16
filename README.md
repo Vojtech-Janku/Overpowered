@@ -45,10 +45,13 @@ lasts 30 days, and with nightly backups.
   pick the days of the week they are due, edit them or switch them off, and each one keeps its
   own streak.
 - **Quests and today's mission.** A one-time quest is a title, a difficulty and the stats it
-  trains. It pays XP and gold and damages the guild's boss. Everyone gets the same mission each day.
+  trains. It pays XP and gold and damages the guild's boss. Quests can be grouped under a
+  questline, a goal with a deadline that the player marks finished once its quests are done.
+  After the deadline the app asks whether they made it; a fail, or no answer within a week,
+  costs Aura. Everyone gets the same mission each day.
 - **Levels and Aura.** Each stat levels up on a growing curve. Aura can't be logged: it is earned
-  by style (a perfect day, today's mission, a flex, kudos, a killing blow) and lost on a day with
-  nothing checked off.
+  by style (a perfect day, today's mission, a questline finished after its first day, a flex,
+  kudos, a killing blow) and lost on a day with nothing checked off or on a failed questline.
 - **Agora and Monastery.** From the third day, gold buys gear for the avatar in the Agora, the
   market. After a fall, a reflection in the Monastery wins some Aura back; skipping it wins nothing.
 - **Guilds and raids.** Friends join a guild with an invite code and fight a weekly boss whose HP

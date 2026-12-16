@@ -23,20 +23,23 @@ import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerClassRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
-/** Quests: created in one line, done once, dropped while still open. */
+/** Quests: created in one line, done once, dropped while still open, moved in and out of questlines. */
 @Service
 public class QuestService {
 
     private final QuestRepository quests;
+    private final QuestlineRepository questlines;
     private final AppUserRepository users;
     private final PlayerClassRepository classes;
     private final ActivityService activityService;
     private final PlayerLock playerLock;
     private final Clock clock;
 
-    public QuestService(QuestRepository quests, AppUserRepository users, PlayerClassRepository classes,
-                        ActivityService activityService, PlayerLock playerLock, Clock clock) {
+    public QuestService(QuestRepository quests, QuestlineRepository questlines, AppUserRepository users,
+                        PlayerClassRepository classes, ActivityService activityService, PlayerLock playerLock,
+                        Clock clock) {
         this.quests = quests;
+        this.questlines = questlines;
         this.users = users;
         this.classes = classes;
         this.activityService = activityService;
@@ -44,32 +47,43 @@ public class QuestService {
         this.clock = clock;
     }
 
-    /** A quest as the client sees it. {@code completedAt} is null while it is open. */
-    public record QuestView(Long id, String title, Difficulty difficulty, List<Stat> stats, String status,
-                            Instant completedAt) {
+    /**
+     * A quest as the client sees it. {@code questlineId} is null on the loose list,
+     * {@code completedAt} while it is open.
+     */
+    public record QuestView(Long id, String title, Difficulty difficulty, List<Stat> stats, Long questlineId,
+                            String status, Instant completedAt) {
 
         static QuestView of(Quest quest) {
             return new QuestView(quest.getId(), quest.getTitle(), quest.getDifficulty(), quest.getStats(),
-                    quest.getStatus(), quest.getCompletedAt());
+                    quest.getQuestlineId(), quest.getStatus(), quest.getCompletedAt());
         }
     }
 
     public record QuestCompletion(QuestView quest, Reward reward) { }
 
-    /** The open quests, oldest first, then those done today: yesterday's are off the list. */
+    /**
+     * The loose list: quests in no questline, open ones oldest first, then those done today
+     * (yesterday's are off the list). A questline's quests are shown under it instead.
+     */
     @Transactional(readOnly = true)
     public List<QuestView> list(long userId) {
         AppUser user = users.findById(userId).orElseThrow();
         Instant startOfToday = user.today(clock).atStartOfDay(user.getTimezone()).toInstant();
-        List<Quest> result = new ArrayList<>(quests.findOpen(userId));
-        result.addAll(quests.findDoneSince(userId, startOfToday));
+        List<Quest> result = new ArrayList<>(quests.findLooseOpen(userId));
+        result.addAll(quests.findLooseDoneSince(userId, startOfToday));
         return result.stream().map(QuestView::of).toList();
     }
 
-    /** Under the player's lock, so two requests at the same moment cannot both be the 31st open quest. */
+    /**
+     * Under the player's lock, so two requests at the same moment cannot both be the 31st open
+     * quest. {@code questlineId} may be null (the loose list); otherwise it must be the player's
+     * own open questline.
+     */
     @Transactional
-    public QuestView create(long userId, String title, Difficulty difficulty, Set<Stat> stats) {
+    public QuestView create(long userId, String title, Difficulty difficulty, Set<Stat> stats, Long questlineId) {
         playerLock.lock(userId);
+        ownOpenQuestline(userId, questlineId);
         if (quests.countByUserIdAndStatus(userId, "OPEN") >= Rewards.MAX_OPEN_QUESTS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "At most %d quests can be open".formatted(Rewards.MAX_OPEN_QUESTS));
@@ -78,7 +92,8 @@ public class QuestService {
         Set<Stat> trained = stats == null || stats.isEmpty()
                 ? Set.of(classes.findById(user.getClassCode()).orElseThrow().getMainStat())
                 : stats;
-        return QuestView.of(quests.save(new Quest(userId, title.strip(), difficulty, trained, clock.instant())));
+        return QuestView.of(quests.save(new Quest(userId, title.strip(), difficulty, trained, questlineId,
+                clock.instant())));
     }
 
     /**
@@ -99,6 +114,22 @@ public class QuestService {
         return new QuestCompletion(QuestView.of(quest), result.reward());
     }
 
+    /**
+     * Moves an open quest into a questline, or back to the loose list with null. A done quest
+     * stays where it was done: 409.
+     */
+    @Transactional
+    public QuestView move(long userId, long questId, Long questlineId) {
+        playerLock.lock(userId);
+        Quest quest = ownQuest(userId, questId);
+        if (!quest.isOpen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A finished quest stays where it is");
+        }
+        ownOpenQuestline(userId, questlineId);
+        quest.moveTo(questlineId);
+        return QuestView.of(quest);
+    }
+
     /** Drops an open quest. A done one is a record of something real and stays: 409. */
     @Transactional
     public void delete(long userId, long questId) {
@@ -108,6 +139,21 @@ public class QuestService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A finished quest cannot be deleted");
         }
         quests.delete(quest);
+    }
+
+    /**
+     * Checks that a quest may go into this questline: null (the loose list) always may; someone
+     * else's questline is 404 like one that doesn't exist; a finished one takes no more: 409.
+     */
+    void ownOpenQuestline(long userId, Long questlineId) {
+        if (questlineId == null) {
+            return;
+        }
+        Questline questline = questlines.findById(questlineId).filter(q -> q.getUserId().equals(userId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such questline"));
+        if (!questline.isOpen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A finished questline takes no more quests");
+        }
     }
 
     /** Someone else's quest is 404, the same as one that doesn't exist: no hint that it does. */
