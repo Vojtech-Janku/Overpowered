@@ -253,7 +253,12 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") hideStatTip();
 });
-addEventListener("scroll", hideStatTip, { passive: true, capture: true });
+// The page moved under the bubble: it follows its stat, or goes when the stat is gone.
+addEventListener("scroll", () => {
+  if (!statTipFor) return;
+  if (statTipFor.isConnected) showStatTip(statTipFor);
+  else hideStatTip();
+}, { passive: true, capture: true });
 
 /** The difficulty as a small tag. */
 export function difficultyTag(difficulty) {
