@@ -11,6 +11,10 @@ CREATE TABLE skill_use (
     created_at      timestamptz NOT NULL
 );
 CREATE INDEX skill_use_user ON skill_use (user_id, id);
+-- A charge is spent once. A real second use needs new Aura, so a newer charged_through; two uses
+-- racing on one charge would record the same one. The player lock stops that first; this is the
+-- database's own guard behind it.
+CREATE UNIQUE INDEX skill_use_one_per_charge ON skill_use (user_id, charged_through);
 -- The guild's newest Inspiring Shout, read on every hit.
 CREATE INDEX skill_use_shout ON skill_use (guild_id, created_at) WHERE skill_code = 'INSPIRING_SHOUT';
 

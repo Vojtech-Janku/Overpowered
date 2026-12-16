@@ -1,6 +1,7 @@
 package io.github.vojtechjanku.overpowered.skill;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,7 +12,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import io.github.vojtechjanku.overpowered.TestPlayers;
 import io.github.vojtechjanku.overpowered.TestPlayers.Player;
@@ -21,12 +27,15 @@ import io.github.vojtechjanku.overpowered.progression.LevelCurve;
 import com.jayway.jsonpath.JsonPath;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -124,6 +133,52 @@ class ClassSkillIntegrationTest {
         use(fighter).andExpect(status().isConflict());
 
         assertThat(skillHits(fighter)).isEqualTo(1);
+    }
+
+    /** A double tap, or a retry racing its original: several uses of one charge at the same moment. */
+    @RepeatedTest(3)
+    void usesAtOnceSpendTheChargeOnce() throws Exception {
+        var fighter = players.register("FIGHTER");
+        players.newGuild(fighter);
+        charge(fighter, 20);
+        raid(fighter);
+
+        List<Integer> statuses = new ArrayList<>();
+        try (var pool = Executors.newFixedThreadPool(8)) {
+            var start = new CountDownLatch(1);
+            List<Future<MockHttpServletResponse>> futures = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return use(fighter).andReturn().getResponse();
+                }));
+            }
+            start.countDown();
+            for (var future : futures) {
+                statuses.add(future.get().getStatus());
+            }
+        }
+
+        assertThat(statuses).containsOnlyOnce(200).filteredOn(code -> code != 200).containsOnly(409);
+        assertThat(skillHits(fighter)).isEqualTo(1);
+    }
+
+    /** The database's own guard: a second use can't record the charge the first one spent. */
+    @Test
+    void aChargeIsRecordedOnce() throws Exception {
+        var fighter = players.register("FIGHTER");
+        players.newGuild(fighter);
+        charge(fighter, 20);
+        use(fighter).andExpect(status().isOk());
+
+        assertThatThrownBy(() -> jdbc.sql("""
+                        INSERT INTO skill_use (user_id, guild_id, skill_code, charged_through, created_at)
+                        SELECT user_id, guild_id, skill_code, charged_through, now() FROM skill_use
+                        WHERE user_id = :userId
+                        """)
+                .param("userId", fighter.id())
+                .update())
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

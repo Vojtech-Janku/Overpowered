@@ -352,8 +352,9 @@
         // replaceChildren, unlike el, would print a null: "" stands for nothing here.
         raid.buff ? el("p", { className: "buff" },
           t.inspired(raid.buff.displayName, raid.buff.percent, untilTime(raid.buff.until))) : "",
-        raid.bossTagline && el("p", { className: "boss-tagline" }, raid.bossTagline),
-        raid.bossVice && el("p", { className: "boss-vice" }, `${t.vice}: `, el("strong", {}, raid.bossVice)),
+        raid.bossTagline ? el("p", { className: "boss-tagline" }, raid.bossTagline) : "",
+        // The first bosses stand for no vice yet (null): no line rather than "null".
+        raid.bossVice ? el("p", { className: "boss-vice" }, `${t.vice}: `, el("strong", {}, raid.bossVice)) : "",
         bar(raid.hpRemaining, raid.maxHp, t.hp(raid.hpRemaining, raid.maxHp), "hp"),
         el("p", { className: "hp-line" }, el("span", {}, t.hp(raid.hpRemaining, raid.maxHp))),
         skillBlock(skill, raid),
