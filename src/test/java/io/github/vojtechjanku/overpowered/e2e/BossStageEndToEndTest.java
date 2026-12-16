@@ -39,6 +39,16 @@ class BossStageEndToEndTest extends EndToEndTest {
         assertThat(page.locator(".boss-vice")).hasCount(0);
         assertThat(page.locator("#raid")).not().containsText("null");
 
+        // The applause and the Flagellant saint have their pictures too, and they load.
+        for (String[] boss : new String[][] {{"APPLAUSE", "applause"}, {"FLAGELLANT_SAINT", "flagellant-saint"}}) {
+            meet(username, boss[0]);
+            page.reload();
+            assertThat(stage.locator("img[data-pose='idle']"))
+                    .hasAttribute("src", "/img/bosses/" + boss[1] + "/idle.webp");
+            page.waitForFunction("() => [...document.querySelectorAll('.boss-stage img')]"
+                    + ".every((img) => img.complete && img.naturalWidth > 0)");
+        }
+
         meet(username, "SEALED_KNIGHT");
         page.reload();
         assertThat(stage).hasAttribute("data-pose", "idle");

@@ -58,7 +58,7 @@ export function activityForm({ name, label, buttonLabel, buttonText, mainStat, s
   const startStats = initial?.stats ?? [mainStat];
   const toggles = el("fieldset", { className: "toggles" },
     el("legend", { className: "sr-only" }, copy.statLegend),
-    stats.map((stat) => el("label", { title: stat.name, dataset: { stat: stat.code } },
+    stats.map((stat) => el("label", { dataset: { stat: stat.code } },
       el("input", { type: "checkbox", name: `${name}-stat`, value: stat.code, checked: startStats.includes(stat.code) }),
       el("span", {}, stat.code))));
 

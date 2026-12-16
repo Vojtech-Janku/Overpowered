@@ -8,7 +8,7 @@
 import { el } from "/js/ui.js";
 
 /** The bosses that have their three pictures so far. Add the code here when new art arrives. */
-const WITH_ART = new Set(["CORRECTOR", "PALE_WEAVE", "SEALED_KNIGHT"]);
+const WITH_ART = new Set(["APPLAUSE", "CORRECTOR", "FLAGELLANT_SAINT", "PALE_WEAVE", "SEALED_KNIGHT"]);
 const POSES = ["idle", "hit"];
 
 const HIT_MS = 1300;

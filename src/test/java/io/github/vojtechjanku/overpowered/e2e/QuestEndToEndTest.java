@@ -50,6 +50,33 @@ class QuestEndToEndTest extends EndToEndTest {
     }
 
     /** The server completed the quest but its answer got lost; the player taps Done again. */
+    /** What a stat stands for is not on the page until the stat is hovered or tapped. */
+    @Test
+    void aStatExplainsItselfWhenHoveredOrTapped() {
+        Page page = register(uniqueUsername("stat"), "Fighter");
+        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        form.getByLabel("New quest").fill("Lift the couch");
+        form.getByLabel("New quest").press("Enter");
+        Locator chip = page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText("Lift the couch"))
+                .locator(".chip");
+        Locator bubble = page.getByRole(AriaRole.TOOLTIP);
+        assertThat(bubble).hasCount(0);
+
+        chip.hover();
+        assertThat(bubble).containsText("Strength");
+        assertThat(bubble).containsText("Physical strength and body ability");
+        page.mouse().move(2, 2);
+        assertThat(bubble).isHidden();
+
+        // A tap shows it too, and a tap elsewhere puts it away. A toggle in the form explains its stat as well.
+        chip.click();
+        assertThat(bubble).isVisible();
+        page.locator("h1").click();
+        assertThat(bubble).isHidden();
+        form.locator("label[data-stat='TEN']").hover();
+        assertThat(bubble).containsText("Tenacity");
+    }
+
     @Test
     void aCompletionWhoseAnswerWasLostCountsOnce() {
         Page page = register(uniqueUsername("retry"), "Fighter");

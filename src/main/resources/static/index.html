@@ -542,8 +542,6 @@
         type: "date",
         name: "deadline",
         required: true,
-        ariaLabel: t.questlineDeadline,
-        title: t.questlineDeadline,
       });
       const resetDeadline = () => {
         deadline.min = inDays(0);
@@ -572,8 +570,9 @@
           }
         },
       },
+      el("span", { className: "caption", ariaHidden: "true" }, t.questlineCaption),
       el("label", { className: "quick-title" }, el("span", { className: "sr-only" }, t.newQuestline), title),
-      deadline,
+      el("label", { className: "deadline-field" }, el("span", {}, t.questlineDeadline), deadline),
       button);
     }
 
