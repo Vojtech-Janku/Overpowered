@@ -1,5 +1,6 @@
 package io.github.vojtechjanku.overpowered.quest;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -12,11 +13,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import io.github.vojtechjanku.overpowered.quest.QuestlineService.QuestlineFinish;
+import io.github.vojtechjanku.overpowered.quest.QuestlineService.QuestlineResult;
 import io.github.vojtechjanku.overpowered.quest.QuestlineService.QuestlineView;
 import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 @RestController
@@ -33,29 +35,32 @@ public class QuestlineController {
         return service.list(me.id());
     }
 
-    /** A new questline: just its title. Already 5 open: 400. */
+    /** A new questline: its title and deadline. Already 5 open, or a deadline out of range: 400. */
     @PostMapping("/api/me/questlines")
     @ResponseStatus(HttpStatus.CREATED)
     public QuestlineView create(@Valid @RequestBody QuestlineRequest request,
                                 @AuthenticationPrincipal AppUserPrincipal me) {
-        return service.create(me.id(), request.title());
+        return service.create(me.id(), request.title(), request.deadline());
     }
 
     /**
-     * Marks it finished: needs a done quest and no open one, else 409 (also once finished). The
-     * first finished in the player's day pays Aura.
+     * Marks it finished, before the deadline or as "I made it" after it: needs a done quest and no
+     * open one, else 409 (also once closed). Every finish pays Aura.
      */
     @PostMapping("/api/me/questlines/{id}/finish")
-    public QuestlineFinish finish(@PathVariable long id, @AuthenticationPrincipal AppUserPrincipal me) {
+    public QuestlineResult finish(@PathVariable long id, @AuthenticationPrincipal AppUserPrincipal me) {
         return service.finish(me.id(), id);
     }
 
-    /** Open questlines only: a finished one is 409, someone else's 404. Its quests go back to the loose list. */
+    /**
+     * Open questlines before their deadline only: a closed or overdue one is 409, someone else's
+     * 404. Its quests go back to the loose list.
+     */
     @DeleteMapping("/api/me/questlines/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable long id, @AuthenticationPrincipal AppUserPrincipal me) {
         service.delete(me.id(), id);
     }
 
-    record QuestlineRequest(@NotBlank @Size(max = 64) String title) { }
+    record QuestlineRequest(@NotBlank @Size(max = 64) String title, @NotNull LocalDate deadline) { }
 }

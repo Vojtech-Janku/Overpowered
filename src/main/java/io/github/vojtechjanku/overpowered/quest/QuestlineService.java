@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -21,8 +22,9 @@ import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
 /**
- * Questlines: a goal with its quests stacked under it. There is no count of done quests: the
- * stack is the progress. The player marks one finished; the first finished in their day pays Aura.
+ * Questlines: a goal with its quests stacked under it, due by a deadline. There is no count of
+ * done quests: the stack is the progress. The player marks one finished, and every finish pays
+ * Aura. "Overdue" is never stored: it is the deadline against the player's today.
  */
 @Service
 public class QuestlineService {
@@ -44,20 +46,28 @@ public class QuestlineService {
         this.clock = clock;
     }
 
-    /** A questline as the client sees it, with all its quests, open and done, oldest first. */
-    public record QuestlineView(Long id, String title, String status, Instant finishedAt, List<QuestView> quests) {
+    /**
+     * A questline as the client sees it, with all its quests, open and done, oldest first.
+     * {@code daysLeft} counts from the player's today to the deadline: 0 on the deadline day,
+     * negative once it has passed and the player is asked whether they made it.
+     */
+    public record QuestlineView(Long id, String title, LocalDate deadline, long daysLeft, String status,
+                                Instant closedAt, List<QuestView> quests) {
 
-        static QuestlineView of(Questline questline, List<QuestView> quests) {
-            return new QuestlineView(questline.getId(), questline.getTitle(), questline.getStatus(),
-                    questline.getFinishedAt(), quests);
+        static QuestlineView of(Questline questline, LocalDate today, List<QuestView> quests) {
+            return new QuestlineView(questline.getId(), questline.getTitle(), questline.getDeadline(),
+                    ChronoUnit.DAYS.between(today, questline.getDeadline()), questline.getStatus(),
+                    questline.getClosedAt(), quests);
         }
     }
 
-    public record QuestlineFinish(QuestlineView questline, Reward reward) { }
+    /** A closed questline and the Aura it paid (a finish) or cost (a fail). */
+    public record QuestlineResult(QuestlineView questline, Reward reward) { }
 
-    /** The open questlines, oldest first, each with its stack of quests. */
+    /** The open questlines, overdue ones included, oldest first, each with its stack of quests. */
     @Transactional(readOnly = true)
     public List<QuestlineView> list(long userId) {
+        LocalDate today = today(userId);
         List<Questline> open = questlines.findByUserIdAndStatusOrderByCreatedAtAscIdAsc(userId, "OPEN");
         Map<Long, List<QuestView>> stacks = quests
                 .findByQuestlineIdInOrderByCreatedAtAscIdAsc(open.stream().map(Questline::getId).toList())
@@ -65,33 +75,42 @@ public class QuestlineService {
                 .collect(Collectors.groupingBy(Quest::getQuestlineId,
                         Collectors.mapping(QuestView::of, Collectors.toList())));
         return open.stream()
-                .map(questline -> QuestlineView.of(questline, stacks.getOrDefault(questline.getId(), List.of())))
+                .map(questline -> QuestlineView.of(questline, today,
+                        stacks.getOrDefault(questline.getId(), List.of())))
                 .toList();
     }
 
-    /** Under the player's lock, so two requests at the same moment cannot both be the 6th open one. */
+    /**
+     * Under the player's lock, so two requests at the same moment cannot both be the 6th open one.
+     * The deadline is the player's today at the earliest, a year ahead at the latest: 400 otherwise.
+     */
     @Transactional
-    public QuestlineView create(long userId, String title) {
+    public QuestlineView create(long userId, String title, LocalDate deadline) {
         playerLock.lock(userId);
         if (questlines.countByUserIdAndStatus(userId, "OPEN") >= Rewards.MAX_OPEN_QUESTLINES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "At most %d questlines can be open".formatted(Rewards.MAX_OPEN_QUESTLINES));
         }
-        return QuestlineView.of(questlines.save(new Questline(userId, title.strip(), clock.instant())), List.of());
+        LocalDate today = today(userId);
+        if (deadline.isBefore(today) || deadline.isAfter(today.plusDays(Rewards.QUESTLINE_MAX_DAYS_AHEAD))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The deadline must be from today to %d days ahead".formatted(Rewards.QUESTLINE_MAX_DAYS_AHEAD));
+        }
+        Questline questline = questlines.save(new Questline(userId, title.strip(), deadline, clock.instant()));
+        return QuestlineView.of(questline, today, List.of());
     }
 
     /**
      * Marks the questline finished: it needs a done quest and no open one (409 otherwise, and 409
-     * once finished). The first finished in the player's day pays Aura; later ones that day pay
-     * nothing. The unique period index on xp_event (one QUESTLINE event per player per day) decides
-     * which, so the rule holds in the database and not only here.
+     * once closed). Also the answer "I made it" once the deadline has passed. Every finish pays
+     * Aura; the unique index on the event's questline_id makes sure it pays once.
      */
     @Transactional
-    public QuestlineFinish finish(long userId, long questlineId) {
+    public QuestlineResult finish(long userId, long questlineId) {
         playerLock.lock(userId);
         Questline questline = ownQuestline(userId, questlineId);
         if (!questline.isOpen()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "The questline is already finished");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The questline is already closed");
         }
         if (quests.countByQuestlineIdAndStatus(questlineId, "OPEN") > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The questline still has open quests");
@@ -101,35 +120,52 @@ public class QuestlineService {
         }
         Instant now = clock.instant();
         questline.finish(now);
-        LocalDate today = users.findById(userId).orElseThrow().today(clock);
-        int paid = jdbc.sql("""
-                        INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
-                        VALUES (:userId, 'AURA', :amount, 'QUESTLINE', :today, :now)
-                        ON CONFLICT (user_id, source, period_start) WHERE period_start IS NOT NULL DO NOTHING
-                        """)
-                .param("userId", userId)
-                .param("amount", Rewards.QUESTLINE_AURA)
-                .param("today", today)
-                .param("now", now.atOffset(ZoneOffset.UTC))
-                .update();
-        List<QuestView> stack = quests.findByQuestlineIdInOrderByCreatedAtAscIdAsc(List.of(questlineId)).stream()
-                .map(QuestView::of).toList();
-        return new QuestlineFinish(QuestlineView.of(questline, stack),
+        int paid = closingAura(userId, questline, "QUESTLINE", Rewards.QUESTLINE_AURA, now);
+        return new QuestlineResult(QuestlineView.of(questline, today(userId), stackOf(questlineId)),
                 paid == 1 ? Reward.aura(Rewards.QUESTLINE_AURA) : Reward.NOTHING);
     }
 
     /**
      * Drops an open questline. Its quests are not deleted: the database puts them back on the
-     * loose list (ON DELETE SET NULL). A finished one is a record and stays: 409.
+     * loose list (ON DELETE SET NULL). A closed one is a record and stays: 409. So does one whose
+     * deadline has passed: it waits for the answer, and dropping it would dodge a fail.
      */
     @Transactional
     public void delete(long userId, long questlineId) {
         playerLock.lock(userId);
         Questline questline = ownQuestline(userId, questlineId);
         if (!questline.isOpen()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "A finished questline cannot be deleted");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A closed questline cannot be deleted");
+        }
+        if (questline.getDeadline().isBefore(today(userId))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The deadline has passed: answer whether you made it");
         }
         questlines.delete(questline);
+    }
+
+    /** The Aura of a closed questline, as an event naming it: 1 if written, 0 if it already had one. */
+    private int closingAura(long userId, Questline questline, String source, int amount, Instant now) {
+        return jdbc.sql("""
+                        INSERT INTO xp_event (user_id, stat, amount, source, questline_id, created_at)
+                        VALUES (:userId, 'AURA', :amount, :source, :questlineId, :now)
+                        ON CONFLICT (questline_id) WHERE questline_id IS NOT NULL DO NOTHING
+                        """)
+                .param("userId", userId)
+                .param("amount", amount)
+                .param("source", source)
+                .param("questlineId", questline.getId())
+                .param("now", now.atOffset(ZoneOffset.UTC))
+                .update();
+    }
+
+    private List<QuestView> stackOf(long questlineId) {
+        return quests.findByQuestlineIdInOrderByCreatedAtAscIdAsc(List.of(questlineId)).stream()
+                .map(QuestView::of).toList();
+    }
+
+    private LocalDate today(long userId) {
+        return users.findById(userId).orElseThrow().today(clock);
     }
 
     /** Someone else's questline is 404, the same as one that doesn't exist. */

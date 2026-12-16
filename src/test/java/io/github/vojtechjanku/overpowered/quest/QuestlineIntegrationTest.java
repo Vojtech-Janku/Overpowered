@@ -14,6 +14,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+
 import com.jayway.jsonpath.JsonPath;
 
 import io.github.vojtechjanku.overpowered.TestPlayers;
@@ -32,8 +35,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Questlines against a real Postgres: a goal that groups quests. Quests are created under it or
- * moved in and out; deleting it hands its quests back to the loose list.
+ * Questlines against a real Postgres: a goal with a deadline that groups quests. Quests are
+ * created under it or moved in and out; deleting it hands its quests back to the loose list.
+ * Deadlines are set relative to the real clock in the test players' zone (Prague), and moved
+ * into the past by SQL.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -60,13 +65,15 @@ class QuestlineIntegrationTest {
         var player = players.register("FIGHTER");
 
         var created = createQuestline(player, """
-                {"title": "  Run a half marathon  "}
-                """)
+                {"title": "  Run a half marathon  ", "deadline": "%s"}
+                """.formatted(inDays(7)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.title").value("Run a half marathon"))
+                .andExpect(jsonPath("$.deadline").value(inDays(7).toString()))
+                .andExpect(jsonPath("$.daysLeft").value(7))
                 .andExpect(jsonPath("$.status").value("OPEN"))
-                .andExpect(jsonPath("$.finishedAt").doesNotExist())
+                .andExpect(jsonPath("$.closedAt").doesNotExist())
                 .andExpect(jsonPath("$.quests", empty()))
                 .andReturn().getResponse().getContentAsString();
         long questlineId = ((Number) JsonPath.read(created, "$.id")).longValue();
@@ -89,13 +96,41 @@ class QuestlineIntegrationTest {
         var player = players.register("BARD");
 
         createQuestline(player, """
-                {"title": " "}
+                {"title": " ", "deadline": "%s"}
+                """.formatted(inDays(7))).andExpect(status().isBadRequest());
+        createQuestline(player, """
+                {"title": "%s", "deadline": "%s"}
+                """.formatted("x".repeat(65), inDays(7))).andExpect(status().isBadRequest());
+        createQuestline(player, """
+                {"title": "No deadline"}
                 """).andExpect(status().isBadRequest());
         createQuestline(player, """
-                {"title": "%s"}
-                """.formatted("x".repeat(65))).andExpect(status().isBadRequest());
-
+                {"title": "Yesterday", "deadline": "%s"}
+                """.formatted(inDays(-1))).andExpect(status().isBadRequest());
+        createQuestline(player, """
+                {"title": "Too far", "deadline": "%s"}
+                """.formatted(inDays(366))).andExpect(status().isBadRequest());
         questlines(player).andExpect(jsonPath("$", empty()));
+
+        // The edges: today, and a year ahead.
+        createQuestline(player, """
+                {"title": "Today", "deadline": "%s"}
+                """.formatted(inDays(0))).andExpect(status().isCreated());
+        createQuestline(player, """
+                {"title": "A year", "deadline": "%s"}
+                """.formatted(inDays(365))).andExpect(status().isCreated());
+        questlines(player).andExpect(jsonPath("$[*].title", contains("Today", "A year")));
+    }
+
+    @Test
+    void theTimerCountsTheDaysLeft() throws Exception {
+        var player = players.register("BARD");
+        long questlineId = newQuestline(player, "Learn a song");
+
+        deadlineIn(questlineId, 0);
+        questlines(player).andExpect(jsonPath("$[0].daysLeft").value(0));
+        deadlineIn(questlineId, -1);
+        questlines(player).andExpect(jsonPath("$[0].daysLeft").value(-1));
     }
 
     @Test
@@ -106,8 +141,8 @@ class QuestlineIntegrationTest {
         }
 
         createQuestline(player, """
-                {"title": "One too many"}
-                """).andExpect(status().isBadRequest());
+                {"title": "One too many", "deadline": "%s"}
+                """.formatted(inDays(7))).andExpect(status().isBadRequest());
     }
 
     // --- Moving -------------------------------------------------------------------------------
@@ -177,33 +212,30 @@ class QuestlineIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.questline.id").value(questlineId))
                 .andExpect(jsonPath("$.questline.status").value("FINISHED"))
-                .andExpect(jsonPath("$.questline.finishedAt").isNotEmpty())
+                .andExpect(jsonPath("$.questline.closedAt").isNotEmpty())
                 .andExpect(jsonPath("$.questline.quests[*].title", contains("Run 10 km")));
 
         finish(player, questlineId).andExpect(status().isConflict());
     }
 
     @Test
-    void theFirstQuestlineFinishedInADayPaysAura() throws Exception {
+    void everyFinishedQuestlinePaysAura() throws Exception {
         var player = players.register("BARD");
         long first = doneQuestline(player, "Learn a song");
         long second = doneQuestline(player, "Fix the bike");
         long auraBefore = players.totalXp(player, "AURA");
 
         finish(player, first).andExpect(jsonPath("$.reward.aura").value(10));
-        assertThat(players.totalXp(player, "AURA")).isEqualTo(auraBefore + 10);
-        finish(player, second)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.reward.aura").value(0));
-        assertThat(players.totalXp(player, "AURA")).isEqualTo(auraBefore + 10);
+        finish(player, second).andExpect(jsonPath("$.reward.aura").value(10));
 
-        // The next day pays again.
-        jdbc.sql("""
-                UPDATE xp_event SET period_start = period_start - 1
-                WHERE user_id = :userId AND source = 'QUESTLINE'
-                """).param("userId", player.id()).update();
-        finish(player, doneQuestline(player, "Paint the fence")).andExpect(jsonPath("$.reward.aura").value(10));
         assertThat(players.totalXp(player, "AURA")).isEqualTo(auraBefore + 20);
+        assertThat(jdbc.sql("""
+                        SELECT questline_id FROM xp_event
+                        WHERE user_id = :userId AND source = 'QUESTLINE' ORDER BY questline_id
+                        """)
+                .param("userId", player.id())
+                .query(Long.class)
+                .list()).containsExactly(first, second);
     }
 
     @Test
@@ -240,6 +272,17 @@ class QuestlineIntegrationTest {
     }
 
     // --- Deleting -----------------------------------------------------------------------------
+
+    @Test
+    void anOverdueQuestlineCannotBeDropped() throws Exception {
+        var player = players.register("BARD");
+        long questlineId = newQuestline(player, "Learn a song");
+        deadlineIn(questlineId, -1);
+
+        mvc.perform(delete("/api/me/questlines/{id}", questlineId).session(player.session()).with(csrf()))
+                .andExpect(status().isConflict());
+        questlines(player).andExpect(jsonPath("$[*].title", contains("Learn a song")));
+    }
 
     @Test
     void deletingAnOpenQuestlineSendsItsQuestsBackToTheLooseList() throws Exception {
@@ -316,11 +359,24 @@ class QuestlineIntegrationTest {
 
     private long newQuestline(Player player, String title) throws Exception {
         var created = createQuestline(player, """
-                {"title": "%s"}
-                """.formatted(title))
+                {"title": "%s", "deadline": "%s"}
+                """.formatted(title, inDays(7)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(created, "$.id")).longValue();
+    }
+
+    /** A day counted from today in Prague, the zone {@link TestPlayers#register(String)} gives a player. */
+    private static LocalDate inDays(int days) {
+        return LocalDate.now(ZoneId.of("Europe/Prague")).plusDays(days);
+    }
+
+    /** Moves a deadline to {@code days} from today: negative is in the past. */
+    private void deadlineIn(long questlineId, int days) {
+        jdbc.sql("UPDATE questline SET deadline = :deadline WHERE id = :id")
+                .param("deadline", inDays(days))
+                .param("id", questlineId)
+                .update();
     }
 
     private ResultActions createQuest(Player player, String json) throws Exception {

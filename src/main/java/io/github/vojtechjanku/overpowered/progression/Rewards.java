@@ -41,11 +41,14 @@ public final class Rewards {
 
     // --- Questlines ---------------------------------------------------------------------------
 
-    /**
-     * Aura for the first questline finished in the player's day; later ones that day finish but
-     * pay nothing. Without the limit, a goal of one quest would be Aura on demand.
-     */
+    /** Aura for every finished questline, on time or answered "I made it" after its deadline. */
     public static final int QUESTLINE_AURA = 10;
+    /** Aura for a questline that failed: answered "I didn't", or left unanswered too long. */
+    public static final int QUESTLINE_FAILED_AURA = -10;
+    /** Days after the deadline to answer whether you made it; on the day after, it fails on its own. */
+    public static final int QUESTLINE_ANSWER_DAYS = 7;
+    /** The furthest deadline, in days from today. */
+    public static final int QUESTLINE_MAX_DAYS_AHEAD = 365;
     /** Most questlines a player can have open at once. */
     public static final int MAX_OPEN_QUESTLINES = 5;
 
