@@ -59,6 +59,12 @@ export const copy = {
     // A completion the server recorded but did not pay (the daily quest limit).
     nothing: "Done. Nothing paid this time.",
   },
+  // Each class's skill, by the code the API sends.
+  skills: {
+    DEVASTATING_BLOW: "Devastating Blow",
+    ASTRAL_BOLT: "Astral Bolt",
+    INSPIRING_SHOUT: "Inspiring Shout",
+  },
   time: {
     justNow: "just now",
     minutes: (n) => `${n} min ago`,
@@ -154,6 +160,13 @@ export const copy = {
     noHits: "No hits yet.",
     hitDamage: (n) => `${n} damage`,
     killingBlow: "killing blow",
+    useSkill: (name) => `Use ${name}`,
+    skillCharge: (charge, full) => `Charge: ${charge} / ${full} Aura`,
+    // What a skill did, after its name: "20 damage", or "+20 Aura · 20 damage · killing blow".
+    skillUsed: (name, reward) => `${name}: ${reward}`,
+    shouted: (name, percent, hours) => `${name}! Your guild hits ${percent}% harder for ${hours} hours.`,
+    inspired: (name, percent, until) => `Inspired by ${name}: every hit +${percent}% until ${until}`,
+    skillErrors: { 409: "Not now: the skill needs a full charge and a boss to fight." },
     noGuild: "Bosses are fought by a guild.",
     findGuild: "Create or join one in the Aura Farm",
     allHabits: "All habits",
