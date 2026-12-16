@@ -45,7 +45,9 @@ lasts 30 days, and with nightly backups.
   pick the days of the week they are due, edit them or switch them off, and each one keeps its
   own streak.
 - **Quests and today's mission.** A one-time quest is a title, a difficulty and the stats it
-  trains. It pays XP and gold and damages the guild's boss. Everyone gets the same mission each day.
+  trains. It pays XP and gold and damages the guild's boss. Quests can be grouped under a
+  questline, a goal the player marks finished once its quests are done. Everyone gets the same
+  mission each day.
 - **Levels and Aura.** Each stat levels up on a growing curve. Aura can't be logged: it is earned
   by style (a perfect day, today's mission, a flex, kudos, a killing blow) and lost on a day with
   nothing checked off.
