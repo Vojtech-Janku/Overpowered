@@ -127,6 +127,7 @@ export const copy = {
     emptyQuestline: "No quests in it yet.",
     finishQuestline: "Finish",
     finishLabel: (title) => `Finish ${title}`,
+    finishedSameDay: "Finished. A questline started today pays no Aura.",
     questlineDeadline: "Deadline",
     daysLeft: (n) => (n === 0 ? "Due today" : n === 1 ? "1 day left" : `${n} days left`),
     madeIt: (day) => `Did you make it by ${day}?`,

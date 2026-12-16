@@ -41,7 +41,11 @@ public final class Rewards {
 
     // --- Questlines ---------------------------------------------------------------------------
 
-    /** Aura for every finished questline, on time or answered "I made it" after its deadline. */
+    /**
+     * Aura for a finished questline, on time or answered "I made it" after its deadline, however
+     * many in a day. Only one finished on a later day than it started pays: a goal of one quest,
+     * started and finished at once, would be Aura on demand.
+     */
     public static final int QUESTLINE_AURA = 10;
     /** Aura for a questline that failed: answered "I didn't", or left unanswered too long. */
     public static final int QUESTLINE_FAILED_AURA = -10;

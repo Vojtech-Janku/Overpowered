@@ -28,9 +28,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * The questline that nobody answered for: a week after its deadline it fails on its own. The
- * clock is the test's, and scheduling is off, so the test runs the job itself. The annotations
- * match {@code DailyResetIntegrationTest}'s, so the two share one Spring context.
+ * Questline rules that turn on the player's own day, with a clock the test moves. The questline
+ * nobody answered for fails on its own a week after its deadline; a questline pays Aura only when
+ * finished on a later day than it started. Scheduling is off, so the test runs the job itself.
+ * The annotations match {@code DailyResetIntegrationTest}'s, so the two share one Spring context.
  *
  * <pre>
  * Moment (UTC)        Prague (UTC+1)
@@ -100,6 +101,61 @@ class QuestlineDeadlineIntegrationTest {
         // The job runs every 15 minutes: the next run costs nothing more.
         job.failUnanswered();
         assertThat(failedAura(player)).isEqualTo(-10);
+    }
+
+    /**
+     * The start day and the finish day are the player's, not UTC's.
+     *
+     * <pre>
+     * Moment (UTC)        Prague (UTC+1)
+     * Nov 23, 22:30       Nov 23, 23:30     A starts
+     * Nov 23, 23:30       Nov 24, 00:30     A finishes: another Prague day (same UTC day), pays
+     *                                       B starts
+     * Nov 24, 12:00       Nov 24, 13:00     B finishes: the same Prague day (another UTC day), pays nothing
+     * </pre>
+     */
+    @Test
+    void aQuestlinePaysWhenFinishedOnALaterDayThanItStartedInThePlayersZone() throws Exception {
+        var player = players.register("BARD", "Europe/Prague");
+
+        clock.set(Instant.parse("2026-11-23T22:30:00Z"));
+        long first = doneQuestline(player, "Learn a song");
+        clock.set(Instant.parse("2026-11-23T23:30:00Z"));
+        finish(player, first).andExpect(jsonPath("$.reward.aura").value(10));
+
+        long second = doneQuestline(player, "Fix the bike");
+        clock.set(Instant.parse("2026-11-24T12:00:00Z"));
+        finish(player, second)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.aura").value(0));
+    }
+
+    /** A questline due a week later, with one quest, done. */
+    private long doneQuestline(Player player, String title) throws Exception {
+        var created = mvc.perform(post("/api/me/questlines").session(player.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "%s", "deadline": "2026-12-01"}
+                                """.formatted(title)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long questlineId = ((Number) JsonPath.read(created, "$.id")).longValue();
+        var quest = mvc.perform(post("/api/me/quests").session(player.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "%s: the step", "difficulty": "EASY", "questlineId": %d}
+                                """.formatted(title, questlineId)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        players.completeQuest(player, ((Number) JsonPath.read(quest, "$.id")).longValue())
+                .andExpect(status().isOk());
+        return questlineId;
+    }
+
+    private org.springframework.test.web.servlet.ResultActions finish(Player player, long questlineId)
+            throws Exception {
+        return mvc.perform(post("/api/me/questlines/{id}/finish", questlineId)
+                .session(player.session()).with(csrf()));
     }
 
     private String statusOf(long questlineId) {

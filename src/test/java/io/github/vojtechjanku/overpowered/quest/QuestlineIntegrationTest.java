@@ -219,10 +219,12 @@ class QuestlineIntegrationTest {
     }
 
     @Test
-    void everyFinishedQuestlinePaysAura() throws Exception {
+    void everyQuestlineFinishedAfterItsFirstDayPaysAura() throws Exception {
         var player = players.register("BARD");
         long first = doneQuestline(player, "Learn a song");
         long second = doneQuestline(player, "Fix the bike");
+        startedDaysAgo(first, 1);
+        startedDaysAgo(second, 1);
         long auraBefore = players.totalXp(player, "AURA");
 
         finish(player, first).andExpect(jsonPath("$.reward.aura").value(10));
@@ -297,10 +299,28 @@ class QuestlineIntegrationTest {
         looseQuests(player).andExpect(jsonPath("$[*].title", contains("Run 15 km")));
     }
 
+    /** No Aura on demand: a goal of one quest, started and finished at once, pays nothing. */
+    @Test
+    void aQuestlineStartedTodayFinishesButPaysNothing() throws Exception {
+        var player = players.register("BARD");
+        long questlineId = doneQuestline(player, "Learn a song");
+        long auraBefore = players.totalXp(player, "AURA");
+
+        finish(player, questlineId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questline.status").value("FINISHED"))
+                .andExpect(jsonPath("$.reward.aura").value(0));
+
+        assertThat(players.totalXp(player, "AURA")).isEqualTo(auraBefore);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM xp_event WHERE questline_id = :id")
+                .param("id", questlineId).query(Long.class).single()).isZero();
+    }
+
     @Test
     void iMadeItAfterTheDeadlinePays() throws Exception {
         var player = players.register("BARD");
         long questlineId = doneQuestline(player, "Learn a song");
+        startedDaysAgo(questlineId, 8);
         deadlineIn(questlineId, -1);
 
         finish(player, questlineId)
@@ -441,6 +461,14 @@ class QuestlineIntegrationTest {
     private void deadlineIn(long questlineId, int days) {
         jdbc.sql("UPDATE questline SET deadline = :deadline WHERE id = :id")
                 .param("deadline", inDays(days))
+                .param("id", questlineId)
+                .update();
+    }
+
+    /** Moves the start back by whole days, so the questline began on an earlier day. */
+    private void startedDaysAgo(long questlineId, int days) {
+        jdbc.sql("UPDATE questline SET created_at = created_at - make_interval(days => :days) WHERE id = :id")
+                .param("days", days)
                 .param("id", questlineId)
                 .update();
     }

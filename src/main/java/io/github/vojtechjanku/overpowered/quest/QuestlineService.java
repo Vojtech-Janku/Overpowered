@@ -18,13 +18,15 @@ import org.springframework.web.server.ResponseStatusException;
 import io.github.vojtechjanku.overpowered.progression.Reward;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
 import io.github.vojtechjanku.overpowered.quest.QuestService.QuestView;
+import io.github.vojtechjanku.overpowered.user.AppUser;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
 /**
  * Questlines: a goal with its quests stacked under it, due by a deadline. There is no count of
- * done quests: the stack is the progress. The player marks one finished, and every finish pays
- * Aura. "Overdue" is never stored: it is the deadline against the player's today.
+ * done quests: the stack is the progress. The player marks one finished, and every finish on a
+ * later day than it started pays Aura. "Overdue" is never stored: it is the deadline against the
+ * player's today.
  */
 @Service
 public class QuestlineService {
@@ -102,8 +104,10 @@ public class QuestlineService {
 
     /**
      * Marks the questline finished: it needs a done quest and no open one (409 otherwise, and 409
-     * once closed). Also the answer "I made it" once the deadline has passed. Every finish pays
-     * Aura; the unique index on the event's questline_id makes sure it pays once.
+     * once closed). Also the answer "I made it" once the deadline has passed. A finish pays Aura
+     * when it comes on a later day than the start, both in the player's time zone; one started
+     * today finishes but pays nothing. The unique index on the event's questline_id makes sure it
+     * pays once.
      */
     @Transactional
     public QuestlineResult finish(long userId, long questlineId) {
@@ -120,8 +124,11 @@ public class QuestlineService {
         }
         Instant now = clock.instant();
         questline.finish(now);
-        int paid = closingAura(userId, questline, "QUESTLINE", Rewards.QUESTLINE_AURA, now);
-        return new QuestlineResult(QuestlineView.of(questline, today(userId), stackOf(questlineId)),
+        AppUser user = users.findById(userId).orElseThrow();
+        LocalDate today = user.today(clock);
+        boolean startedEarlier = LocalDate.ofInstant(questline.getCreatedAt(), user.getTimezone()).isBefore(today);
+        int paid = startedEarlier ? closingAura(userId, questline, "QUESTLINE", Rewards.QUESTLINE_AURA, now) : 0;
+        return new QuestlineResult(QuestlineView.of(questline, today, stackOf(questlineId)),
                 paid == 1 ? Reward.aura(Rewards.QUESTLINE_AURA) : Reward.NOTHING);
     }
 

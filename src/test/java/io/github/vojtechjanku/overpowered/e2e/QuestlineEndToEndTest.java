@@ -72,8 +72,9 @@ class QuestlineEndToEndTest extends EndToEndTest {
         assertThat(questline.locator(".row[data-status=DONE]")).hasCount(2);
         assertThat(questline).not().containsText(PROGRESS_COUNT);
 
+        // Started and finished on the same day: it finishes, but pays no Aura.
         finish(questline).click();
-        assertThat(toast(page)).hasText("+10 Aura");
+        assertThat(toast(page)).hasText("Finished. A questline started today pays no Aura.");
         assertThat(page.locator("#questlines")).not().containsText("Run a half marathon");
         assertThat(page.locator("#quests")).not().containsText("Buy running shoes");
         assertThat(page.locator("#quests")).not().containsText("Book a physio");

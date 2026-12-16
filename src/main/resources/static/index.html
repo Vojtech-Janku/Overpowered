@@ -230,13 +230,15 @@
 
     /**
      * Finishes or fails it ({@code action} is "finish" or "fail"), and shows the Aura it paid or
-     * cost. On an error the list is loaded again: a 409 after a lost answer means it already happened.
+     * cost. A finish that paid nothing was started today: the toast says why. On an error the list
+     * is loaded again: a 409 after a lost answer means it already happened.
      */
     async function closeQuestline(button, line, action) {
       button.disabled = true;
       try {
         const result = await api.post(`/api/me/questlines/${line.id}/${action}`);
-        showReward(result.reward);
+        if (action === "finish" && !result.reward.aura) toast(t.finishedSameDay);
+        else showReward(result.reward);
         await Promise.allSettled([loadQuests(), refreshHeader()]);
       } catch (error) {
         toast(messageFor(error, t.questlineErrors), "error");
