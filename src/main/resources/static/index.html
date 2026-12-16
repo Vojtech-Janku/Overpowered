@@ -264,20 +264,14 @@
     questDrag(document.getElementById("quests").closest(".panel"), document.getElementById("quests"), moveQuest);
 
     /**
-     * A quest is a card. An open one is dragged, by its grip or with a mouse by the card itself,
-     * into a questline, out of one, or up and down its list; a done one stays where it was done.
+     * A quest is a card. An open one is dragged into a questline, out of one, or up and down its
+     * list (quest-drag.js); a done one stays where it was done.
      */
     function questRow(quest) {
       const main = el("span", { className: "main" },
         el("strong", {}, quest.title),
         el("span", { className: "meta" }, difficultyTag(quest.difficulty), statChips(quest.stats)));
       const open = quest.status === "OPEN";
-      const grip = open && el("button", {
-        type: "button",
-        className: "grip",
-        ariaLabel: t.moveLabel(quest.title),
-        title: t.move,
-      });
       const actions = open
         ? el("span", { className: "actions" },
             el("button", {
@@ -295,8 +289,11 @@
             }, "×"))
         : el("span", { className: "badge done" }, t.done);
       const card = el("li", { className: "row", dataset: { id: String(quest.id), status: quest.status } },
-        grip, main, actions);
-      if (open) card.dataset.drag = "";
+        main, actions);
+      if (open) {
+        card.dataset.drag = "";
+        card.tabIndex = 0; // the keyboard moves a focused card with the arrow keys
+      }
       return card;
     }
 

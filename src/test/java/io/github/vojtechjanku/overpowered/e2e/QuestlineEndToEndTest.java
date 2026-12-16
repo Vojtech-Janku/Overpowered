@@ -53,17 +53,17 @@ class QuestlineEndToEndTest extends EndToEndTest {
 
         // Dragged above the other card: the order changes, and it is still there after a reload.
         Locator shoes = questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Buy running shoes"));
-        questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Book a physio")).locator(".grip")
-                .dragTo(shoes, new Locator.DragToOptions().setTargetPosition(60, 3));
+        questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Book a physio"))
+                .dragTo(shoes, new Locator.DragToOptions().setSourcePosition(60, 10).setTargetPosition(60, 3));
         assertThat(questline.locator(".row strong")).hasText(new String[] {"Book a physio", "Buy running shoes"});
         page.reload();
         assertThat(questline.locator(".row strong")).hasText(new String[] {"Book a physio", "Buy running shoes"});
 
         // Dragged out to the quest list and back in.
         newQuest(page, "Stretch");
-        questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Buy running shoes")).locator(".grip")
+        questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Buy running shoes"))
                 .dragTo(page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText("Stretch")),
-                        new Locator.DragToOptions().setTargetPosition(60, 3));
+                        new Locator.DragToOptions().setSourcePosition(60, 10).setTargetPosition(60, 3));
         assertThat(page.locator("#quests .row strong")).hasText(new String[] {"Buy running shoes", "Stretch"});
         assertThat(questline.locator(".row")).hasCount(1);
         dragInto(page, "Buy running shoes", "Run a half marathon");
@@ -198,12 +198,13 @@ class QuestlineEndToEndTest extends EndToEndTest {
         assertThat(page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText(title))).isVisible();
     }
 
-    /** Drags a card from the quest list, by its grip, onto a questline's title: it lands last in it. */
+    /** Drags a card from the quest list onto a questline's title: it lands last in it. */
     private static void dragInto(Page page, String quest, String questlineTitle) {
         Locator questline = page.locator("#questlines .questline")
                 .filter(new Locator.FilterOptions().setHasText(questlineTitle));
-        page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText(quest)).locator(".grip")
-                .dragTo(questline.locator(".questline-head strong"));
+        page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText(quest))
+                .dragTo(questline.locator(".questline-head strong"),
+                        new Locator.DragToOptions().setSourcePosition(60, 10));
         assertThat(questline.locator(".row").filter(new Locator.FilterOptions().setHasText(quest))).isVisible();
     }
 

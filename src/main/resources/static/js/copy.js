@@ -144,8 +144,6 @@ export const copy = {
     dropQuestlineLabel: (title) => `Drop questline ${title}`,
     dropQuestlineConfirm: (title) =>
       `Drop "${title}"? Its open quests go back to your quest list, and what it earned stays yours.`,
-    move: "Drag to move, or use the arrow keys",
-    moveLabel: (title) => `Move ${title}`,
     questlineErrors: {
       400: "At most 5 questlines can be open at once.",
       409: "That questline has changed. Here it is as it is now.",

@@ -1,16 +1,19 @@
 // Dragging quest cards: into a questline, out of one, and into an order.
 //
-// Pointer events, not the HTML drag-and-drop API: that one doesn't work under a finger. A card
-// is dragged by its grip (mouse, finger or pen), and with a mouse by the card itself. While it is
-// dragged the card stays where it was, dimmed; a copy follows the pointer and a slot shows where
+// Pointer events, not the HTML drag-and-drop API: that one doesn't work under a finger. The card
+// itself is the handle, with nothing drawn on it: a mouse just drags it; a finger presses and
+// holds it for a moment first, because a finger that moves at once is scrolling the page. While
+// it is dragged the card stays where it was, dimmed; a copy follows the pointer and a slot shows where
 // it would land. Nothing in the list moves until the drop: a finger's pointer events belong to
 // the element it went down on, and moving that element mid-drag can end the drag.
 //
-// From the keyboard: focus the grip, then arrow up and down, through the questlines and on to
+// From the keyboard: focus the card, then arrow up and down, through the questlines and on to
 // the loose list.
 
 /** Pixels the pointer travels before a press becomes a drag. */
 const THRESHOLD = 6;
+/** Milliseconds a finger rests on a card before the card comes loose. */
+const HOLD = 350;
 /** Close to the top or bottom edge of the window, the page scrolls under the drag. */
 const EDGE = 56;
 const SCROLL_STEP = 14;
@@ -41,20 +44,30 @@ export function questDrag(panel, loose, move) {
     if (drag || event.button !== 0) return;
     const card = event.target.closest(".row[data-drag]");
     if (!card) return;
-    const byGrip = Boolean(event.target.closest(".grip"));
-    // A finger on the card itself scrolls the page; on a button, it presses the button.
-    if (!byGrip && (event.pointerType !== "mouse" || event.target.closest("button, a, input, select"))) return;
+    // On a button, a press is the button's.
+    if (event.target.closest("button, a, input, select")) return;
     drag = { card, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-      x: event.clientX, y: event.clientY, active: false, target: null };
+      x: event.clientX, y: event.clientY, active: false, target: null, held: event.pointerType !== "mouse" };
+    if (drag.held) {
+      drag.hold = setTimeout(() => {
+        start();
+        place();
+        navigator.vibrate?.(10);
+      }, HOLD);
+    }
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerup", onUp);
     document.addEventListener("pointercancel", cancel);
     document.addEventListener("keydown", onKey, true);
   });
-  // A long press on the grip would otherwise open the browser's menu in the middle of a drag.
+  // A long press would otherwise open the browser's menu in the middle of a drag.
   panel.addEventListener("contextmenu", (event) => {
-    if (event.target.closest(".grip")) event.preventDefault();
+    if (drag) event.preventDefault();
   });
+  // Once a card is loose under a finger, the finger moves the card, not the page.
+  document.addEventListener("touchmove", (event) => {
+    if (drag?.active) event.preventDefault();
+  }, { passive: false });
 
   function onMove(event) {
     if (event.pointerId !== drag.pointerId) return;
@@ -62,6 +75,8 @@ export function questDrag(panel, loose, move) {
     drag.y = event.clientY;
     if (!drag.active) {
       if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < THRESHOLD) return;
+      // A finger that moves before the hold is over is scrolling.
+      if (drag.held) return end();
       start();
     }
     event.preventDefault();
@@ -165,6 +180,7 @@ export function questDrag(panel, loose, move) {
     document.removeEventListener("pointerup", onUp);
     document.removeEventListener("pointercancel", cancel);
     document.removeEventListener("keydown", onKey, true);
+    clearTimeout(drag.hold);
     if (drag.active) {
       cancelAnimationFrame(drag.frame);
       drag.ghost.remove();
@@ -176,12 +192,11 @@ export function questDrag(panel, loose, move) {
     drag = null;
   }
 
-  // The keyboard's way: arrows on the grip step the card through its list, then into the next one.
+  // The keyboard's way: arrows on a focused card step it through its list, then into the next one.
   panel.addEventListener("keydown", async (event) => {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-    const grip = event.target.closest(".grip");
-    const card = grip?.closest(".row[data-drag]");
-    if (!card || drag) return;
+    const card = event.target;
+    if (!card.matches?.(".row[data-drag]") || drag) return;
     event.preventDefault();
     const all = lists();
     const list = card.parentNode;
@@ -205,6 +220,6 @@ export function questDrag(panel, loose, move) {
     if (!to) return;
     const id = card.dataset.id;
     await move(Number(id), questlineOf(to), before ? Number(before.dataset.id) : null);
-    panel.querySelector(`.row[data-id="${id}"] .grip`)?.focus();
+    panel.querySelector(`.row[data-id="${id}"]`)?.focus();
   });
 }
