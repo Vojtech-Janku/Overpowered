@@ -568,8 +568,17 @@ button.task:hover .check { border-color: var(--accent); }
   border-radius: 10px;
   background: rgba(0, 0, 0, 0.12);
 }
+.questline[data-overdue="true"] { border-left-color: var(--danger); }
 .questline-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.questline-head .goal { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; min-width: 0; }
 .questline-head strong { overflow-wrap: anywhere; }
+.questline-head .deadline { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.questline-head .deadline[data-soon="true"] { color: var(--accent); }
+/* The deadline has passed: the question in place of Finish and the drop button. */
+.questline .overdue { display: grid; gap: 8px; padding: 8px 10px; border: 1px dashed var(--danger); border-radius: 8px; }
+.questline .overdue p { margin: 0; }
+.questline .overdue .answers { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.questline .overdue .hint { color: var(--muted); font-size: 0.8rem; }
 .questline-head .actions { display: flex; gap: 6px; flex: none; align-items: center; }
 .questline .rows { padding-left: 8px; }
 .row .actions select.move { width: auto; max-width: 8.5em; padding: 5px 6px; font-size: 0.8rem; }
@@ -577,10 +586,14 @@ button.task:hover .check { border-color: var(--accent); }
 #quests .row, .questline .row { flex-wrap: wrap; }
 #quests .row > .main, .questline .row > .main { flex: 1 1 11em; }
 #quests .row .actions, .questline .row .actions { margin-left: auto; }
-/* The questline form is only a title: always one line. */
-.quick.questline-form { flex-wrap: nowrap; }
-.quick.questline-form .quick-title { flex: 1 1 auto; }
-.quick.questline-form .add { margin-left: 0; }
+/* The questline form: on a phone the title has its own line, the deadline and Add under it;
+   from 560px wide, the half-width column included, it is one line. */
+.quick.questline-form input[type="date"] { width: auto; flex: none; padding: 6px 8px; }
+@media (min-width: 560px) {
+  .quick.questline-form { flex-wrap: nowrap; }
+  .quick.questline-form .quick-title { flex: 1 1 auto; min-width: 0; }
+  .quick.questline-form .add { margin-left: 0; }
+}
 
 @media (min-width: 560px) {
   .quick { flex-wrap: nowrap; }

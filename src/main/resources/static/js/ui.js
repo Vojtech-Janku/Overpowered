@@ -199,6 +199,18 @@ export function difficultyTag(difficulty) {
   return el("span", { className: "tag", dataset: { difficulty } }, copy.difficulty[difficulty] ?? difficulty);
 }
 
+/** A local date as "2026-12-10", the form the API and a date input use. */
+export function isoDay(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** "2026-12-10" plus some days (negative goes back), in the same form. */
+export function plusDays(isoDate, days) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return isoDay(new Date(year, month - 1, day + days));
+}
+
 /** "2026-12-10" (a local date from the API) as a short date in the player's language. */
 export function formatDay(isoDate) {
   const [year, month, day] = isoDate.split("-").map(Number);

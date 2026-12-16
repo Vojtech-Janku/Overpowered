@@ -58,8 +58,8 @@
     import { bossHit, bossStage } from "/js/boss.js";
     import { copy } from "/js/copy.js";
     import {
-      applyCopy, bar, difficultyTag, el, messageFor, mountNav, refreshHeader, showLoadFailure,
-      showReward, statChips, timeAgo, toast,
+      applyCopy, bar, difficultyTag, el, formatDay, isoDay, messageFor, mountNav, plusDays, refreshHeader,
+      showLoadFailure, showReward, statChips, timeAgo, toast,
     } from "/js/ui.js";
 
     const t = copy.dungeon;
@@ -165,21 +165,29 @@
       questlinePick.hidden = questlines.length === 0;
     }
 
+    /** Days after the deadline to answer before it fails on its own (Rewards.QUESTLINE_ANSWER_DAYS). */
+    const ANSWER_DAYS = 7;
+
     /**
-     * A questline: the goal, its quests stacked under it, open and done. No count: the stack is
-     * the progress. Finish shows once a quest is done and none is open.
+     * A questline: the goal and its time left, its quests stacked under it, open and done. No
+     * count: the stack is the progress. Finish shows once a quest is done and none is open. Once
+     * the deadline has passed (daysLeft below 0) the card asks instead, and can't be dropped.
      */
     function questlineCard(line) {
       const finishable = line.quests.some((quest) => quest.status === "DONE")
         && !line.quests.some((quest) => quest.status === "OPEN");
+      const overdue = line.daysLeft < 0;
       const head = el("div", { className: "questline-head" },
-        el("strong", {}, line.title),
-        el("span", { className: "actions" },
+        el("span", { className: "goal" },
+          el("strong", {}, line.title),
+          !overdue && el("span", { className: "deadline", dataset: { soon: String(line.daysLeft <= 1) } },
+            t.daysLeft(line.daysLeft))),
+        !overdue && el("span", { className: "actions" },
           finishable && el("button", {
             type: "button",
             className: "small",
             ariaLabel: t.finishLabel(line.title),
-            onclick: (event) => finishQuestline(event.currentTarget, line),
+            onclick: (event) => closeQuestline(event.currentTarget, line, "finish"),
           }, t.finishQuestline),
           el("button", {
             type: "button",
@@ -190,14 +198,44 @@
           }, "×")));
       const stack = el("ul", { className: "rows" },
         line.quests.length ? line.quests.map(questRow) : el("li", { className: "empty" }, t.emptyQuestline));
-      return el("li", { className: "questline", dataset: { id: String(line.id) } }, head, stack);
+      return el("li", { className: "questline", dataset: { id: String(line.id), overdue: String(overdue) } },
+        head, stack, overdue && overdueQuestion(line, finishable));
     }
 
-    /** On an error the list is loaded again: a 409 after a lost answer means it already happened. */
-    async function finishQuestline(button, line) {
+    /**
+     * The deadline has passed: did you make it? "I made it" is a finish, so its quests are ticked
+     * first; "I didn't" fails it. The question itself is the confirmation: no dialog after it.
+     */
+    function overdueQuestion(line, finishable) {
+      return el("div", { className: "overdue" },
+        el("p", {},
+          el("strong", {}, t.madeIt(formatDay(line.deadline))), " ",
+          t.answerBy(formatDay(plusDays(line.deadline, ANSWER_DAYS)))),
+        el("div", { className: "answers" },
+          el("button", {
+            type: "button",
+            className: "small",
+            ariaLabel: t.madeItLabel(line.title),
+            disabled: !finishable,
+            onclick: (event) => closeQuestline(event.currentTarget, line, "finish"),
+          }, t.iMadeIt),
+          el("button", {
+            type: "button",
+            className: "small ghost",
+            ariaLabel: t.didntLabel(line.title),
+            onclick: (event) => closeQuestline(event.currentTarget, line, "fail"),
+          }, t.iDidnt),
+          !finishable && el("span", { className: "hint" }, t.tickFirst)));
+    }
+
+    /**
+     * Finishes or fails it ({@code action} is "finish" or "fail"), and shows the Aura it paid or
+     * cost. On an error the list is loaded again: a 409 after a lost answer means it already happened.
+     */
+    async function closeQuestline(button, line, action) {
       button.disabled = true;
       try {
-        const result = await api.post(`/api/me/questlines/${line.id}/finish`);
+        const result = await api.post(`/api/me/questlines/${line.id}/${action}`);
         showReward(result.reward);
         await Promise.allSettled([loadQuests(), refreshHeader()]);
       } catch (error) {
@@ -418,7 +456,15 @@
       }
     }
 
-    /** A questline is just its title: one line, Enter. */
+    /** A local day counted from today in this browser, as "2026-12-23". */
+    function inDays(days) {
+      return plusDays(isoDay(new Date()), days);
+    }
+
+    /**
+     * A questline is its title and a deadline: one line, Enter. The deadline starts a week ahead
+     * and can be today to a year ahead (the browser holds the range; the server checks it too).
+     */
     function questlineForm() {
       const title = el("input", {
         name: "title",
@@ -428,6 +474,19 @@
         placeholder: t.newQuestline,
         enterKeyHint: "done",
       });
+      const deadline = el("input", {
+        type: "date",
+        name: "deadline",
+        required: true,
+        ariaLabel: t.questlineDeadline,
+        title: t.questlineDeadline,
+      });
+      const resetDeadline = () => {
+        deadline.min = inDays(0);
+        deadline.max = inDays(365);
+        deadline.value = inDays(7);
+      };
+      resetDeadline();
       const button = el("button", { type: "submit", className: "add", ariaLabel: t.addQuestline }, t.add);
       return el("form", {
         className: "quick questline-form",
@@ -438,8 +497,9 @@
           if (!text) return;
           button.disabled = true;
           try {
-            await api.post("/api/me/questlines", { title: text });
+            await api.post("/api/me/questlines", { title: text, deadline: deadline.value });
             title.value = "";
+            resetDeadline();
             await loadQuests();
           } catch (error) {
             toast(messageFor(error, t.questlineErrors), "error");
@@ -449,6 +509,7 @@
         },
       },
       el("label", { className: "quick-title" }, el("span", { className: "sr-only" }, t.newQuestline), title),
+      deadline,
       button);
     }
 

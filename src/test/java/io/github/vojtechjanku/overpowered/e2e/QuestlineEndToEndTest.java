@@ -13,12 +13,18 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * A questline in the Dungeon: quests stacked under a goal, created there or moved in. No count
- * of done quests: the stack is the progress. The player finishes it by hand.
+ * of done quests: the stack is the progress. The player finishes it by hand, by its deadline, or
+ * answers for it once the deadline has passed.
  */
 class QuestlineEndToEndTest extends EndToEndTest {
+
+    @Autowired
+    JdbcClient jdbc;
 
     private static final Pattern PROGRESS_COUNT = Pattern.compile("\\d+\\s*(/|of)\\s*\\d+");
 
@@ -31,6 +37,8 @@ class QuestlineEndToEndTest extends EndToEndTest {
         Locator questline = page.locator("#questlines .questline")
                 .filter(new Locator.FilterOptions().setHasText("Run a half marathon"));
         assertThat(questline).isVisible();
+        // The form's deadline is a week ahead by default.
+        assertThat(questline).containsText("7 days left");
 
         // Created under it, from the quest form.
         Locator questForm = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
@@ -102,6 +110,48 @@ class QuestlineEndToEndTest extends EndToEndTest {
         startQuestline(page, "Empty goal");
         dropButton(page, "Empty goal").click();
         assertThat(questlines).not().containsText("Empty goal");
+    }
+
+    /**
+     * Once the deadline has passed, the card asks. "I made it" needs the quests ticked first;
+     * "I didn't" fails it, costs Aura and sends its open quests back to the list.
+     */
+    @Test
+    void anOverdueQuestlineAsksWhetherYouMadeIt() {
+        String username = uniqueUsername("late");
+        Page page = register(username, "Fighter");
+        startQuestline(page, "Learn to juggle");
+        Locator questForm = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        questForm.getByRole(AriaRole.COMBOBOX).selectOption(new com.microsoft.playwright.options.SelectOption()
+                .setLabel("Learn to juggle"));
+        questForm.getByLabel("New quest").fill("Juggle three balls");
+        questForm.getByLabel("New quest").press("Enter");
+        assertThat(page.locator("#questlines")).containsText("Juggle three balls");
+
+        // A week ahead by default: 8 days back is yesterday.
+        jdbc.sql("""
+                        UPDATE questline SET deadline = deadline - 8
+                        WHERE title = 'Learn to juggle'
+                          AND user_id = (SELECT id FROM app_user WHERE username = :username)
+                        """)
+                .param("username", username)
+                .update();
+        page.reload();
+
+        Locator questline = page.locator("#questlines .questline")
+                .filter(new Locator.FilterOptions().setHasText("Learn to juggle"));
+        assertThat(questline).containsText("Did you make it by");
+        assertThat(questline).containsText("counts as failed");
+        assertThat(dropButton(page, "Learn to juggle")).hasCount(0);
+        assertThat(page.getByRole(AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName("I made it: Learn to juggle").setExact(true))).isDisabled();
+        assertThat(questline).containsText("Tick its quests first.");
+
+        page.getByRole(AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName("I didn't make it: Learn to juggle").setExact(true)).click();
+        assertThat(toast(page)).hasText("-10 Aura");
+        assertThat(page.locator("#questlines")).not().containsText("Learn to juggle");
+        assertThat(page.locator("#quests")).containsText("Juggle three balls");
     }
 
     private static void startQuestline(Page page, String title) {
