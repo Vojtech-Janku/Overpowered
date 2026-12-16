@@ -42,7 +42,8 @@ lasts 30 days, and with nightly backups.
 - **Zero setup.** You type a username and a password and pick a class. The class comes with
   starter habits, already ticked.
 - **One-tap habits.** One tap checks off a habit and pays its XP. You can add your own habits,
-  edit them or switch them off, and each one keeps its own streak.
+  pick the days of the week they are due, edit them or switch them off, and each one keeps its
+  own streak.
 - **Quests and today's mission.** A one-time quest is a title, a difficulty and the stats it
   trains. It pays XP and gold and damages the guild's boss. Everyone gets the same mission each day.
 - **Levels and Aura.** Each stat levels up on a growing curve. Aura can't be logged: it is earned
@@ -172,7 +173,7 @@ flowchart TB
 | Piece | Choice |
 | --- | --- |
 | Schema | Flyway owns it, in versioned SQL migrations. Hibernate only validates (`ddl-auto: validate`) |
-| Data access | JPA for ordinary CRUD. Plain SQL through `JdbcClient` where SQL is the point: the raid update, streaks (`ROW_NUMBER()`), the leaderboard (`RANK()`), idempotent inserts (`ON CONFLICT DO NOTHING`) |
+| Data access | JPA for ordinary CRUD. Plain SQL through `JdbcClient` where SQL is the point: the raid update, streaks (a CTE: the DONE days since the last missed one), the leaderboard (`RANK()`), idempotent inserts (`ON CONFLICT DO NOTHING`) |
 | Login | Spring Security form login with a session cookie and CSRF tokens. Pages and API share one origin, so no JWT |
 | Errors | RFC 9457 problem details. Uniqueness is enforced by database constraints, and a violation is reported as `409` |
 | Frontend | HTML and JavaScript modules, no framework or build step. Player input is always inserted as text, never as HTML, so a name can't inject a script |
@@ -200,8 +201,8 @@ Needs JDK 25, Docker, and the `.env` file from above.
 
 - It installs as an app on a phone or desktop only from `localhost` or over HTTPS, and it needs
   the server: there is no offline mode.
-- Habits are daily, and a player is in one guild at a time.
-- Next: weekly habits and guild notifications.
+- A player is in one guild at a time.
+- Next: guild notifications.
 
 [ActivityService]: src/main/java/io/github/vojtechjanku/overpowered/activity/ActivityService.java
 [RaidService]: src/main/java/io/github/vojtechjanku/overpowered/guild/RaidService.java

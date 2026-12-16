@@ -53,6 +53,35 @@ class HabitDaysEndToEndTest extends EndToEndTest {
         assertThat(page.locator("#habits")).not().containsText("Never");
     }
 
+    /** Every habit moved off today: the empty list says nothing is due, not "switch one on". */
+    @Test
+    void aDayWithNothingDueSaysSo() {
+        Page page = register(uniqueUsername("free"), "Bard");
+        page.locator("#all-habits > summary").click();
+        Locator rows = page.locator("#habits .row");
+        assertThat(rows.first()).isVisible();
+        String notToday = notToday();
+
+        int count = rows.count();
+        for (int i = 0; i < count; i++) {
+            Locator row = rows.nth(i);
+            String title = row.locator("strong").innerText();
+            button(row, "Edit " + title).click();
+            Locator edit = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("Edit " + title));
+            button(edit, notToday).click();
+            button(edit, "Save").click();
+            assertThat(rows.nth(i).locator(".days")).hasText(notToday);
+        }
+
+        assertThat(page.locator("#today .empty")).hasText("No habits due today.");
+    }
+
+    private static String notToday() {
+        // The browser's timezone is Prague (EndToEndTest), so this is the player's today.
+        DayOfWeek today = LocalDate.now(ZoneId.of("Europe/Prague")).getDayOfWeek();
+        return today == DayOfWeek.SATURDAY || today == DayOfWeek.SUNDAY ? "Weekdays" : "Weekend";
+    }
+
     private static Locator button(Locator scope, String name) {
         return scope.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(name).setExact(true));
     }

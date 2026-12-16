@@ -298,8 +298,9 @@ public class HabitService {
     /**
      * Each habit's current streak: its DONE days since the last day it was missed (all of them if
      * it never was). A habit is on a day's list only when it is due, so its instances are exactly
-     * the days it was due: a day it wasn't due, or was switched off, neither counts nor breaks the
-     * streak. Only the daily reset marks a day FAILED, so an unfinished today doesn't break it.
+     * the days it was due: a day it wasn't due, or a day after it was switched off, neither counts
+     * nor breaks the streak. (Switching off keeps today's item, so today can still be missed.) Only
+     * the daily reset marks a day FAILED, so an unfinished today doesn't break it.
      */
     private static final String STREAKS = """
             WITH last_missed AS (

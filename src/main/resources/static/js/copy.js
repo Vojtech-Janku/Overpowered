@@ -104,7 +104,7 @@ export const copy = {
     missionDoneLabel: "Complete today's mission",
     missionCompleted: "Completed",
     today: "Today's habits",
-    noHabitsToday: "No habits today. Switch one on under All habits.",
+    noHabitsToday: "No habits due today.",
     completeLabel: (title) => `Complete ${title}`,
     done: "Done",
     failed: "Failed",
