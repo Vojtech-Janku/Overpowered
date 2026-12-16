@@ -271,6 +271,72 @@ class QuestlineIntegrationTest {
         finish(players.register("BARD"), questlineId).andExpect(status().isNotFound());
     }
 
+    // --- After the deadline: the answer -------------------------------------------------------
+
+    @Test
+    void iDidntFailsItCostsAuraAndReturnsItsOpenQuests() throws Exception {
+        var player = players.register("FIGHTER");
+        long questlineId = newQuestline(player, "Run a half marathon");
+        long done = questIn(player, "Run 10 km", questlineId);
+        questIn(player, "Run 15 km", questlineId);
+        players.completeQuest(player, done).andExpect(status().isOk());
+        deadlineIn(questlineId, -1);
+        long auraBefore = players.totalXp(player, "AURA");
+
+        fail(player, questlineId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questline.status").value("FAILED"))
+                .andExpect(jsonPath("$.questline.closedAt").isNotEmpty())
+                .andExpect(jsonPath("$.questline.quests[*].title", contains("Run 10 km")))
+                .andExpect(jsonPath("$.reward.aura").value(-10));
+
+        assertThat(players.totalXp(player, "AURA")).isEqualTo(auraBefore - 10);
+        assertThat(jdbc.sql("SELECT source FROM xp_event WHERE questline_id = :id")
+                .param("id", questlineId).query(String.class).single()).isEqualTo("QUESTLINE_FAILED");
+        questlines(player).andExpect(jsonPath("$", empty()));
+        looseQuests(player).andExpect(jsonPath("$[*].title", contains("Run 15 km")));
+    }
+
+    @Test
+    void iMadeItAfterTheDeadlinePays() throws Exception {
+        var player = players.register("BARD");
+        long questlineId = doneQuestline(player, "Learn a song");
+        deadlineIn(questlineId, -1);
+
+        finish(player, questlineId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questline.status").value("FINISHED"))
+                .andExpect(jsonPath("$.reward.aura").value(10));
+    }
+
+    @Test
+    void aQuestlineIsAnsweredOnce() throws Exception {
+        var player = players.register("BARD");
+        long questlineId = doneQuestline(player, "Learn a song");
+        deadlineIn(questlineId, -1);
+        long auraBefore = players.totalXp(player, "AURA");
+
+        fail(player, questlineId).andExpect(status().isOk());
+        fail(player, questlineId).andExpect(status().isConflict());
+        finish(player, questlineId).andExpect(status().isConflict());
+
+        assertThat(players.totalXp(player, "AURA")).isEqualTo(auraBefore - 10);
+    }
+
+    @Test
+    void failingNeedsThePassedDeadline() throws Exception {
+        var player = players.register("BARD");
+        long questlineId = newQuestline(player, "Learn a song");
+        deadlineIn(questlineId, 0);
+
+        fail(player, questlineId).andExpect(status().isConflict());
+        questlines(player).andExpect(jsonPath("$[0].status").value("OPEN"));
+
+        deadlineIn(questlineId, -1);
+        fail(players.register("BARD"), questlineId).andExpect(status().isNotFound());
+        questlines(player).andExpect(jsonPath("$[0].status").value("OPEN"));
+    }
+
     // --- Deleting -----------------------------------------------------------------------------
 
     @Test
@@ -405,6 +471,10 @@ class QuestlineIntegrationTest {
 
     private ResultActions finish(Player player, long questlineId) throws Exception {
         return mvc.perform(post("/api/me/questlines/{id}/finish", questlineId).session(player.session()).with(csrf()));
+    }
+
+    private ResultActions fail(Player player, long questlineId) throws Exception {
+        return mvc.perform(post("/api/me/questlines/{id}/fail", questlineId).session(player.session()).with(csrf()));
     }
 
     /** A questline whose one quest is done: ready to be finished. */

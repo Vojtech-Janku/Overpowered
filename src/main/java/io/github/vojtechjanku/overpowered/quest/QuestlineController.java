@@ -53,6 +53,15 @@ public class QuestlineController {
     }
 
     /**
+     * The answer "I didn't make it": only once the deadline has passed (409 before, and once
+     * closed). Costs Aura; its open quests go back to the loose list.
+     */
+    @PostMapping("/api/me/questlines/{id}/fail")
+    public QuestlineResult fail(@PathVariable long id, @AuthenticationPrincipal AppUserPrincipal me) {
+        return service.fail(me.id(), id);
+    }
+
+    /**
      * Open questlines before their deadline only: a closed or overdue one is 409, someone else's
      * 404. Its quests go back to the loose list.
      */

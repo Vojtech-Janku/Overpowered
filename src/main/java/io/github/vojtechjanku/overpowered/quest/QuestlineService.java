@@ -126,6 +126,50 @@ public class QuestlineService {
     }
 
     /**
+     * The answer "I didn't make it", once the deadline has passed (409 before, and once closed):
+     * the questline fails and costs Aura. Its open quests go back to the loose list; its done ones
+     * stay with it as a record.
+     */
+    @Transactional
+    public QuestlineResult fail(long userId, long questlineId) {
+        playerLock.lock(userId);
+        Questline questline = ownQuestline(userId, questlineId);
+        if (!questline.isOpen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The questline is already closed");
+        }
+        LocalDate today = today(userId);
+        if (!questline.getDeadline().isBefore(today)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The deadline hasn't passed yet");
+        }
+        int cost = closeAsFailed(userId, questline);
+        return new QuestlineResult(QuestlineView.of(questline, today, stackOf(questlineId)),
+                cost == 1 ? Reward.aura(Rewards.QUESTLINE_FAILED_AURA) : Reward.NOTHING);
+    }
+
+    /**
+     * Fails every questline left unanswered for {@link Rewards#QUESTLINE_ANSWER_DAYS} days after
+     * its deadline, the same as "I didn't". Run by {@link QuestlineDeadlineJob}; a questline fails
+     * once, so running it again changes nothing.
+     */
+    @Transactional
+    public void failUnanswered(long userId) {
+        playerLock.lock(userId);
+        LocalDate lastDayToAnswer = today(userId).minusDays(Rewards.QUESTLINE_ANSWER_DAYS);
+        questlines.findByUserIdAndStatusAndDeadlineBefore(userId, "OPEN", lastDayToAnswer)
+                .forEach(questline -> closeAsFailed(userId, questline));
+    }
+
+    /** Fails it, sends its open quests back to the loose list, and charges the Aura: 1 if charged. */
+    private int closeAsFailed(long userId, Questline questline) {
+        Instant now = clock.instant();
+        questline.fail(now);
+        quests.findByQuestlineIdInOrderByCreatedAtAscIdAsc(List.of(questline.getId())).stream()
+                .filter(Quest::isOpen)
+                .forEach(quest -> quest.moveTo(null));
+        return closingAura(userId, questline, "QUESTLINE_FAILED", Rewards.QUESTLINE_FAILED_AURA, now);
+    }
+
+    /**
      * Drops an open questline. Its quests are not deleted: the database puts them back on the
      * loose list (ON DELETE SET NULL). A closed one is a record and stays: 409. So does one whose
      * deadline has passed: it waits for the answer, and dropping it would dodge a fail.
