@@ -7,7 +7,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Map;
 
 import io.github.vojtechjanku.overpowered.TestPlayers;
@@ -169,6 +172,79 @@ class ClassSkillIntegrationTest {
         assertThat(JsonPath.<String>read(raid(fighter), "$.status")).isEqualTo("DEFEATED");
     }
 
+    // --- Inspiring Shout -----------------------------------------------------------------------
+
+    @Test
+    void inspiringShoutRaisesEveryHitInTheGuildFor24Hours() throws Exception {
+        var bard = players.register("BARD");
+        var fighter = players.register("FIGHTER");
+        players.newGuild(bard, fighter);
+        var outsider = players.register("FIGHTER");
+        players.newGuild(outsider);
+        int d = easyStrHit(fighter);
+        assertThat(d).isEqualTo(10);
+        charge(bard, 20);
+
+        use(bard)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.damage").value(0));
+
+        String raid = raid(fighter);
+        assertThat(JsonPath.<String>read(raid, "$.buff.displayName")).isEqualTo(displayName(bard));
+        assertThat(JsonPath.<Integer>read(raid, "$.buff.percent")).isEqualTo(25);
+        Instant until = OffsetDateTime.parse(JsonPath.<String>read(raid, "$.buff.until")).toInstant();
+        assertThat(Duration.between(Instant.now(), until)).isBetween(Duration.ofHours(23), Duration.ofHours(24));
+
+        int before = JsonPath.read(raid, "$.hpRemaining");
+        assertThat(easyStrHit(fighter)).isEqualTo(13);
+        assertThat(JsonPath.<Integer>read(raid(fighter), "$.hpRemaining")).isEqualTo(before - 13);
+        assertThat(easyStrHit(outsider)).isEqualTo(d);
+
+        jdbc.sql("""
+                        UPDATE skill_use SET created_at = created_at - interval '25 hours'
+                        WHERE user_id = :userId
+                        """)
+                .param("userId", bard.id())
+                .update();
+        assertThat(easyStrHit(fighter)).isEqualTo(d);
+        assertThat(JsonPath.<Object>read(raid(fighter), "$.buff")).isNull();
+    }
+
+    @Test
+    void aSecondShoutRestartsTheBuffWithoutStacking() throws Exception {
+        var bard = players.register("BARD");
+        var fighter = players.register("FIGHTER");
+        players.newGuild(bard, fighter);
+        charge(bard, 20);
+        use(bard).andExpect(status().isOk());
+        jdbc.sql("UPDATE skill_use SET created_at = created_at - interval '10 hours' WHERE user_id = :userId")
+                .param("userId", bard.id())
+                .update();
+        Instant firstUntil = OffsetDateTime.parse(JsonPath.<String>read(raid(fighter), "$.buff.until")).toInstant();
+        charge(bard, 20);
+
+        use(bard).andExpect(status().isOk());
+
+        Instant secondUntil = OffsetDateTime.parse(JsonPath.<String>read(raid(fighter), "$.buff.until")).toInstant();
+        assertThat(Duration.between(firstUntil, secondUntil)).isGreaterThan(Duration.ofHours(9));
+        assertThat(easyStrHit(fighter)).isEqualTo(13);
+    }
+
+    @Test
+    void theShoutRaisesSkillHitsToo() throws Exception {
+        var bard = players.register("BARD");
+        var fighter = players.register("FIGHTER");
+        players.newGuild(bard, fighter);
+        charge(bard, 20);
+        use(bard).andExpect(status().isOk());
+        charge(fighter, 20);
+        assertThat(LevelCurve.of(players.totalXp(fighter, "STR")).level()).isZero();
+
+        use(fighter)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.damage").value(25));
+    }
+
     // --- Login --------------------------------------------------------------------------------
 
     @Test
@@ -221,6 +297,21 @@ class ClassSkillIntegrationTest {
         return mvc.perform(get("/api/me/raid").session(player.session()))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
+    }
+
+    /** An EASY STR quest; returns the damage it dealt. */
+    private int easyStrHit(Player player) throws Exception {
+        String body = players.doQuest(player, "EASY", "[\"STR\"]")
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.reward.damage");
+    }
+
+    private String displayName(Player player) {
+        return jdbc.sql("SELECT display_name FROM app_user WHERE id = :id")
+                .param("id", player.id())
+                .query(String.class)
+                .single();
     }
 
     private int freshDay = 10;
