@@ -33,4 +33,6 @@ public interface QuestRepository extends JpaRepository<Quest, Long> {
     List<Quest> findByQuestlineIdInOrderByCreatedAtAscIdAsc(Collection<Long> questlineIds);
 
     long countByUserIdAndStatus(Long userId, String status);
+
+    long countByQuestlineIdAndStatus(Long questlineId, String status);
 }

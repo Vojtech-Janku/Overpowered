@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.vojtechjanku.overpowered.quest.QuestlineService.QuestlineFinish;
 import io.github.vojtechjanku.overpowered.quest.QuestlineService.QuestlineView;
 import io.github.vojtechjanku.overpowered.user.AppUserPrincipal;
 import jakarta.validation.Valid;
@@ -38,6 +39,15 @@ public class QuestlineController {
     public QuestlineView create(@Valid @RequestBody QuestlineRequest request,
                                 @AuthenticationPrincipal AppUserPrincipal me) {
         return service.create(me.id(), request.title());
+    }
+
+    /**
+     * Marks it finished: needs a done quest and no open one, else 409 (also once finished). The
+     * first finished in the player's day pays Aura.
+     */
+    @PostMapping("/api/me/questlines/{id}/finish")
+    public QuestlineFinish finish(@PathVariable long id, @AuthenticationPrincipal AppUserPrincipal me) {
+        return service.finish(me.id(), id);
     }
 
     /** Open questlines only: a finished one is 409, someone else's 404. Its quests go back to the loose list. */

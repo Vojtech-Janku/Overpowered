@@ -161,6 +161,84 @@ class QuestlineIntegrationTest {
                 .andExpect(jsonPath("$[0].quests[1].status").value("OPEN"));
     }
 
+    // --- Finishing ----------------------------------------------------------------------------
+
+    @Test
+    void aQuestlineFinishesOnlyWithADoneQuestAndNoOpenOne() throws Exception {
+        var player = players.register("FIGHTER");
+        long questlineId = newQuestline(player, "Run a half marathon");
+
+        finish(player, questlineId).andExpect(status().isConflict());
+        long step = questIn(player, "Run 10 km", questlineId);
+        finish(player, questlineId).andExpect(status().isConflict());
+
+        players.completeQuest(player, step).andExpect(status().isOk());
+        finish(player, questlineId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questline.id").value(questlineId))
+                .andExpect(jsonPath("$.questline.status").value("FINISHED"))
+                .andExpect(jsonPath("$.questline.finishedAt").isNotEmpty())
+                .andExpect(jsonPath("$.questline.quests[*].title", contains("Run 10 km")));
+
+        finish(player, questlineId).andExpect(status().isConflict());
+    }
+
+    @Test
+    void theFirstQuestlineFinishedInADayPaysAura() throws Exception {
+        var player = players.register("BARD");
+        long first = doneQuestline(player, "Learn a song");
+        long second = doneQuestline(player, "Fix the bike");
+        long auraBefore = players.totalXp(player, "AURA");
+
+        finish(player, first).andExpect(jsonPath("$.reward.aura").value(10));
+        assertThat(players.totalXp(player, "AURA")).isEqualTo(auraBefore + 10);
+        finish(player, second)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.aura").value(0));
+        assertThat(players.totalXp(player, "AURA")).isEqualTo(auraBefore + 10);
+
+        // The next day pays again.
+        jdbc.sql("""
+                UPDATE xp_event SET period_start = period_start - 1
+                WHERE user_id = :userId AND source = 'QUESTLINE'
+                """).param("userId", player.id()).update();
+        finish(player, doneQuestline(player, "Paint the fence")).andExpect(jsonPath("$.reward.aura").value(10));
+        assertThat(players.totalXp(player, "AURA")).isEqualTo(auraBefore + 20);
+    }
+
+    @Test
+    void aFinishedQuestlineLeavesThePanelWithItsQuests() throws Exception {
+        var player = players.register("BARD");
+        long questlineId = doneQuestline(player, "Learn a song");
+
+        finish(player, questlineId).andExpect(status().isOk());
+
+        questlines(player).andExpect(jsonPath("$", empty()));
+        looseQuests(player).andExpect(jsonPath("$", empty()));
+    }
+
+    @Test
+    void aFinishedQuestlineTakesNoNewQuestsAndStays() throws Exception {
+        var player = players.register("BARD");
+        long questlineId = doneQuestline(player, "Learn a song");
+        finish(player, questlineId).andExpect(status().isOk());
+        long loose = players.newQuest(player, "Tune the guitar", "EASY", "[]");
+
+        createQuest(player, """
+                {"title": "One more", "difficulty": "EASY", "questlineId": %d}
+                """.formatted(questlineId)).andExpect(status().isConflict());
+        move(player, loose, String.valueOf(questlineId)).andExpect(status().isConflict());
+        mvc.perform(delete("/api/me/questlines/{id}", questlineId).session(player.session()).with(csrf()))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void anotherPlayersQuestlineCannotBeFinished() throws Exception {
+        long questlineId = doneQuestline(players.register("BARD"), "Mine");
+
+        finish(players.register("BARD"), questlineId).andExpect(status().isNotFound());
+    }
+
     // --- Deleting -----------------------------------------------------------------------------
 
     @Test
@@ -267,6 +345,17 @@ class QuestlineIntegrationTest {
                 .content("""
                         {"questlineId": %s}
                         """.formatted(questlineId)));
+    }
+
+    private ResultActions finish(Player player, long questlineId) throws Exception {
+        return mvc.perform(post("/api/me/questlines/{id}/finish", questlineId).session(player.session()).with(csrf()));
+    }
+
+    /** A questline whose one quest is done: ready to be finished. */
+    private long doneQuestline(Player player, String title) throws Exception {
+        long questlineId = newQuestline(player, title);
+        players.completeQuest(player, questIn(player, title + ": the step", questlineId)).andExpect(status().isOk());
+        return questlineId;
     }
 
     private ResultActions questlines(Player player) throws Exception {
