@@ -58,7 +58,7 @@
     import { bossHit, bossStage } from "/js/boss.js";
     import { copy } from "/js/copy.js";
     import {
-      applyCopy, bar, difficultyTag, el, formatDay, isoDay, messageFor, mountNav, plusDays, refreshHeader,
+      applyCopy, bar, difficultyTag, el, formatDay, messageFor, mountNav, plusDays, refreshHeader,
       showLoadFailure, showReward, statChips, timeAgo, toast,
     } from "/js/ui.js";
 
@@ -456,9 +456,13 @@
       }
     }
 
-    /** A local day counted from today in this browser, as "2026-12-23". */
+    /**
+     * A day counted from the player's own today (from the status, in their time zone), as
+     * "2026-12-23". Not the device's: a player travelling west of home would pick a "today" that
+     * is already yesterday at home.
+     */
     function inDays(days) {
-      return plusDays(isoDay(new Date()), days);
+      return plusDays(player.today, days);
     }
 
     /**

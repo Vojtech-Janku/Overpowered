@@ -4,6 +4,8 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
@@ -152,6 +154,29 @@ class QuestlineEndToEndTest extends EndToEndTest {
         assertThat(toast(page)).hasText("-10 Aura");
         assertThat(page.locator("#questlines")).not().containsText("Learn to juggle");
         assertThat(page.locator("#quests")).containsText("Juggle three balls");
+    }
+
+    /**
+     * The deadline picker counts from the player's own day, not the device's: a player travelling
+     * west of home would otherwise pick a "today" the server calls yesterday. Kiritimati (UTC+14)
+     * and Pago Pago (UTC-11) are always on different days.
+     */
+    @Test
+    void theDeadlinePickerCountsFromThePlayersOwnDay() {
+        String username = uniqueUsername("zone");
+        Page home = register(username, "Bard");
+        jdbc.sql("UPDATE app_user SET timezone = 'Pacific/Kiritimati' WHERE username = :username")
+                .param("username", username)
+                .update();
+        Page page = samePlayerIn(home, "Pacific/Pago_Pago");
+        page.navigate(url("/"));
+
+        LocalDate today = LocalDate.now(ZoneId.of("Pacific/Kiritimati"));
+        Locator deadline = page.getByLabel("Deadline");
+        assertThat(deadline).hasAttribute("min", today.toString());
+        assertThat(deadline).hasValue(today.plusDays(7).toString());
+        startQuestline(page, "Learn to whistle");
+        assertThat(page.locator("#questlines")).containsText("7 days left");
     }
 
     private static void startQuestline(Page page, String title) {

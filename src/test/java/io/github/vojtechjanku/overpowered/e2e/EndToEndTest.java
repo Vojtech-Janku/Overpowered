@@ -83,6 +83,19 @@ abstract class EndToEndTest {
     }
 
     /** Usernames are UNIQUE and every test class shares one database. */
+    /**
+     * The same player (the same cookies) on a device in another time zone: a new context, as the
+     * time zone of a context can't change.
+     */
+    Page samePlayerIn(Page page, String timezone) {
+        BrowserContext context = browser.newContext(new Browser.NewContextOptions()
+                .setTimezoneId(timezone)
+                .setViewportSize(420, 900));
+        contexts.add(context);
+        context.addCookies(page.context().cookies());
+        return context.newPage();
+    }
+
     static String uniqueUsername(String prefix) {
         return prefix + "_" + UUID.randomUUID().toString().substring(0, 8);
     }

@@ -41,6 +41,15 @@ class StatusIntegrationTest {
         players = new TestPlayers(mvc, jdbc);
     }
 
+    /** The player's own day, which a page uses to count from (a questline's deadline). */
+    @Test
+    void theStatusSaysThePlayersOwnDay() throws Exception {
+        var player = players.register("BARD", "Pacific/Kiritimati");
+
+        statusOf(player).andExpect(jsonPath("$.today")
+                .value(java.time.LocalDate.now(java.time.ZoneId.of("Pacific/Kiritimati")).toString()));
+    }
+
     @Test
     void aNewPlayerStartsFromNothingOnDayOne() throws Exception {
         var player = players.register("FIGHTER");
