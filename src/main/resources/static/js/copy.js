@@ -128,6 +128,8 @@ export const copy = {
     finishQuestline: "Finish",
     finishLabel: (title) => `Finish ${title}`,
     dropQuestlineLabel: (title) => `Drop questline ${title}`,
+    dropQuestlineConfirm: (title) =>
+      `Drop "${title}"? Its open quests go back to your quest list, and what it earned stays yours.`,
     move: "Move to…",
     moveLabel: (title) => `Move ${title}`,
     questlineErrors: {

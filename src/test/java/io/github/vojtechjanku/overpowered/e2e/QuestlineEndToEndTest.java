@@ -2,8 +2,12 @@ package io.github.vojtechjanku.overpowered.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
+import com.microsoft.playwright.Dialog;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
@@ -63,6 +67,53 @@ class QuestlineEndToEndTest extends EndToEndTest {
         assertThat(page.locator("#questlines")).not().containsText("Run a half marathon");
         assertThat(page.locator("#quests")).not().containsText("Buy running shoes");
         assertThat(page.locator("#quests")).not().containsText("Book a physio");
+    }
+
+    /** A questline with quests holds work done toward a goal: dropping it asks first. An empty one doesn't. */
+    @Test
+    void droppingAQuestlineWithQuestsAsksFirst() {
+        Page page = register(uniqueUsername("drop"), "Bard");
+        startQuestline(page, "Write a novel");
+        Locator questForm = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        questForm.getByRole(AriaRole.COMBOBOX).selectOption(new com.microsoft.playwright.options.SelectOption()
+                .setLabel("Write a novel"));
+        questForm.getByLabel("New quest").fill("Outline the plot");
+        questForm.getByLabel("New quest").press("Enter");
+        Locator questlines = page.locator("#questlines");
+        assertThat(questlines).containsText("Outline the plot");
+
+        // Saying no keeps it.
+        page.onceDialog(Dialog::dismiss);
+        dropButton(page, "Write a novel").click();
+        assertThat(questlines).containsText("Write a novel");
+
+        AtomicReference<String> question = new AtomicReference<>();
+        page.onceDialog((dialog) -> {
+            question.set(dialog.message());
+            dialog.accept();
+        });
+        dropButton(page, "Write a novel").click();
+        assertThat(questlines).not().containsText("Write a novel");
+        assertThat(page.locator("#quests")).containsText("Outline the plot");
+        assertEquals("Drop \"Write a novel\"? Its open quests go back to your quest list, and what it earned "
+                + "stays yours.", question.get());
+
+        // Nothing in it: no question (an unanswered dialog would be dismissed and keep it).
+        startQuestline(page, "Empty goal");
+        dropButton(page, "Empty goal").click();
+        assertThat(questlines).not().containsText("Empty goal");
+    }
+
+    private static void startQuestline(Page page, String title) {
+        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("Start a questline"));
+        form.getByLabel("Start a questline").fill(title);
+        form.getByLabel("Start a questline").press("Enter");
+        assertThat(page.locator("#questlines")).containsText(title);
+    }
+
+    private static Locator dropButton(Page page, String title) {
+        return page.getByRole(AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName("Drop questline " + title).setExact(true));
     }
 
     private static void complete(Page page, Locator questline, String title) {

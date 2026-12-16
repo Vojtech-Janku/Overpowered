@@ -206,7 +206,12 @@
       }
     }
 
+    /**
+     * Asks first when the questline holds quests: its done ones can't be moved back into a new
+     * one, so the stack is gone for good. An empty one just goes.
+     */
     async function dropQuestline(button, line) {
+      if (line.quests.length > 0 && !confirm(t.dropQuestlineConfirm(line.title))) return;
       button.disabled = true;
       try {
         await api.delete(`/api/me/questlines/${line.id}`);
