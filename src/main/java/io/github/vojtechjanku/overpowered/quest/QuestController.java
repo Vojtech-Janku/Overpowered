@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -41,7 +42,15 @@ public class QuestController {
     @PostMapping("/api/me/quests")
     @ResponseStatus(HttpStatus.CREATED)
     public QuestView create(@Valid @RequestBody QuestRequest request, @AuthenticationPrincipal AppUserPrincipal me) {
-        return service.create(me.id(), request.title(), request.difficulty(), request.stats());
+        return service.create(me.id(), request.title(), request.difficulty(), request.stats(),
+                request.questlineId());
+    }
+
+    /** Moves an open quest into a questline, or back to the loose list: a done one is 409. */
+    @PatchMapping("/api/me/quests/{id}")
+    public QuestView move(@PathVariable long id, @RequestBody MoveRequest request,
+                          @AuthenticationPrincipal AppUserPrincipal me) {
+        return service.move(me.id(), id, request.questlineId());
     }
 
     @PostMapping("/api/me/quests/{id}/complete")
@@ -56,7 +65,13 @@ public class QuestController {
         service.delete(me.id(), id);
     }
 
-    /** {@code stats} may be left out or empty: the quest then trains the class's main stat. */
+    /**
+     * {@code stats} may be left out or empty: the quest then trains the class's main stat.
+     * {@code questlineId} left out puts it on the loose list.
+     */
     record QuestRequest(@NotBlank @Size(max = 64) String title, @NotNull Difficulty difficulty,
-                        Set<@NotNull Stat> stats) { }
+                        Set<@NotNull Stat> stats, Long questlineId) { }
+
+    /** The questline to move into; null or left out means back to the loose list. */
+    record MoveRequest(Long questlineId) { }
 }

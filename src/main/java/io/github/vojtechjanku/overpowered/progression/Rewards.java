@@ -36,8 +36,18 @@ public final class Rewards {
     public static final int PAID_HABITS_PER_DAY = 10;
     /** Most habits a player can have switched on at once. */
     public static final int MAX_ACTIVE_HABITS = 10;
-    /** Most quests a player can have open at once. */
+    /** Most quests a player can have open at once, those in questlines included. */
     public static final int MAX_OPEN_QUESTS = 30;
+
+    // --- Questlines ---------------------------------------------------------------------------
+
+    /**
+     * Aura for the first questline finished in the player's day; later ones that day finish but
+     * pay nothing. Without the limit, a goal of one quest would be Aura on demand.
+     */
+    public static final int QUESTLINE_AURA = 10;
+    /** Most questlines a player can have open at once. */
+    public static final int MAX_OPEN_QUESTLINES = 5;
 
     // --- Today's mission and the Monastery ----------------------------------------------------
 

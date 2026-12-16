@@ -20,7 +20,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
-/** A quest: something done once. Open until done; a done quest stays as a record. */
+/**
+ * A quest: something done once. Open until done; a done quest stays as a record. It may sit
+ * under a questline (a goal); without one it is on the loose list.
+ */
 @Entity
 @Table(name = "quest")
 public class Quest {
@@ -50,17 +53,23 @@ public class Quest {
     @Enumerated(EnumType.STRING)
     private Set<Stat> stats = new HashSet<>();
 
+    /** The questline it belongs to, or null for the loose list. */
+    @Column
+    private Long questlineId;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
     @Column
     private Instant completedAt;
 
-    public Quest(Long userId, String title, Difficulty difficulty, Set<Stat> stats, Instant createdAt) {
+    public Quest(Long userId, String title, Difficulty difficulty, Set<Stat> stats, Long questlineId,
+                 Instant createdAt) {
         this.userId = userId;
         this.title = title;
         this.difficulty = difficulty;
         this.stats = new HashSet<>(stats);
+        this.questlineId = questlineId;
         this.status = "OPEN";
         this.createdAt = createdAt;
     }
@@ -70,6 +79,11 @@ public class Quest {
     public void complete(Instant at) {
         this.status = "DONE";
         this.completedAt = at;
+    }
+
+    /** Into a questline, or back to the loose list with null. */
+    public void moveTo(Long questlineId) {
+        this.questlineId = questlineId;
     }
 
     public boolean isOpen() {
@@ -99,6 +113,10 @@ public class Quest {
     /** In stat order, STR first. */
     public List<Stat> getStats() {
         return stats.stream().sorted().toList();
+    }
+
+    public Long getQuestlineId() {
+        return questlineId;
     }
 
     public Instant getCreatedAt() {
