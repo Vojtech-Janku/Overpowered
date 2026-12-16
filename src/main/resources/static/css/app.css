@@ -552,8 +552,6 @@ button.task:hover .check { border-color: var(--accent); }
 .quick .picks { display: flex; flex-wrap: wrap; gap: 4px; }
 .quick .picks button { padding: 5px 10px; font-size: 0.78rem; }
 .meta .days { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
-.quick .questline-pick { width: auto; flex: 0 1 12em; padding: 6px 8px; }
-.quick .questline-pick[hidden] { display: none; }
 
 /* ---- Questlines: the goal on top, its quests stacked under it ---- */
 
@@ -581,11 +579,59 @@ button.task:hover .check { border-color: var(--accent); }
 .questline .overdue .hint { color: var(--muted); font-size: 0.8rem; }
 .questline-head .actions { display: flex; gap: 6px; flex: none; align-items: center; }
 .questline .rows { padding-left: 8px; }
-.row .actions select.move { width: auto; max-width: 8.5em; padding: 5px 6px; font-size: 0.8rem; }
-/* A quest row with a move menu: on a phone the buttons go under the title rather than squeeze it. */
-#quests .row, .questline .row { flex-wrap: wrap; }
-#quests .row > .main, .questline .row > .main { flex: 1 1 11em; }
-#quests .row .actions, .questline .row .actions { margin-left: auto; }
+
+/* ---- Quest cards: dragged into a questline, out of one, and into an order (quest-drag.js) ---- */
+
+#quests .row > .main, .questline .row > .main { flex: 1 1 auto; }
+.row[data-drag] { cursor: grab; user-select: none; -webkit-user-select: none; }
+/* The grip: six dots, the handle for a finger. touch-action: a touch on it drags, never scrolls. */
+.row .grip {
+  flex: none;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  min-height: 34px;
+  margin: -6px 0 -6px -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  opacity: 0.6;
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.row .grip::before {
+  content: "";
+  width: 10px;
+  height: 16px;
+  background: radial-gradient(circle, var(--muted) 1.5px, transparent 1.7px) 0 0 / 5px 5.34px;
+}
+.row .grip:hover, .row .grip:focus-visible { opacity: 1; filter: none; }
+/* The card left behind while its copy is dragged. */
+.row.dragging { opacity: 0.3; }
+.dragging-quest, .dragging-quest .row[data-drag], .dragging-quest .grip { cursor: grabbing; }
+.drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  margin: 0;
+  box-sizing: border-box;
+  list-style: none;
+  pointer-events: none;
+  background: #0b0b11;
+  border-color: var(--accent);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  cursor: grabbing;
+}
+.drag-ghost > .main { flex: 1 1 auto; }
+/* Where the card would land. */
+.drop-slot { list-style: none; border: 1px dashed var(--accent); border-radius: 10px; background: rgba(233, 169, 72, 0.08); }
+.questline.drop-target { border-color: var(--accent); }
+/* An empty questline says "drag one here"; with the slot in it, the slot says it. */
+.questline .rows .empty:not(:only-child) { display: none; }
 /* The questline form: on a phone the title has its own line, the deadline and Add under it;
    from 560px wide, the half-width column included, it is one line. */
 .quick.questline-form input[type="date"] { width: auto; flex: none; padding: 6px 8px; }

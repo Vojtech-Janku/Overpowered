@@ -177,6 +177,67 @@ class QuestlineIntegrationTest {
         questlines(player).andExpect(jsonPath("$[0].quests", empty()));
     }
 
+    // --- The order ----------------------------------------------------------------------------
+
+    @Test
+    void aQuestIsPutBeforeAnotherOnTheLooseList() throws Exception {
+        var player = players.register("BARD");
+        long first = players.newQuest(player, "First", "EASY", "[]");
+        long second = players.newQuest(player, "Second", "EASY", "[]");
+        long third = players.newQuest(player, "Third", "EASY", "[]");
+        looseQuests(player).andExpect(jsonPath("$[*].title", contains("First", "Second", "Third")));
+
+        moveBefore(player, third, "null", first).andExpect(status().isOk());
+        looseQuests(player).andExpect(jsonPath("$[*].title", contains("Third", "First", "Second")));
+
+        // Before nothing: last.
+        move(player, third, "null").andExpect(status().isOk());
+        looseQuests(player).andExpect(jsonPath("$[*].title", contains("First", "Second", "Third")));
+
+        // A new quest still goes last, whatever was moved before it.
+        moveBefore(player, second, "null", first).andExpect(status().isOk());
+        players.newQuest(player, "Fourth", "EASY", "[]");
+        looseQuests(player).andExpect(jsonPath("$[*].title", contains("Second", "First", "Third", "Fourth")));
+    }
+
+    @Test
+    void aQuestMovesIntoAQuestlineAtAChosenPlaceAndTheOrderStays() throws Exception {
+        var player = players.register("BARD");
+        long questlineId = newQuestline(player, "Record an album");
+        long write = questIn(player, "Write ten songs", questlineId);
+        long record = questIn(player, "Record them", questlineId);
+        long loose = players.newQuest(player, "Rent a studio", "EASY", "[]");
+
+        moveBefore(player, loose, String.valueOf(questlineId), record)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questlineId").value(questlineId));
+        questlines(player).andExpect(jsonPath("$[0].quests[*].title",
+                contains("Write ten songs", "Rent a studio", "Record them")));
+
+        // A done quest keeps its place in the stack, and the others can be put around it.
+        players.completeQuest(player, loose).andExpect(status().isOk());
+        moveBefore(player, record, String.valueOf(questlineId), write).andExpect(status().isOk());
+        questlines(player).andExpect(jsonPath("$[0].quests[*].title",
+                contains("Record them", "Write ten songs", "Rent a studio")));
+
+        // Back out, to the top of the loose list.
+        long other = players.newQuest(player, "Buy strings", "EASY", "[]");
+        moveBefore(player, write, "null", other).andExpect(status().isOk());
+        looseQuests(player).andExpect(jsonPath("$[*].title", contains("Write ten songs", "Buy strings")));
+    }
+
+    @Test
+    void aQuestPutBeforeOneThatIsNotInThatListGoesLast() throws Exception {
+        var player = players.register("BARD");
+        long questlineId = newQuestline(player, "Record an album");
+        long inside = questIn(player, "Write ten songs", questlineId);
+        long first = players.newQuest(player, "First", "EASY", "[]");
+        players.newQuest(player, "Second", "EASY", "[]");
+
+        moveBefore(player, first, "null", inside).andExpect(status().isOk());
+        looseQuests(player).andExpect(jsonPath("$[*].title", contains("Second", "First")));
+    }
+
     // --- The stack ----------------------------------------------------------------------------
 
     @Test
@@ -495,6 +556,16 @@ class QuestlineIntegrationTest {
                 .content("""
                         {"questlineId": %s}
                         """.formatted(questlineId)));
+    }
+
+    /** Like {@link #move}, and just before the quest {@code beforeQuestId} in that list. */
+    private ResultActions moveBefore(Player player, long questId, String questlineId, long beforeQuestId)
+            throws Exception {
+        return mvc.perform(patch("/api/me/quests/{id}", questId).session(player.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"questlineId": %s, "beforeQuestId": %d}
+                        """.formatted(questlineId, beforeQuestId)));
     }
 
     private ResultActions finish(Player player, long questlineId) throws Exception {

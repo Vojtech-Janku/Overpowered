@@ -57,6 +57,10 @@ public class Quest {
     @Column
     private Long questlineId;
 
+    /** Where it sits in its list, lowest first: the order the player dragged the cards into. */
+    @Column
+    private int position;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -64,12 +68,13 @@ public class Quest {
     private Instant completedAt;
 
     public Quest(Long userId, String title, Difficulty difficulty, Set<Stat> stats, Long questlineId,
-                 Instant createdAt) {
+                 int position, Instant createdAt) {
         this.userId = userId;
         this.title = title;
         this.difficulty = difficulty;
         this.stats = new HashSet<>(stats);
         this.questlineId = questlineId;
+        this.position = position;
         this.status = "OPEN";
         this.createdAt = createdAt;
     }
@@ -81,9 +86,18 @@ public class Quest {
         this.completedAt = at;
     }
 
-    /** Into a questline, or back to the loose list with null. */
-    public void moveTo(Long questlineId) {
+    /** Into a questline, or back to the loose list with null, at this position. */
+    public void moveTo(Long questlineId, int position) {
         this.questlineId = questlineId;
+        this.position = position;
+    }
+
+    public void setPosition(int position) {
+        this.position = position;
+    }
+
+    public int getPosition() {
+        return position;
     }
 
     public boolean isOpen() {
