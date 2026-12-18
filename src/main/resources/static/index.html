@@ -55,7 +55,7 @@
     </div>
   </main>
   <script type="module">
-    import { activityForm, daysLabel } from "/js/activity-form.js";
+    import { activityForm, scheduleLabel } from "/js/activity-form.js";
     import { api } from "/js/api.js";
     import { bossHit, bossStage, skillEffect } from "/js/boss.js";
     import { copy } from "/js/copy.js";
@@ -95,13 +95,24 @@
       if (habits.length === 0) list.append(el("li", { className: "empty" }, t.noHabitsToday));
     }
 
+    // A goal habit shows this period's progress, whether the goal is met, and a streak in weeks or months.
+    function streakParts(habit) {
+      if (!habit.goal) return [habit.streak > 0 && el("span", {}, t.streak(habit.streak))];
+      const g = copy.goals;
+      return [
+        el("span", { className: "progress" }, g.progress(habit.progress, habit.goal.times, habit.goal.per)),
+        habit.goalMet && el("span", { className: "goal-met" }, g.met),
+        habit.streak > 0 && el("span", {}, g.streak[habit.goal.per](habit.streak)),
+      ];
+    }
+
     function todayRow(habit) {
       const main = el("span", { className: "main" },
         el("strong", {}, habit.title),
         el("span", { className: "meta" },
           difficultyTag(habit.difficulty),
           statChips(habit.stats),
-          habit.streak > 0 && el("span", {}, t.streak(habit.streak))));
+          ...streakParts(habit)));
       const check = el("span", { className: "check", ariaHidden: "true" });
       if (habit.status === "OPEN") {
         return el("li", {}, el("button", {
@@ -109,7 +120,8 @@
           className: "task",
           ariaLabel: t.completeLabel(habit.title),
           dataset: { status: habit.status },
-          onclick: (event) => complete(event.currentTarget, `/api/habits/${habit.instanceId}/complete`, loadToday),
+          onclick: (event) => complete(event.currentTarget, `/api/habits/${habit.instanceId}/complete`, loadToday,
+            { 409: t.dayOver }),
         }, check, main));
       }
       return el("li", {}, el("div", { className: "task", dataset: { status: habit.status } },
@@ -122,15 +134,18 @@
      * Completes a habit, a quest or the mission and shows what it paid. Disabled while the
      * request is in flight: no double tap. The server is the real guard (a repeat of the same
      * completion returns the same reward and pays nothing twice), this is just good manners.
+     * {@code errors} maps a status to the page's own line; a status that has one means the list
+     * on the screen is stale (a day that ended while it was open), so the list is loaded again.
      */
-    async function complete(button, url, reload) {
+    async function complete(button, url, reload, errors = {}) {
       button.disabled = true;
       let result;
       try {
         result = await api.post(url);
       } catch (error) {
-        toast(messageFor(error), "error");
+        toast(messageFor(error, errors), "error");
         button.disabled = false;
+        if (error.status in errors) await reload();
         return;
       }
       showReward(result.reward);
@@ -434,7 +449,7 @@
         ariaLabel: t.activeLabel(habit.title),
         onchange: () => setActive(habit, toggle),
       });
-      const days = daysLabel(habit.days);
+      const days = scheduleLabel(habit);
       const row = el("li", { className: "row", dataset: { habit: habit.id } },
         el("span", { className: "main" }, el("strong", {}, habit.title),
           el("span", { className: "meta" }, difficultyTag(habit.difficulty), statChips(habit.stats),

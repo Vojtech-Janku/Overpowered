@@ -40,24 +40,26 @@ public class HabitService {
     private final AppUserRepository users;
     private final PlayerClassRepository classes;
     private final ActivityService activityService;
+    private final HabitGoals habitGoals;
     private final PlayerLock playerLock;
     private final JdbcClient jdbc;
     private final Clock clock;
 
 	public HabitService(HabitRepository habits, HabitInstanceRepository habitInstances, AppUserRepository users,
-                        PlayerClassRepository classes, ActivityService activityService, PlayerLock playerLock,
-                        JdbcClient jdbc, Clock clock) {
+                        PlayerClassRepository classes, ActivityService activityService, HabitGoals habitGoals,
+                        PlayerLock playerLock, JdbcClient jdbc, Clock clock) {
         this.habits = habits;
         this.habitInstances = habitInstances;
         this.users = users;
         this.classes = classes;
         this.activityService = activityService;
+        this.habitGoals = habitGoals;
         this.playerLock = playerLock;
         this.jdbc = jdbc;
         this.clock = clock;
     }
 
-    record DayResult(int total, int done) { }
+    record DayResult(int total, int done, int goalTicks) { }
 
     /** A completed habit as the client sees it: today's item and what it paid. */
     public record HabitCompletion(TodayHabit habit, Reward reward) { }
@@ -72,8 +74,9 @@ public class HabitService {
         AppUser user = users.findById(userId).orElseThrow();
         requireRoomForAnotherActiveHabit(userId);
 
+        requireEitherGoalOrDays(request);
         var habit = new Habit(userId, request.title().strip(), request.difficulty(),
-                statsOrMainStat(request.stats(), user), daysOrEveryDay(request.days()), true, clock.instant());
+                statsOrMainStat(request.stats(), user), daysFor(request), request.goal(), true, clock.instant());
         Habit saved;
         try {
             saved = habits.saveAndFlush(habit);
@@ -87,18 +90,20 @@ public class HabitService {
     }
 
     /**
-     * A new title, difficulty, stats or days for one of the player's habits. Today's item shows
-     * the change at once, and the next completion pays by it; completions already made keep what
-     * they paid. The days apply from today: a habit now due today joins today's list, and one no
-     * longer due today leaves it, unless it is already done. Same title as another habit: 409.
+     * A new title, difficulty, stats, days or goal for one of the player's habits. Today's item
+     * shows the change at once, and the next completion pays by it; completions already made keep
+     * what they paid. The days or goal apply from today: a habit now due today joins today's list,
+     * and one no longer due today leaves it, unless it is already done. Same title as another
+     * habit: 409.
      */
     @Transactional
     public Habit update(long userId, long habitId, HabitRequest request) {
         playerLock.lock(userId);
         AppUser user = users.findById(userId).orElseThrow();
         Habit habit = ownHabit(userId, habitId);
+        requireEitherGoalOrDays(request);
         habit.edit(request.title().strip(), request.difficulty(), statsOrMainStat(request.stats(), user),
-                daysOrEveryDay(request.days()));
+                daysFor(request), request.goal());
         Habit saved;
         try {
             saved = habits.saveAndFlush(habit);
@@ -108,6 +113,13 @@ public class HabitService {
         }
 
         LocalDate today = user.today(clock);
+        // An edit applies from today: today's item takes the new mode, whatever its status, and
+        // the days before it keep the mode they had.
+        jdbc.sql("UPDATE habit_instance SET goal = :goal WHERE habit_id = :habitId AND period_start = :today")
+                .param("goal", saved.getGoal() != null)
+                .param("habitId", habitId)
+                .param("today", today)
+                .update();
         if (saved.isDueOn(today)) {
             generateFor(userId, today); // does nothing for a switched-off habit
         } else {
@@ -144,9 +156,25 @@ public class HabitService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit"));
     }
 
-    /** No days given means every day. */
-    private static Set<DayOfWeek> daysOrEveryDay(Set<DayOfWeek> days) {
-        return days == null ? EnumSet.allOf(DayOfWeek.class) : days;
+    /** A habit is due on days or has a goal, never both; and a goal asks for no more than fits its period. */
+    private static void requireEitherGoalOrDays(HabitRequest request) {
+        Goal goal = request.goal();
+        if (goal != null && request.days() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A habit has days or a goal, not both");
+        }
+        if (goal != null && goal.times() > goal.per().maxTimes()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A goal is at most %d times a %s".formatted(goal.per().maxTimes(),
+                            goal.per().name().toLowerCase()));
+        }
+    }
+
+    /** A goal habit has no days; a habit on days with none given is due every day. */
+    private static Set<DayOfWeek> daysFor(HabitRequest request) {
+        if (request.goal() != null) {
+            return EnumSet.noneOf(DayOfWeek.class);
+        }
+        return request.days() == null ? EnumSet.allOf(DayOfWeek.class) : request.days();
     }
 
     /** No stat ticked means the stat of the player's class: a habit always trains something. */
@@ -170,11 +198,12 @@ public class HabitService {
      */
     public void generateFor(Long userId, LocalDate today) {
         jdbc.sql("""
-                INSERT INTO habit_instance (habit_id, user_id, period_start, status)
-                SELECT h.id, h.user_id, :today, 'OPEN'
+                INSERT INTO habit_instance (habit_id, user_id, period_start, status, goal)
+                SELECT h.id, h.user_id, :today, 'OPEN', h.goal_per IS NOT NULL
                 FROM habit h
                 WHERE h.user_id = :userId AND h.active
-                  AND EXISTS (SELECT 1 FROM habit_day d WHERE d.habit_id = h.id AND d.day = :day)
+                  AND (h.goal_per IS NOT NULL
+                       OR EXISTS (SELECT 1 FROM habit_day d WHERE d.habit_id = h.id AND d.day = :day))
                 ON CONFLICT DO NOTHING
                 """)
                 .param("userId", userId)
@@ -271,6 +300,8 @@ public class HabitService {
         if (instance.getStatus().equals("FAILED")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Habit instance is already marked as FAILED");
+        } else if (instance.getStatus().equals("SKIPPED")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance was skipped");
         } else if (instance.getStatus().equals("OPEN") && !instance.getPeriodStart().equals(today)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance is not for today");
         }
@@ -291,16 +322,34 @@ public class HabitService {
             if (opened == 0) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance is already done");
             }
+            if (habit.getGoal() != null) {
+                // Whether or not the tick itself paid XP: the daily pay limit does not cover the goal.
+                habitGoals.payIfMet(userId, habit, instance.getPeriodStart(), result.activity().getId(),
+                        result.activity().getCreatedAt());
+                // The reward read again, so the goal's Aura is in it.
+                return new HabitCompletion(view(userId, instanceId, today),
+                        activityService.rewardOf(result.activity().getId()));
+            }
         }
-        return new HabitCompletion(view(userId, instanceId), result.reward());
+        return new HabitCompletion(view(userId, instanceId, today), result.reward());
 	}
 
     /**
-     * Each habit's current streak: its DONE days since the last day it was missed (all of them if
-     * it never was). A habit is on a day's list only when it is due, so its instances are exactly
-     * the days it was due: a day it wasn't due, or a day after it was switched off, neither counts
-     * nor breaks the streak. (Switching off keeps today's item, so today can still be missed.) Only
-     * the daily reset marks a day FAILED, so an unfinished today doesn't break it.
+     * Each habit's current streak, counted the way its kind of habit counts; the view picks by
+     * whether the habit has a goal.
+     * <p>
+     * A habit on days: its DONE days since the last day it was missed (all of them if it never
+     * was). A habit is on a day's list only when it is due, so its instances are exactly the days
+     * it was due: a day it wasn't due, or a day after it was switched off, neither counts nor
+     * breaks the streak. (Switching off keeps today's item, so today can still be missed.) Only the
+     * daily reset marks a day FAILED, so an unfinished today doesn't break it.
+     * <p>
+     * A goal habit: its weeks or months in a row that met the goal. The periods are the distinct
+     * periods of its current span that have an instance, and a period is met when
+     * {@code habit_goal_met} has it. The streak is the met periods after the last unmet period
+     * before the current one. The current period never breaks the streak, and counts once met; a
+     * period with no instance (switched off) is not in the list, so it neither counts nor breaks.
+     * The dates are cast to a timestamp so the session time zone plays no part.
      */
     private static final String STREAKS = """
             WITH last_missed AS (
@@ -308,31 +357,70 @@ public class HabitService {
                 FROM habit_instance
                 WHERE user_id = :userId AND status = 'FAILED'
                 GROUP BY habit_id
-            ), streaks AS (
+            ), day_streaks AS (
                 SELECT i.habit_id, COUNT(*) AS length
                 FROM habit_instance i
                 LEFT JOIN last_missed m ON m.habit_id = i.habit_id
                 WHERE i.user_id = :userId AND i.status = 'DONE' AND (m.day IS NULL OR i.period_start > m.day)
                 GROUP BY i.habit_id
+            ), goal_periods AS (
+                SELECT DISTINCT i.habit_id,
+                       date_trunc(lower(h.goal_per), CAST(i.period_start AS timestamp))::date AS start,
+                       date_trunc(lower(h.goal_per), CAST(:today AS timestamp))::date AS current_start,
+                       EXISTS (SELECT 1 FROM habit_goal_met g
+                               WHERE g.habit_id = i.habit_id AND g.per = h.goal_per
+                                 AND g.period_start = date_trunc(lower(h.goal_per),
+                                                                 CAST(i.period_start AS timestamp))::date) AS met
+                FROM habit_instance i
+                JOIN habit h ON h.id = i.habit_id
+                WHERE i.user_id = :userId AND h.goal_per IS NOT NULL
+            ), goal_last_miss AS (
+                SELECT habit_id, MAX(start) AS start
+                FROM goal_periods
+                WHERE NOT met AND start < current_start
+                GROUP BY habit_id
+            ), goal_streaks AS (
+                SELECT p.habit_id, COUNT(*) AS length
+                FROM goal_periods p
+                LEFT JOIN goal_last_miss m ON m.habit_id = p.habit_id
+                WHERE p.met AND (m.start IS NULL OR p.start > m.start)
+                GROUP BY p.habit_id
             )
             """;
 
     /** One instance as the client sees it: the habit's fields, its stats in order, the status and the streak. */
     private static final String VIEW = STREAKS + """
             SELECT i.id AS instance_id, h.id AS habit_id, h.title, h.difficulty, i.status,
-                   COALESCE(s.length, 0) AS streak,
+                   COALESCE(CASE WHEN h.goal_per IS NULL THEN ds.length ELSE gs.length END, 0) AS streak,
+                   h.goal_times, h.goal_per,
+                   CASE WHEN h.goal_per IS NULL THEN 0 ELSE
+                       (SELECT COUNT(*) FROM habit_instance d
+                        WHERE d.habit_id = h.id AND d.status = 'DONE' AND d.period_start <= :today
+                          AND d.period_start >= date_trunc(lower(h.goal_per), CAST(:today AS timestamp))::date)
+                   END AS progress,
+                   EXISTS (SELECT 1 FROM habit_goal_met g
+                           WHERE g.habit_id = h.id AND g.per = h.goal_per
+                             AND g.period_start = date_trunc(lower(h.goal_per), CAST(:today AS timestamp))::date)
+                       AS goal_met,
                    ARRAY(SELECT hs.stat_code FROM habit_stat hs JOIN stat st ON st.code = hs.stat_code
                          WHERE hs.habit_id = h.id ORDER BY st.position) AS stats
             FROM habit_instance i
             JOIN habit h ON h.id = i.habit_id
-            LEFT JOIN streaks s ON s.habit_id = i.habit_id
+            LEFT JOIN day_streaks ds ON ds.habit_id = i.habit_id
+            LEFT JOIN goal_streaks gs ON gs.habit_id = i.habit_id
             """;
 
     /** By hand, not a record mapper: the stats come as a SQL array. */
     private static TodayHabit toTodayHabit(ResultSet rs, int rowNum) throws SQLException {
         return new TodayHabit(rs.getLong("instance_id"), rs.getLong("habit_id"), rs.getString("title"),
                 Difficulty.valueOf(rs.getString("difficulty")), stats(rs.getArray("stats")),
-                rs.getString("status"), rs.getInt("streak"));
+                rs.getString("status"), rs.getInt("streak"), goal(rs), rs.getInt("progress"),
+                rs.getBoolean("goal_met"));
+    }
+
+    private static Goal goal(ResultSet rs) throws SQLException {
+        String per = rs.getString("goal_per");
+        return per == null ? null : new Goal(rs.getInt("goal_times"), GoalPeriod.valueOf(per));
     }
 
     private static List<Stat> stats(Array array) throws SQLException {
@@ -351,9 +439,10 @@ public class HabitService {
                 .list();
     }
 
-    private TodayHabit view(Long userId, Long instanceId) {
+    private TodayHabit view(Long userId, Long instanceId, LocalDate today) {
         return jdbc.sql(VIEW + "WHERE i.user_id = :userId AND i.id = :instanceId")
                 .param("userId", userId)
+                .param("today", today)
                 .param("instanceId", instanceId)
                 .query(HabitService::toTodayHabit)
                 .single();
@@ -383,6 +472,20 @@ public class HabitService {
         LocalDate yesterday = today.minusDays(1);
         OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
 
+        // A goal habit has no fixed days, so an unticked day of it is skipped, not failed. The
+        // item's own mode counts, not the habit's now: a day keeps the mode it had.
+        jdbc.sql("""
+            UPDATE habit_instance i
+            SET status = 'SKIPPED'
+            WHERE i.goal
+            AND i.user_id = :userId
+            AND i.status = 'OPEN'
+            AND i.period_start < :today
+        """)
+        .param("userId", userId)
+        .param("today", today)
+        .update();
+
         jdbc.sql("""
             UPDATE habit_instance
             SET status = 'FAILED'
@@ -394,11 +497,14 @@ public class HabitService {
         .param("today", today)
         .update();
 
+        // Only habits on days judge the day; a goal habit's tick only saves it from a fall.
         DayResult result = jdbc.sql("""
-            SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'DONE') AS done
-            FROM habit_instance
-            WHERE user_id = :userId
-            AND period_start = :yesterday
+            SELECT COUNT(*) FILTER (WHERE NOT i.goal) AS total,
+                   COUNT(*) FILTER (WHERE NOT i.goal AND i.status = 'DONE') AS done,
+                   COUNT(*) FILTER (WHERE i.goal AND i.status = 'DONE') AS goal_ticks
+            FROM habit_instance i
+            WHERE i.user_id = :userId
+            AND i.period_start = :yesterday
         """)
         .param("userId", userId)
         .param("yesterday", yesterday)
@@ -407,7 +513,7 @@ public class HabitService {
 
         if (result.total() > 0 && result.done() == result.total()) {
             awardAura(userId, Rewards.PERFECT_DAY_AURA, "PERFECT_DAY", yesterday, now);
-        } else if (result.total() > 0 && result.done() == 0) {
+        } else if (result.total() > 0 && result.done() == 0 && result.goalTicks() == 0) {
             // A fall: a crack in the avatar's armour, until a reflection in the Monastery gilds it.
             awardAura(userId, Rewards.MISSED_DAY_AURA, "MISSED_DAY", yesterday, now);
         }

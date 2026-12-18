@@ -42,8 +42,9 @@ lasts 30 days, and with nightly backups.
 - **Zero setup.** You type a username and a password and pick a class. The class comes with
   starter habits, already ticked.
 - **One-tap habits.** One tap checks off a habit and pays its XP. You can add your own habits,
-  pick the days of the week they are due, edit them or switch them off, and each one keeps its
-  own streak.
+  pick the days of the week they are due or give them a goal instead (three times a week, twice
+  a month, any days you like), edit them or switch them off, and each one keeps its own streak:
+  in days, or in weeks or months for a goal.
 - **Quests and today's mission.** A one-time quest is a title, a difficulty and the stats it
   trains. It pays XP and gold and damages the guild's boss. Quests are cards: the
   player drags them into an order, and in and out of a questline, a goal with a deadline that
@@ -51,8 +52,9 @@ lasts 30 days, and with nightly backups.
   After the deadline the app asks whether they made it; a fail, or no answer within a week,
   costs Aura. Everyone gets the same mission each day.
 - **Levels and Aura.** Each stat levels up on a growing curve. Aura can't be logged: it is earned
-  by style (a perfect day, today's mission, a questline finished after its first day, a flex,
-  kudos, a killing blow) and lost on a day with nothing checked off or on a failed questline.
+  by style (a perfect day, a habit's goal met for the week or month, today's mission, a
+  questline finished after its first day, a flex, kudos, a killing blow) and lost on a day with
+  nothing checked off or on a failed questline.
 - **Agora and Monastery.** From the third day, gold buys gear for the avatar in the Agora, the
   market. After a fall, a reflection in the Monastery wins some Aura back; skipping it wins nothing.
 - **Guilds and raids.** Friends join a guild with an invite code and fight a weekly boss whose HP

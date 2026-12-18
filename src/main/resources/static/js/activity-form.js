@@ -20,13 +20,21 @@ export function daysLabel(days) {
   return WEEK.filter((day) => days.includes(day)).map((day) => copy.days.short[day]).join(" ");
 }
 
+/** A habit's schedule for its row: its days, or its goal ("3× a week"). Empty for every day. */
+export function scheduleLabel(habit) {
+  return habit.goal ? copy.goals.short(habit.goal.times, habit.goal.per) : daysLabel(habit.days);
+}
+
+const GOAL_LIMITS = { WEEK: { max: 7, start: 3 }, MONTH: { max: 28, start: 12 } };
+
 /**
  * {@code name} tells the forms on a page apart ("quest", "habit"); {@code stats} is the
  * status's stat list (code and full name); {@code send(body)} posts { title, difficulty, stats? }
  * and resolves when it is saved. Errors are shown as a toast, using {@code errors} by status.
  *
  * {@code withDays} adds a habit's days: seven toggles and quick picks (weekdays, weekend, every
- * day); the body then carries {@code days}, and the form refuses to send none.
+ * day); the body then carries {@code days}, and the form refuses to send none. It also offers
+ * a goal instead of days (N times a week or a month); the body then carries {@code goal}, never both.
  *
  * To edit an existing habit, pass it as {@code initial}: the form starts with its title,
  * difficulty, stats and days, keeps them after saving, and gets a cancel button ({@code onCancel},
@@ -62,7 +70,8 @@ export function activityForm({ name, label, buttonLabel, buttonText, mainStat, s
       el("input", { type: "checkbox", name: `${name}-stat`, value: stat.code, checked: startStats.includes(stat.code) }),
       el("span", {}, stat.code))));
 
-  const days = withDays ? dayPicker(name, initial?.days ?? WEEK) : null;
+  const days = withDays ? dayPicker(name, initial?.days?.length ? initial.days : WEEK) : null;
+  const how = withDays ? howOften(name, initial?.goal, days) : null;
 
   const form = el("form", {
     className: withDays ? "quick with-days" : "quick",
@@ -80,10 +89,15 @@ export function activityForm({ name, label, buttonLabel, buttonText, mainStat, s
       if (ticked.length) body.stats = ticked;
       if (withDays) {
         // In week order: the boxes are.
-        body.days = [...form.querySelectorAll(`input[name="${name}-day"]:checked`)].map((box) => box.value);
-        if (!body.days.length) {
-          toast(copy.days.none, "error");
-          return;
+        const mode = form.querySelector(`input[name="${name}-mode"]:checked`).value;
+        if (mode === "DAYS") {
+          body.days = [...form.querySelectorAll(`input[name="${name}-day"]:checked`)].map((box) => box.value);
+          if (!body.days.length) {
+            toast(copy.days.none, "error");
+            return;
+          }
+        } else {
+          body.goal = { times: Number(how.times.value), per: mode };
         }
       }
       button.disabled = true;
@@ -103,6 +117,7 @@ export function activityForm({ name, label, buttonLabel, buttonText, mainStat, s
   el("label", { className: "quick-title" }, el("span", { className: "sr-only" }, label), title),
   difficulty,
   toggles,
+  how?.element,
   days,
   cancel ? el("span", { className: "buttons" }, cancel, button) : button);
   if (onCancel) {
@@ -132,4 +147,36 @@ function dayPicker(name, start) {
     el("span", { className: "picks" },
       picks.map(([text, picked]) => el("button", { type: "button", className: "small ghost", onclick: () => pick(picked) },
         text))));
+}
+
+/**
+ * "How often": on these days, or N times a week, or N times a month. Returns the element and
+ * the number input; the day picker is hidden while a goal is chosen, the number while days are.
+ */
+function howOften(name, goal, days) {
+  const start = goal?.per ?? "DAYS";
+  const modes = ["DAYS", "WEEK", "MONTH"];
+  const radios = modes.map((code) => el("input", {
+    type: "radio", name: `${name}-mode`, value: code, checked: code === start,
+    onchange: () => show(code),
+  }));
+  const times = el("input", { type: "number", name: `${name}-times`, min: 1, inputMode: "numeric", required: true });
+  const label = el("label", { className: "goal-times" }, el("span", { className: "sr-only" }, copy.goals.times), times);
+  const show = (mode) => {
+    const limits = GOAL_LIMITS[mode];
+    days.hidden = mode !== "DAYS";
+    label.hidden = mode === "DAYS";
+    times.disabled = mode === "DAYS";
+    if (!limits) return;
+    times.max = limits.max;
+    // A number typed under another mode stays, cut down to this mode's largest; the mode's own
+    // starting number is only for an empty field.
+    const typed = Number(times.value);
+    times.value = goal?.per === mode ? goal.times : typed >= 1 ? Math.min(typed, limits.max) : limits.start;
+  };
+  show(start);
+  const element = el("fieldset", { className: "seg" },
+    el("legend", { className: "sr-only" }, copy.goals.legend),
+    modes.map((code, i) => el("label", {}, radios[i], el("span", {}, copy.goals[code === "DAYS" ? "days" : code]))));
+  return { element: el("span", { className: "how-often" }, element, label), times };
 }
