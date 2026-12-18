@@ -40,18 +40,20 @@ public class HabitService {
     private final AppUserRepository users;
     private final PlayerClassRepository classes;
     private final ActivityService activityService;
+    private final HabitGoals habitGoals;
     private final PlayerLock playerLock;
     private final JdbcClient jdbc;
     private final Clock clock;
 
 	public HabitService(HabitRepository habits, HabitInstanceRepository habitInstances, AppUserRepository users,
-                        PlayerClassRepository classes, ActivityService activityService, PlayerLock playerLock,
-                        JdbcClient jdbc, Clock clock) {
+                        PlayerClassRepository classes, ActivityService activityService, HabitGoals habitGoals,
+                        PlayerLock playerLock, JdbcClient jdbc, Clock clock) {
         this.habits = habits;
         this.habitInstances = habitInstances;
         this.users = users;
         this.classes = classes;
         this.activityService = activityService;
+        this.habitGoals = habitGoals;
         this.playerLock = playerLock;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -310,8 +312,16 @@ public class HabitService {
             if (opened == 0) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance is already done");
             }
+            if (habit.getGoal() != null) {
+                // Whether or not the tick itself paid XP: the daily pay limit does not cover the goal.
+                habitGoals.payIfMet(userId, habit, instance.getPeriodStart(), result.activity().getId(),
+                        result.activity().getCreatedAt());
+                // The reward read again, so the goal's Aura is in it.
+                return new HabitCompletion(view(userId, instanceId, today),
+                        activityService.rewardOf(result.activity().getId()));
+            }
         }
-        return new HabitCompletion(view(userId, instanceId), result.reward());
+        return new HabitCompletion(view(userId, instanceId, today), result.reward());
 	}
 
     /**
@@ -339,7 +349,16 @@ public class HabitService {
     /** One instance as the client sees it: the habit's fields, its stats in order, the status and the streak. */
     private static final String VIEW = STREAKS + """
             SELECT i.id AS instance_id, h.id AS habit_id, h.title, h.difficulty, i.status,
-                   COALESCE(s.length, 0) AS streak,
+                   COALESCE(s.length, 0) AS streak, h.goal_times, h.goal_per,
+                   CASE WHEN h.goal_per IS NULL THEN 0 ELSE
+                       (SELECT COUNT(*) FROM habit_instance d
+                        WHERE d.habit_id = h.id AND d.status = 'DONE' AND d.period_start <= :today
+                          AND d.period_start >= date_trunc(lower(h.goal_per), CAST(:today AS timestamp))::date)
+                   END AS progress,
+                   EXISTS (SELECT 1 FROM habit_goal_met g
+                           WHERE g.habit_id = h.id AND g.per = h.goal_per
+                             AND g.period_start = date_trunc(lower(h.goal_per), CAST(:today AS timestamp))::date)
+                       AS goal_met,
                    ARRAY(SELECT hs.stat_code FROM habit_stat hs JOIN stat st ON st.code = hs.stat_code
                          WHERE hs.habit_id = h.id ORDER BY st.position) AS stats
             FROM habit_instance i
@@ -351,7 +370,13 @@ public class HabitService {
     private static TodayHabit toTodayHabit(ResultSet rs, int rowNum) throws SQLException {
         return new TodayHabit(rs.getLong("instance_id"), rs.getLong("habit_id"), rs.getString("title"),
                 Difficulty.valueOf(rs.getString("difficulty")), stats(rs.getArray("stats")),
-                rs.getString("status"), rs.getInt("streak"));
+                rs.getString("status"), rs.getInt("streak"), goal(rs), rs.getInt("progress"),
+                rs.getBoolean("goal_met"));
+    }
+
+    private static Goal goal(ResultSet rs) throws SQLException {
+        String per = rs.getString("goal_per");
+        return per == null ? null : new Goal(rs.getInt("goal_times"), GoalPeriod.valueOf(per));
     }
 
     private static List<Stat> stats(Array array) throws SQLException {
@@ -370,9 +395,10 @@ public class HabitService {
                 .list();
     }
 
-    private TodayHabit view(Long userId, Long instanceId) {
+    private TodayHabit view(Long userId, Long instanceId, LocalDate today) {
         return jdbc.sql(VIEW + "WHERE i.user_id = :userId AND i.id = :instanceId")
                 .param("userId", userId)
+                .param("today", today)
                 .param("instanceId", instanceId)
                 .query(HabitService::toTodayHabit)
                 .single();

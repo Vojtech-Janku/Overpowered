@@ -42,6 +42,12 @@ import org.springframework.test.web.servlet.ResultActions;
 class HabitGoalIntegrationTest {
 
     private static final ZoneId PRAGUE = ZoneId.of("Europe/Prague");
+    private static final LocalDate NOV_30 = LocalDate.parse("2026-11-30"); // a Monday
+    private static final LocalDate DEC_1 = LocalDate.parse("2026-12-01"); // a Tuesday
+    private static final LocalDate DEC_6 = LocalDate.parse("2026-12-06"); // a Sunday
+    private static final LocalDate DEC_13 = LocalDate.parse("2026-12-13"); // a Sunday
+    private static final LocalDate DEC_14 = LocalDate.parse("2026-12-14"); // a Monday
+    private static final LocalDate DEC_15 = LocalDate.parse("2026-12-15"); // a Tuesday
     private static final LocalDate DEC_16 = LocalDate.parse("2026-12-16"); // a Wednesday
 
     @Autowired
@@ -138,6 +144,145 @@ class HabitGoalIntegrationTest {
                 .andExpect(jsonPath("$.goal").value(nullValue()))
                 .andExpect(jsonPath("$.days[0]").value("MONDAY"));
         assertThat(onTodaysList(p, id)).isFalse();
+    }
+
+    @Test
+    void aTickShowsProgressInTheWeek() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 3, "WEEK");
+
+        tick(p, id).andExpect(status().isOk())
+                .andExpect(jsonPath("$.habit.progress").value(1))
+                .andExpect(jsonPath("$.habit.goalMet").value(false))
+                .andExpect(jsonPath("$.reward.aura").value(0));
+    }
+
+    @Test
+    void theTickThatMeetsTheGoalPaysAuraOnce() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 2, "WEEK");
+        tick(p, id).andExpect(jsonPath("$.reward.aura").value(0));
+
+        on(DEC_15);
+        tick(p, id).andExpect(jsonPath("$.reward.aura").value(10))
+                .andExpect(jsonPath("$.habit.goalMet").value(true))
+                .andExpect(jsonPath("$.habit.progress").value(2));
+
+        on(DEC_16);
+        tick(p, id).andExpect(jsonPath("$.reward.aura").value(0))
+                .andExpect(jsonPath("$.habit.progress").value(3))
+                .andExpect(jsonPath("$.habit.goalMet").value(true));
+        assertThat(auraFrom(p, "HABIT_GOAL")).isEqualTo(10);
+    }
+
+    @Test
+    void aRepeatedTickReturnsTheSameAura() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 1, "WEEK");
+        Number instanceId = today(p, id).read("$.instanceId");
+
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/habits/{id}/complete", instanceId.longValue()).session(p.session()).with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.reward.aura").value(10));
+        }
+        assertThat(auraFrom(p, "HABIT_GOAL")).isEqualTo(10);
+    }
+
+    @Test
+    void aWeekRunsMondayToSunday() throws Exception {
+        on(DEC_13);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 2, "WEEK");
+        tick(p, id).andExpect(status().isOk());
+
+        on(DEC_14);
+        tick(p, id).andExpect(jsonPath("$.habit.progress").value(1))
+                .andExpect(jsonPath("$.reward.aura").value(0));
+    }
+
+    @Test
+    void aMonthGoalCountsTheCalendarMonth() throws Exception {
+        on(NOV_30);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 2, "MONTH");
+        tick(p, id).andExpect(status().isOk());
+
+        on(DEC_1);
+        tick(p, id).andExpect(jsonPath("$.habit.progress").value(1))
+                .andExpect(jsonPath("$.reward.aura").value(0));
+
+        on(DEC_6);
+        tick(p, id).andExpect(jsonPath("$.reward.aura").value(10))
+                .andExpect(jsonPath("$.habit.progress").value(2));
+    }
+
+    @Test
+    void twoGoalHabitsMeetTheirGoalsInTheSameWeek() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long cello = goalHabit(p, "Cello", 1, "WEEK");
+        long piano = goalHabit(p, "Piano", 1, "WEEK");
+
+        tick(p, cello).andExpect(jsonPath("$.reward.aura").value(10));
+        tick(p, piano).andExpect(jsonPath("$.reward.aura").value(10));
+        assertThat(auraFrom(p, "HABIT_GOAL")).isEqualTo(20);
+    }
+
+    @Test
+    void aTickPastThePayLimitStillMeetsTheGoal() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long first = 0;
+        for (int i = 1; i <= 10; i++) {
+            long id = dayHabit(p, "H" + i);
+            if (i == 1) {
+                first = id;
+            }
+            tick(p, id).andExpect(status().isOk());
+        }
+        // Frees a slot for the goal habit; the day's ten paid ticks stay counted.
+        mvc.perform(delete("/api/me/habits/{id}", first).session(p.session()).with(csrf()))
+                .andExpect(status().isNoContent());
+        long cello = goalHabit(p, "Cello", 1, "WEEK");
+
+        tick(p, cello).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.xp", empty()))
+                .andExpect(jsonPath("$.reward.aura").value(10))
+                .andExpect(jsonPath("$.habit.goalMet").value(true));
+    }
+
+    @Test
+    void changingTheGoalNeverPaysByItself() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 3, "WEEK");
+        tick(p, id).andExpect(status().isOk());
+
+        on(DEC_15);
+        tick(p, id).andExpect(status().isOk());
+        edit(p, id, goalJson("Cello", 2, "WEEK")).andExpect(status().isOk());
+        assertThat(auraFrom(p, "HABIT_GOAL")).isZero();
+        assertThat(today(p, id).<Boolean>read("$.goalMet")).isFalse();
+
+        on(DEC_16);
+        tick(p, id).andExpect(jsonPath("$.reward.aura").value(10));
+    }
+
+    @Test
+    void switchingAWeekGoalToAMonthGoalCanPayForTheMonth() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 1, "WEEK");
+        tick(p, id).andExpect(jsonPath("$.reward.aura").value(10));
+
+        on(DEC_15);
+        edit(p, id, goalJson("Cello", 1, "MONTH")).andExpect(status().isOk());
+        tick(p, id).andExpect(jsonPath("$.reward.aura").value(10));
+        assertThat(auraFrom(p, "HABIT_GOAL")).isEqualTo(20);
     }
 
     // --- helpers ---------------------------------------------------------------------------

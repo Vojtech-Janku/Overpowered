@@ -207,7 +207,7 @@ public class ActivityService {
      * The reward read back from the rows the activity wrote, for the first answer and every
      * repeat alike: the two cannot differ, and nothing is paid a second time to show it.
      */
-    private Reward rewardOf(long activityId) {
+    public Reward rewardOf(long activityId) {
         List<StatXp> xp = jdbc.sql("""
                 SELECT e.stat, e.amount
                 FROM xp_event e
