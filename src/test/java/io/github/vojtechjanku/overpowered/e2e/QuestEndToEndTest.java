@@ -49,6 +49,22 @@ class QuestEndToEndTest extends EndToEndTest {
         assertThat(page.locator(".stat[data-stat=INT]")).containsText("0 / 60 XP");
     }
 
+    /** The quests come first in their panel; the forms that start new ones sit under them. */
+    @Test
+    void theFormsSitUnderTheQuests() {
+        Page page = register(uniqueUsername("order"), "Fighter");
+        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        form.getByLabel("New quest").fill("Tune the cello");
+        form.getByLabel("New quest").press("Enter");
+        assertThat(page.locator("#quests .row")).hasCount(1);
+
+        // In the order they are on the page.
+        Object order = page.locator("section:has(#quests)")
+                .locator("#questlines, #quests, #quest-form, #questline-form")
+                .evaluateAll("nodes => nodes.map((node) => node.id)");
+        assertThat(order).isEqualTo(List.of("questlines", "quests", "quest-form", "questline-form"));
+    }
+
     /** The server completed the quest but its answer got lost; the player taps Done again. */
     /** What a stat stands for is not on the page until the stat is hovered or tapped. */
     @Test

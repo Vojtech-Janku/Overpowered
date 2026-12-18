@@ -574,6 +574,9 @@ button.task:hover .check { border-color: var(--accent); }
 
 .questlines { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .questlines:not(:empty) { margin-bottom: 10px; }
+/* The forms that start a quest or a questline sit under the quests: space above, none at the end. */
+.quest-forms { margin-top: 16px; }
+.quest-forms > :last-child .quick { margin-bottom: 0; }
 .questline {
   display: grid;
   gap: 8px;
