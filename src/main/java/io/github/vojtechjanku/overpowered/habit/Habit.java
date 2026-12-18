@@ -23,7 +23,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
 /**
- * A habit: a title, a difficulty, the stats it trains and the days of the week it is due. The old
+ * A habit: a title, a difficulty, the stats it trains and either the days of the week it is due or a goal of so many times a
+ * week or month. The old
  * description and frequency columns are left to their database defaults: nothing reads them any
  * more.
  */
@@ -58,6 +59,14 @@ public class Habit {
     @Column(name = "day")
     @Enumerated(EnumType.STRING)
     private Set<DayOfWeek> days = new HashSet<>();
+
+    /** Set for a habit with a goal instead of days: how many times, over which period. */
+    @Column(name = "goal_times")
+    private Short goalTimes;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "goal_per")
+    private GoalPeriod goalPer;
 
     @Column 
     private boolean active;
@@ -95,8 +104,14 @@ public class Habit {
         return days.stream().sorted().toList();
     }
 
+    /** Null for a habit on days. */
+    public Goal getGoal() {
+        return goalPer == null ? null : new Goal(goalTimes, goalPer);
+    }
+
+    /** A goal habit is on the list every day: the player picks the days it gets done on. */
     public boolean isDueOn(LocalDate day) {
-        return days.contains(day.getDayOfWeek());
+        return goalPer != null || days.contains(day.getDayOfWeek());
     }
 
     public boolean getActive() {
@@ -116,13 +131,16 @@ public class Habit {
     }
 
     /** An edit changes what the habit is from now on; what past completions paid stays as it was. */
-    public void edit(String title, Difficulty difficulty, Set<Stat> stats, Set<DayOfWeek> days) {
+    public void edit(String title, Difficulty difficulty, Set<Stat> stats, Set<DayOfWeek> days,
+                     Goal goal) {
         this.title = title;
         this.difficulty = difficulty;
         this.stats.clear();
         this.stats.addAll(stats);
         this.days.clear();
         this.days.addAll(days);
+        this.goalTimes = goal == null ? null : (short) goal.times();
+        this.goalPer = goal == null ? null : goal.per();
     }
 
     /** Deleted: switched off for good and out of every list. */
@@ -132,12 +150,14 @@ public class Habit {
     }
 
     public Habit(Long userId, String title, Difficulty difficulty, Set<Stat> stats, Set<DayOfWeek> days,
-                 boolean active, Instant createdAt) {
+                 Goal goal, boolean active, Instant createdAt) {
         this.userId = userId;
         this.title = title;
         this.difficulty = difficulty;
         this.stats = new HashSet<>(stats);
         this.days = new HashSet<>(days);
+        this.goalTimes = goal == null ? null : (short) goal.times();
+        this.goalPer = goal == null ? null : goal.per();
         this.active = active;
         this.createdAt = createdAt;
     }

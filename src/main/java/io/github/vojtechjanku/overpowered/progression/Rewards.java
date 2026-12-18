@@ -79,6 +79,8 @@ public final class Rewards {
 
     /** Aura for a day on which every habit was done. */
     public static final int PERFECT_DAY_AURA = 10;
+    /** Aura for meeting a habit's goal of so many times a week or month, once per habit per period. */
+    public static final int HABIT_GOAL_AURA = 10;
     /** Aura for a day on which no habit was done: a fall. */
     public static final int MISSED_DAY_AURA = -5;
     /** Aura for the hit that brings the guild's boss to 0 HP. */

@@ -72,8 +72,9 @@ public class HabitService {
         AppUser user = users.findById(userId).orElseThrow();
         requireRoomForAnotherActiveHabit(userId);
 
+        requireEitherGoalOrDays(request);
         var habit = new Habit(userId, request.title().strip(), request.difficulty(),
-                statsOrMainStat(request.stats(), user), daysOrEveryDay(request.days()), true, clock.instant());
+                statsOrMainStat(request.stats(), user), daysFor(request), request.goal(), true, clock.instant());
         Habit saved;
         try {
             saved = habits.saveAndFlush(habit);
@@ -97,8 +98,9 @@ public class HabitService {
         playerLock.lock(userId);
         AppUser user = users.findById(userId).orElseThrow();
         Habit habit = ownHabit(userId, habitId);
+        requireEitherGoalOrDays(request);
         habit.edit(request.title().strip(), request.difficulty(), statsOrMainStat(request.stats(), user),
-                daysOrEveryDay(request.days()));
+                daysFor(request), request.goal());
         Habit saved;
         try {
             saved = habits.saveAndFlush(habit);
@@ -144,9 +146,25 @@ public class HabitService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit"));
     }
 
-    /** No days given means every day. */
-    private static Set<DayOfWeek> daysOrEveryDay(Set<DayOfWeek> days) {
-        return days == null ? EnumSet.allOf(DayOfWeek.class) : days;
+    /** A habit is due on days or has a goal, never both; and a goal asks for no more than fits its period. */
+    private static void requireEitherGoalOrDays(HabitRequest request) {
+        Goal goal = request.goal();
+        if (goal != null && request.days() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A habit has days or a goal, not both");
+        }
+        if (goal != null && goal.times() > goal.per().maxTimes()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A goal is at most %d times a %s".formatted(goal.per().maxTimes(),
+                            goal.per().name().toLowerCase()));
+        }
+    }
+
+    /** A goal habit has no days; a habit on days with none given is due every day. */
+    private static Set<DayOfWeek> daysFor(HabitRequest request) {
+        if (request.goal() != null) {
+            return EnumSet.noneOf(DayOfWeek.class);
+        }
+        return request.days() == null ? EnumSet.allOf(DayOfWeek.class) : request.days();
     }
 
     /** No stat ticked means the stat of the player's class: a habit always trains something. */
@@ -174,7 +192,8 @@ public class HabitService {
                 SELECT h.id, h.user_id, :today, 'OPEN'
                 FROM habit h
                 WHERE h.user_id = :userId AND h.active
-                  AND EXISTS (SELECT 1 FROM habit_day d WHERE d.habit_id = h.id AND d.day = :day)
+                  AND (h.goal_per IS NOT NULL
+                       OR EXISTS (SELECT 1 FROM habit_day d WHERE d.habit_id = h.id AND d.day = :day))
                 ON CONFLICT DO NOTHING
                 """)
                 .param("userId", userId)

@@ -84,21 +84,23 @@ public class HabitController {
     }
 
     record HabitResponse(Long id, String title, Difficulty difficulty, List<Stat> stats, List<DayOfWeek> days,
-                         boolean active) {
+                         Goal goal, boolean active) {
 
         static HabitResponse of(Habit habit) {
             return new HabitResponse(habit.getId(), habit.getTitle(), habit.getDifficulty(), habit.getStats(),
-                    habit.getDays(), habit.getActive());
+                    habit.getDays(), habit.getGoal(), habit.getActive());
         }
     }
 
     /**
      * {@code stats} may be left out or empty: the habit then trains the class's main stat.
      * {@code days} may be left out: the habit is then due every day. An empty list is 400, because
-     * a habit that is never due would never be done.
+     * a habit that is never due would never be done. {@code goal} replaces the days: a goal and
+     * days together are 400 (the service checks that, and that the times fit the period).
      */
     record HabitRequest(@NotBlank @Size(max = 64) String title, @NotNull Difficulty difficulty,
-                        Set<@NotNull Stat> stats, @Size(min = 1) Set<@NotNull DayOfWeek> days) { }
+                        Set<@NotNull Stat> stats, @Size(min = 1) Set<@NotNull DayOfWeek> days,
+                        @Valid Goal goal) { }
 
     record HabitPatch(@NotNull Boolean active) { }
 }
