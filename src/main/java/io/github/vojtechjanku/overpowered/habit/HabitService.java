@@ -327,11 +327,21 @@ public class HabitService {
 	}
 
     /**
-     * Each habit's current streak: its DONE days since the last day it was missed (all of them if
-     * it never was). A habit is on a day's list only when it is due, so its instances are exactly
-     * the days it was due: a day it wasn't due, or a day after it was switched off, neither counts
-     * nor breaks the streak. (Switching off keeps today's item, so today can still be missed.) Only
-     * the daily reset marks a day FAILED, so an unfinished today doesn't break it.
+     * Each habit's current streak, counted the way its kind of habit counts; the view picks by
+     * whether the habit has a goal.
+     * <p>
+     * A habit on days: its DONE days since the last day it was missed (all of them if it never
+     * was). A habit is on a day's list only when it is due, so its instances are exactly the days
+     * it was due: a day it wasn't due, or a day after it was switched off, neither counts nor
+     * breaks the streak. (Switching off keeps today's item, so today can still be missed.) Only the
+     * daily reset marks a day FAILED, so an unfinished today doesn't break it.
+     * <p>
+     * A goal habit: its weeks or months in a row that met the goal. The periods are the distinct
+     * periods of its current span that have an instance, and a period is met when
+     * {@code habit_goal_met} has it. The streak is the met periods after the last unmet period
+     * before the current one. The current period never breaks the streak, and counts once met; a
+     * period with no instance (switched off) is not in the list, so it neither counts nor breaks.
+     * The dates are cast to a timestamp so the session time zone plays no part.
      */
     private static final String STREAKS = """
             WITH last_missed AS (
@@ -339,19 +349,38 @@ public class HabitService {
                 FROM habit_instance
                 WHERE user_id = :userId AND status = 'FAILED'
                 GROUP BY habit_id
-            ), streaks AS (
+            ), day_streaks AS (
                 SELECT i.habit_id, COUNT(*) AS length
                 FROM habit_instance i
                 LEFT JOIN last_missed m ON m.habit_id = i.habit_id
                 WHERE i.user_id = :userId AND i.status = 'DONE' AND (m.day IS NULL OR i.period_start > m.day)
                 GROUP BY i.habit_id
+            ), goal_periods AS (
+                SELECT DISTINCT i.habit_id,
+                       date_trunc(lower(h.goal_per), CAST(i.period_start AS timestamp))::date AS start,
+                       date_trunc(lower(h.goal_per), CAST(:today AS timestamp))::date AS current_start,
+                       EXISTS (SELECT 1 FROM habit_goal_met g
+                               WHERE g.habit_id = i.habit_id AND g.per = h.goal_per
+                                 AND g.period_start = date_trunc(lower(h.goal_per),
+                                                                 CAST(i.period_start AS timestamp))::date) AS met
+                FROM habit_instance i
+                JOIN habit h ON h.id = i.habit_id
+                WHERE i.user_id = :userId AND h.goal_per IS NOT NULL
+            ), goal_streaks AS (
+                SELECT p.habit_id, COUNT(*) AS length
+                FROM goal_periods p
+                WHERE p.met AND p.start > COALESCE(
+                        (SELECT MAX(q.start) FROM goal_periods q
+                         WHERE q.habit_id = p.habit_id AND NOT q.met AND q.start < q.current_start),
+                        DATE '-infinity')
+                GROUP BY p.habit_id
             )
             """;
 
     /** One instance as the client sees it: the habit's fields, its stats in order, the status and the streak. */
     private static final String VIEW = STREAKS + """
             SELECT i.id AS instance_id, h.id AS habit_id, h.title, h.difficulty, i.status,
-                   COALESCE(s.length, 0) AS streak, h.goal_times, h.goal_per,
+                   COALESCE(CASE WHEN h.goal_per IS NULL THEN ds.length ELSE gs.length END, 0) AS streak, h.goal_times, h.goal_per,
                    CASE WHEN h.goal_per IS NULL THEN 0 ELSE
                        (SELECT COUNT(*) FROM habit_instance d
                         WHERE d.habit_id = h.id AND d.status = 'DONE' AND d.period_start <= :today
@@ -365,7 +394,8 @@ public class HabitService {
                          WHERE hs.habit_id = h.id ORDER BY st.position) AS stats
             FROM habit_instance i
             JOIN habit h ON h.id = i.habit_id
-            LEFT JOIN streaks s ON s.habit_id = i.habit_id
+            LEFT JOIN day_streaks ds ON ds.habit_id = i.habit_id
+            LEFT JOIN goal_streaks gs ON gs.habit_id = i.habit_id
             """;
 
     /** By hand, not a record mapper: the stats come as a SQL array. */

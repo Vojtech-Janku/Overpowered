@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -42,6 +43,8 @@ import org.springframework.test.web.servlet.ResultActions;
 class HabitGoalIntegrationTest {
 
     private static final ZoneId PRAGUE = ZoneId.of("Europe/Prague");
+    private static final LocalDate NOV_23 = LocalDate.parse("2026-11-23"); // a Monday
+    private static final LocalDate NOV_24 = LocalDate.parse("2026-11-24"); // a Tuesday
     private static final LocalDate NOV_30 = LocalDate.parse("2026-11-30"); // a Monday
     private static final LocalDate DEC_1 = LocalDate.parse("2026-12-01"); // a Tuesday
     private static final LocalDate DEC_6 = LocalDate.parse("2026-12-06"); // a Sunday
@@ -418,6 +421,91 @@ class HabitGoalIntegrationTest {
         int met = jdbc.sql("SELECT COUNT(*) FROM habit_goal_met WHERE habit_id = :id")
                 .param("id", id).query(Integer.class).single();
         assertThat(met).isZero();
+    }
+
+    // Each test ticks twice in some week, so a count of days and a count of weeks differ.
+    @Test
+    void aGoalStreakCountsMetWeeksInARow() throws Exception {
+        on(NOV_23);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 1, "WEEK");
+        tick(p, id).andExpect(status().isOk());
+        on(NOV_24);
+        tick(p, id).andExpect(status().isOk());
+        on(NOV_30);
+        tick(p, id).andExpect(status().isOk());
+        on(DEC_7);
+        tick(p, id).andExpect(status().isOk());
+        on(DEC_14);
+
+        assertThat((Integer) today(p, id).read("$.streak")).isEqualTo(3);
+    }
+
+    @Test
+    void theCurrentWeekCountsOnceMet() throws Exception {
+        on(NOV_23);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 1, "WEEK");
+        tick(p, id).andExpect(status().isOk());
+        on(NOV_24);
+        tick(p, id).andExpect(status().isOk());
+        on(NOV_30);
+        tick(p, id).andExpect(status().isOk());
+        on(DEC_7);
+        tick(p, id).andExpect(status().isOk());
+        on(DEC_14);
+        tick(p, id).andExpect(status().isOk());
+
+        assertThat((Integer) today(p, id).read("$.streak")).isEqualTo(4);
+    }
+
+    @Test
+    void aMissedWeekEndsTheStreak() throws Exception {
+        on(NOV_30);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 1, "WEEK");
+        tick(p, id).andExpect(status().isOk());
+        on(DEC_7);
+        on(DEC_14);
+
+        assertThat((Integer) today(p, id).read("$.streak")).isZero();
+    }
+
+    @Test
+    void aWeekSwitchedOffNeitherCountsNorBreaks() throws Exception {
+        on(NOV_30);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 1, "WEEK");
+        tick(p, id).andExpect(status().isOk());
+        on(DEC_1);
+        tick(p, id).andExpect(status().isOk());
+        setActive(p, id, false);
+        on(DEC_7);
+        on(DEC_14);
+        setActive(p, id, true);
+        tick(p, id).andExpect(status().isOk());
+
+        assertThat((Integer) today(p, id).read("$.streak")).isEqualTo(2);
+    }
+
+    @Test
+    void switchingBetweenWeekAndMonthStartsTheStreakAgain() throws Exception {
+        on(NOV_23);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 1, "WEEK");
+        tick(p, id).andExpect(status().isOk());
+        on(NOV_30);
+        tick(p, id).andExpect(status().isOk());
+        on(DEC_7);
+        edit(p, id, goalJson("Cello", 1, "MONTH")).andExpect(status().isOk());
+
+        assertThat((Integer) today(p, id).read("$.streak")).isZero();
+    }
+
+    private void setActive(Player p, long id, boolean active) throws Exception {
+        mvc.perform(patch("/api/me/habits/{id}", id).session(p.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"active\": " + active + "}"))
+                .andExpect(status().is2xxSuccessful());
     }
 
     private String instanceStatus(Player p, long habitId, LocalDate day) {
