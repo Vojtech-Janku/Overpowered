@@ -39,8 +39,9 @@ class BossStageEndToEndTest extends EndToEndTest {
         assertThat(page.locator(".boss-vice")).hasCount(0);
         assertThat(page.locator("#raid")).not().containsText("null");
 
-        // The applause and the Flagellant saint have their pictures too, and they load.
-        for (String[] boss : new String[][] {{"APPLAUSE", "applause"}, {"FLAGELLANT_SAINT", "flagellant-saint"}}) {
+        // The applause, the Flagellant saint and the Tweaker have their pictures too, and they load.
+        for (String[] boss : new String[][] {
+                {"APPLAUSE", "applause"}, {"FLAGELLANT_SAINT", "flagellant-saint"}, {"TWEAKER", "tweaker"}}) {
             meet(username, boss[0]);
             page.reload();
             assertThat(stage.locator("img[data-pose='idle']"))
