@@ -44,6 +44,23 @@ class HabitGoalEndToEndTest extends EndToEndTest {
         assertThat(toast(page)).containsText("+10 Aura");
     }
 
+    @Test
+    void switchingTheModeKeepsATypedNumberWithinTheNewLimit() {
+        Page page = register(uniqueUsername("mode"), "Bard");
+        page.locator("#all-habits > summary").click();
+        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));
+        Locator times = form.getByRole(AriaRole.SPINBUTTON, new Locator.GetByRoleOptions().setName("Times"));
+
+        form.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("Times a week")).check();
+        times.fill("5");
+        form.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("Times a month")).check();
+        assertThat(times).hasValue("5");
+
+        times.fill("20");
+        form.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("Times a week")).check();
+        assertThat(times).hasValue("7");
+    }
+
     private static void addGoalHabit(Page page, String title, String times) {
         page.locator("#all-habits > summary").click();
         Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));

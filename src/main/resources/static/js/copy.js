@@ -133,6 +133,7 @@ export const copy = {
     completeLabel: (title) => `Complete ${title}`,
     done: "Done",
     failed: "Failed",
+    dayOver: "That day is over.",
     streak: (days) => `${days}-day streak`,
     quests: "Quests",
     noQuests: "No open quests.",

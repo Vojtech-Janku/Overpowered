@@ -23,10 +23,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
 /**
- * A habit: a title, a difficulty, the stats it trains and either the days of the week it is due or a goal of so many times a
- * week or month. The old
- * description and frequency columns are left to their database defaults: nothing reads them any
- * more.
+ * A habit: a title, a difficulty, the stats it trains and either the days of the week it is due
+ * or a goal of so many times a week or month. The old description and frequency columns are left
+ * to their database defaults: nothing reads them any more.
  */
 @Entity 
 @Table(name = "habit")

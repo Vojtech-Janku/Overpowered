@@ -169,7 +169,10 @@ function howOften(name, goal, days) {
     times.disabled = mode === "DAYS";
     if (!limits) return;
     times.max = limits.max;
-    times.value = goal?.per === mode ? goal.times : limits.start;
+    // A number typed under another mode stays, cut down to this mode's largest; the mode's own
+    // starting number is only for an empty field.
+    const typed = Number(times.value);
+    times.value = goal?.per === mode ? goal.times : typed >= 1 ? Math.min(typed, limits.max) : limits.start;
   };
   show(start);
   const element = el("fieldset", { className: "seg" },

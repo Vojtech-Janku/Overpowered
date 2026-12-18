@@ -118,7 +118,8 @@
           className: "task",
           ariaLabel: t.completeLabel(habit.title),
           dataset: { status: habit.status },
-          onclick: (event) => complete(event.currentTarget, `/api/habits/${habit.instanceId}/complete`, loadToday),
+          onclick: (event) => complete(event.currentTarget, `/api/habits/${habit.instanceId}/complete`, loadToday,
+            { 409: t.dayOver }),
         }, check, main));
       }
       return el("li", {}, el("div", { className: "task", dataset: { status: habit.status } },
@@ -131,15 +132,18 @@
      * Completes a habit, a quest or the mission and shows what it paid. Disabled while the
      * request is in flight: no double tap. The server is the real guard (a repeat of the same
      * completion returns the same reward and pays nothing twice), this is just good manners.
+     * {@code errors} maps a status to the page's own line; a status that has one means the list
+     * on the screen is stale (a day that ended while it was open), so the list is loaded again.
      */
-    async function complete(button, url, reload) {
+    async function complete(button, url, reload, errors = {}) {
       button.disabled = true;
       let result;
       try {
         result = await api.post(url);
       } catch (error) {
-        toast(messageFor(error), "error");
+        toast(messageFor(error, errors), "error");
         button.disabled = false;
+        if (error.status in errors) await reload();
         return;
       }
       showReward(result.reward);

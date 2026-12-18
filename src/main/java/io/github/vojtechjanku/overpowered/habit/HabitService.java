@@ -90,10 +90,11 @@ public class HabitService {
     }
 
     /**
-     * A new title, difficulty, stats or days for one of the player's habits. Today's item shows
-     * the change at once, and the next completion pays by it; completions already made keep what
-     * they paid. The days apply from today: a habit now due today joins today's list, and one no
-     * longer due today leaves it, unless it is already done. Same title as another habit: 409.
+     * A new title, difficulty, stats, days or goal for one of the player's habits. Today's item
+     * shows the change at once, and the next completion pays by it; completions already made keep
+     * what they paid. The days or goal apply from today: a habit now due today joins today's list,
+     * and one no longer due today leaves it, unless it is already done. Same title as another
+     * habit: 409.
      */
     @Transactional
     public Habit update(long userId, long habitId, HabitRequest request) {
@@ -373,13 +374,16 @@ public class HabitService {
                 FROM habit_instance i
                 JOIN habit h ON h.id = i.habit_id
                 WHERE i.user_id = :userId AND h.goal_per IS NOT NULL
+            ), goal_last_miss AS (
+                SELECT habit_id, MAX(start) AS start
+                FROM goal_periods
+                WHERE NOT met AND start < current_start
+                GROUP BY habit_id
             ), goal_streaks AS (
                 SELECT p.habit_id, COUNT(*) AS length
                 FROM goal_periods p
-                WHERE p.met AND p.start > COALESCE(
-                        (SELECT MAX(q.start) FROM goal_periods q
-                         WHERE q.habit_id = p.habit_id AND NOT q.met AND q.start < q.current_start),
-                        DATE '-infinity')
+                LEFT JOIN goal_last_miss m ON m.habit_id = p.habit_id
+                WHERE p.met AND (m.start IS NULL OR p.start > m.start)
                 GROUP BY p.habit_id
             )
             """;
@@ -387,7 +391,8 @@ public class HabitService {
     /** One instance as the client sees it: the habit's fields, its stats in order, the status and the streak. */
     private static final String VIEW = STREAKS + """
             SELECT i.id AS instance_id, h.id AS habit_id, h.title, h.difficulty, i.status,
-                   COALESCE(CASE WHEN h.goal_per IS NULL THEN ds.length ELSE gs.length END, 0) AS streak, h.goal_times, h.goal_per,
+                   COALESCE(CASE WHEN h.goal_per IS NULL THEN ds.length ELSE gs.length END, 0) AS streak,
+                   h.goal_times, h.goal_per,
                    CASE WHEN h.goal_per IS NULL THEN 0 ELSE
                        (SELECT COUNT(*) FROM habit_instance d
                         WHERE d.habit_id = h.id AND d.status = 'DONE' AND d.period_start <= :today

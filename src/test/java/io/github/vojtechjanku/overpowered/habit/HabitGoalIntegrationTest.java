@@ -289,62 +289,6 @@ class HabitGoalIntegrationTest {
         assertThat(auraFrom(p, "HABIT_GOAL")).isEqualTo(20);
     }
 
-    // --- helpers ---------------------------------------------------------------------------
-
-    private Player player() throws Exception {
-        Player p = new TestPlayers(mvc, jdbc).register("BARD", "Europe/Prague");
-        String body = mvc.perform(get("/api/me/habits").session(p.session()))
-                .andReturn().getResponse().getContentAsString();
-        for (Number id : JsonPath.<List<Number>>read(body, "$[*].id")) {
-            mvc.perform(delete("/api/me/habits/{id}", id.longValue()).session(p.session()).with(csrf()))
-                    .andExpect(status().isNoContent());
-        }
-        return p;
-    }
-
-    /** Moves the clock to noon of that day in Prague and runs the reset, as the job would. */
-    private void on(LocalDate day) {
-        clock.set(day.atTime(12, 0).atZone(PRAGUE).toInstant());
-        job.resetUsers();
-    }
-
-    private ResultActions create(Player p, String json) throws Exception {
-        return mvc.perform(post("/api/me/habits").session(p.session()).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content(json));
-    }
-
-    private ResultActions edit(Player p, long id, String json) throws Exception {
-        return mvc.perform(put("/api/me/habits/{id}", id).session(p.session()).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content(json));
-    }
-
-    private static String goalJson(String title, int times, String per) {
-        return """
-                {"title": "%s", "difficulty": "EASY", "goal": {"times": %d, "per": "%s"}}
-                """.formatted(title, times, per);
-    }
-
-    private long goalHabit(Player p, String title, int times, String per) throws Exception {
-        return idOf(create(p, goalJson(title, times, per)).andExpect(status().isCreated()));
-    }
-
-    private long dayHabit(Player p, String title) throws Exception {
-        return idOf(create(p, """
-                {"title": "%s", "difficulty": "EASY"}
-                """.formatted(title)).andExpect(status().isCreated()));
-    }
-
-    private static long idOf(ResultActions created) throws Exception {
-        Number id = JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id");
-        return id.longValue();
-    }
-
-    private boolean onTodaysList(Player p, long habitId) throws Exception {
-        String body = mvc.perform(get("/api/habits").session(p.session()))
-                .andReturn().getResponse().getContentAsString();
-        return !JsonPath.<List<Object>>read(body, "$[?(@.habitId == " + habitId + ")]").isEmpty();
-    }
-
     @Test
     void anUntickedGoalDayIsSkippedNotFailed() throws Exception {
         on(DEC_14);
@@ -473,7 +417,8 @@ class HabitGoalIntegrationTest {
         assertThat(eventsFor(p, "MISSED_DAY", DEC_14)).isZero();
     }
 
-    // Each test ticks twice in some week, so a count of days and a count of weeks differ.
+    // Each test has a week with more than one tick or a week with none, so a count of days and a
+    // count of weeks differ.
     @Test
     void aGoalStreakCountsMetWeeksInARow() throws Exception {
         on(NOV_23);
@@ -550,6 +495,62 @@ class HabitGoalIntegrationTest {
         edit(p, id, goalJson("Cello", 1, "MONTH")).andExpect(status().isOk());
 
         assertThat((Integer) today(p, id).read("$.streak")).isZero();
+    }
+
+    // --- helpers ---------------------------------------------------------------------------
+
+    private Player player() throws Exception {
+        Player p = new TestPlayers(mvc, jdbc).register("BARD", "Europe/Prague");
+        String body = mvc.perform(get("/api/me/habits").session(p.session()))
+                .andReturn().getResponse().getContentAsString();
+        for (Number id : JsonPath.<List<Number>>read(body, "$[*].id")) {
+            mvc.perform(delete("/api/me/habits/{id}", id.longValue()).session(p.session()).with(csrf()))
+                    .andExpect(status().isNoContent());
+        }
+        return p;
+    }
+
+    /** Moves the clock to noon of that day in Prague and runs the reset, as the job would. */
+    private void on(LocalDate day) {
+        clock.set(day.atTime(12, 0).atZone(PRAGUE).toInstant());
+        job.resetUsers();
+    }
+
+    private ResultActions create(Player p, String json) throws Exception {
+        return mvc.perform(post("/api/me/habits").session(p.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private ResultActions edit(Player p, long id, String json) throws Exception {
+        return mvc.perform(put("/api/me/habits/{id}", id).session(p.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private static String goalJson(String title, int times, String per) {
+        return """
+                {"title": "%s", "difficulty": "EASY", "goal": {"times": %d, "per": "%s"}}
+                """.formatted(title, times, per);
+    }
+
+    private long goalHabit(Player p, String title, int times, String per) throws Exception {
+        return idOf(create(p, goalJson(title, times, per)).andExpect(status().isCreated()));
+    }
+
+    private long dayHabit(Player p, String title) throws Exception {
+        return idOf(create(p, """
+                {"title": "%s", "difficulty": "EASY"}
+                """.formatted(title)).andExpect(status().isCreated()));
+    }
+
+    private static long idOf(ResultActions created) throws Exception {
+        Number id = JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id");
+        return id.longValue();
+    }
+
+    private boolean onTodaysList(Player p, long habitId) throws Exception {
+        String body = mvc.perform(get("/api/habits").session(p.session()))
+                .andReturn().getResponse().getContentAsString();
+        return !JsonPath.<List<Object>>read(body, "$[?(@.habitId == " + habitId + ")]").isEmpty();
     }
 
     private void setActive(Player p, long id, boolean active) throws Exception {
