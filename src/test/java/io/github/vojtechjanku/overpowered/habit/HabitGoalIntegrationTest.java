@@ -45,6 +45,7 @@ class HabitGoalIntegrationTest {
     private static final LocalDate NOV_30 = LocalDate.parse("2026-11-30"); // a Monday
     private static final LocalDate DEC_1 = LocalDate.parse("2026-12-01"); // a Tuesday
     private static final LocalDate DEC_6 = LocalDate.parse("2026-12-06"); // a Sunday
+    private static final LocalDate DEC_7 = LocalDate.parse("2026-12-07"); // a Monday
     private static final LocalDate DEC_13 = LocalDate.parse("2026-12-13"); // a Sunday
     private static final LocalDate DEC_14 = LocalDate.parse("2026-12-14"); // a Monday
     private static final LocalDate DEC_15 = LocalDate.parse("2026-12-15"); // a Tuesday
@@ -339,6 +340,94 @@ class HabitGoalIntegrationTest {
         String body = mvc.perform(get("/api/habits").session(p.session()))
                 .andReturn().getResponse().getContentAsString();
         return !JsonPath.<List<Object>>read(body, "$[?(@.habitId == " + habitId + ")]").isEmpty();
+    }
+
+    @Test
+    void anUntickedGoalDayIsSkippedNotFailed() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 3, "WEEK");
+        on(DEC_15);
+
+        assertThat(instanceStatus(p, id, DEC_14)).isEqualTo("SKIPPED");
+        assertThat(instanceStatus(p, id, DEC_15)).isEqualTo("OPEN");
+    }
+
+    @Test
+    void aGoalTickNeitherMakesNorSpoilsAPerfectDay() throws Exception {
+        on(DEC_14);
+        Player a = player();
+        long aDay = dayHabit(a, "Stretch");
+        goalHabit(a, "Cello", 3, "WEEK");
+        Player b = player();
+        long bGoal = goalHabit(b, "Cello", 3, "WEEK");
+        tick(a, aDay).andExpect(status().isOk());
+        tick(b, bGoal).andExpect(status().isOk());
+        on(DEC_15);
+
+        assertThat(eventsFor(a, "PERFECT_DAY", DEC_14)).isEqualTo(1);
+        assertThat(eventsFor(b, "PERFECT_DAY", DEC_14)).isZero();
+        assertThat(eventsFor(b, "MISSED_DAY", DEC_14)).isZero();
+    }
+
+    @Test
+    void aGoalTickSavesADayFromAFall() throws Exception {
+        on(DEC_14);
+        Player a = player();
+        dayHabit(a, "Stretch");
+        long aGoal = goalHabit(a, "Cello", 3, "WEEK");
+        Player b = player();
+        dayHabit(b, "Stretch");
+        goalHabit(b, "Cello", 3, "WEEK");
+        tick(a, aGoal).andExpect(status().isOk());
+        on(DEC_15);
+
+        assertThat(eventsFor(a, "MISSED_DAY", DEC_14)).isZero();
+        assertThat(eventsFor(b, "MISSED_DAY", DEC_14)).isEqualTo(1);
+    }
+
+    @Test
+    void aSkippedDayCannotBeTicked() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 3, "WEEK");
+        Number oldInstance = today(p, id).read("$.instanceId");
+        on(DEC_15);
+
+        mvc.perform(post("/api/habits/{id}/complete", oldInstance.longValue())
+                        .session(p.session()).with(csrf()))
+                .andExpect(status().isConflict());
+        int activities = jdbc.sql("SELECT COUNT(*) FROM activity WHERE habit_instance_id = :id")
+                .param("id", oldInstance.longValue()).query(Integer.class).single();
+        assertThat(activities).isZero();
+    }
+
+    @Test
+    void aMissedGoalCostsNothing() throws Exception {
+        on(DEC_7);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 3, "WEEK");
+        tick(p, id).andExpect(status().isOk());
+        on(DEC_14);
+        on(DEC_15);
+
+        int negative = jdbc.sql("SELECT COUNT(*) FROM xp_event WHERE user_id = :u AND amount < 0")
+                .param("u", p.id()).query(Integer.class).single();
+        assertThat(negative).isZero();
+        assertThat(eventsFor(p, "MISSED_DAY", DEC_14)).isZero();
+        int met = jdbc.sql("SELECT COUNT(*) FROM habit_goal_met WHERE habit_id = :id")
+                .param("id", id).query(Integer.class).single();
+        assertThat(met).isZero();
+    }
+
+    private String instanceStatus(Player p, long habitId, LocalDate day) {
+        return jdbc.sql("SELECT status FROM habit_instance WHERE habit_id = :h AND period_start = :d")
+                .param("h", habitId).param("d", day).query(String.class).single();
+    }
+
+    private int eventsFor(Player p, String source, LocalDate day) {
+        return jdbc.sql("SELECT COUNT(*) FROM xp_event WHERE user_id = :u AND source = :s AND period_start = :d")
+                .param("u", p.id()).param("s", source).param("d", day).query(Integer.class).single();
     }
 
     /** The item of today's list for that habit. */

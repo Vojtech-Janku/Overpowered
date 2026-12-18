@@ -59,7 +59,7 @@ public class HabitService {
         this.clock = clock;
     }
 
-    record DayResult(int total, int done) { }
+    record DayResult(int total, int done, int goalTicks) { }
 
     /** A completed habit as the client sees it: today's item and what it paid. */
     public record HabitCompletion(TodayHabit habit, Reward reward) { }
@@ -292,6 +292,8 @@ public class HabitService {
         if (instance.getStatus().equals("FAILED")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Habit instance is already marked as FAILED");
+        } else if (instance.getStatus().equals("SKIPPED")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance was skipped");
         } else if (instance.getStatus().equals("OPEN") && !instance.getPeriodStart().equals(today)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance is not for today");
         }
@@ -428,6 +430,21 @@ public class HabitService {
         LocalDate yesterday = today.minusDays(1);
         OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
 
+        // A goal habit has no fixed days, so an unticked day of it is skipped, not failed.
+        jdbc.sql("""
+            UPDATE habit_instance i
+            SET status = 'SKIPPED'
+            FROM habit h
+            WHERE h.id = i.habit_id
+            AND h.goal_per IS NOT NULL
+            AND i.user_id = :userId
+            AND i.status = 'OPEN'
+            AND i.period_start < :today
+        """)
+        .param("userId", userId)
+        .param("today", today)
+        .update();
+
         jdbc.sql("""
             UPDATE habit_instance
             SET status = 'FAILED'
@@ -439,11 +456,15 @@ public class HabitService {
         .param("today", today)
         .update();
 
+        // Only habits on days judge the day; a goal habit's tick only saves it from a fall.
         DayResult result = jdbc.sql("""
-            SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'DONE') AS done
-            FROM habit_instance
-            WHERE user_id = :userId
-            AND period_start = :yesterday
+            SELECT COUNT(*) FILTER (WHERE h.goal_per IS NULL AND i.status <> 'SKIPPED') AS total,
+                   COUNT(*) FILTER (WHERE h.goal_per IS NULL AND i.status = 'DONE') AS done,
+                   COUNT(*) FILTER (WHERE h.goal_per IS NOT NULL AND i.status = 'DONE') AS goal_ticks
+            FROM habit_instance i
+            JOIN habit h ON h.id = i.habit_id
+            WHERE i.user_id = :userId
+            AND i.period_start = :yesterday
         """)
         .param("userId", userId)
         .param("yesterday", yesterday)
@@ -452,7 +473,7 @@ public class HabitService {
 
         if (result.total() > 0 && result.done() == result.total()) {
             awardAura(userId, Rewards.PERFECT_DAY_AURA, "PERFECT_DAY", yesterday, now);
-        } else if (result.total() > 0 && result.done() == 0) {
+        } else if (result.total() > 0 && result.done() == 0 && result.goalTicks() == 0) {
             // A fall: a crack in the avatar's armour, until a reflection in the Monastery gilds it.
             awardAura(userId, Rewards.MISSED_DAY_AURA, "MISSED_DAY", yesterday, now);
         }
