@@ -546,6 +546,11 @@ button.task:hover .check { border-color: var(--accent); }
 /* A habit's days: the toggles and the quick picks on a line of their own, the buttons after them. */
 .quick.with-days { flex-wrap: wrap; }
 .quick.with-days .add, .quick.with-days .buttons { margin-left: auto; }
+.quick [hidden] { display: none !important; }
+.quick .how-often { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.quick .how-often .seg span { white-space: nowrap; padding-inline: 7px; }
+.quick .goal-times input { width: 4.5em; padding: 7px 9px; }
+.meta .goal-met { color: var(--accent); font-weight: 650; }
 .quick .day-picker { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 /* The days are not like the other toggles: round, dotted while off, a pale moon when on. */
 .quick .days { gap: 6px; }

@@ -57,6 +57,17 @@ export const copy = {
     everyDay: "Every day",
     none: "Pick at least one day.",
   },
+  goals: {
+    legend: "How often",
+    days: "On these days",
+    WEEK: "Times a week",
+    MONTH: "Times a month",
+    times: "Times",
+    short: (times, per) => (per === "WEEK" ? `${times}× a week` : `${times}× a month`),
+    progress: (done, times, per) => `${done} of ${times} this ${per === "WEEK" ? "week" : "month"}`,
+    met: "goal met",
+    streak: { WEEK: (n) => `${n}-week streak`, MONTH: (n) => `${n}-month streak` },
+  },
   reward: {
     xp: (amount, stat) => `+${amount} ${stat}`,
     aura: (amount) => `${amount > 0 ? "+" : ""}${amount} Aura`,
