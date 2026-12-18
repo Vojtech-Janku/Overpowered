@@ -14,6 +14,11 @@ ALTER TABLE habit_instance DROP CONSTRAINT habit_instance_status_check;
 ALTER TABLE habit_instance ADD CONSTRAINT habit_instance_status_check
     CHECK (status IN ('OPEN', 'DONE', 'FAILED', 'SKIPPED'));
 
+-- Whether a day's item was a goal habit's when it was made. A day keeps the mode it had: the reset
+-- judges yesterday by this, so a habit switched between days and a goal next morning cannot
+-- change how yesterday is judged. Every row so far is a habit on days.
+ALTER TABLE habit_instance ADD COLUMN goal boolean NOT NULL DEFAULT false;
+
 -- The goal met for one habit in one period. The primary key is "once per habit per period"; the
 -- activity is the tick that reached the goal, so its reward can be shown again on a repeated tick.
 CREATE TABLE habit_goal_met (

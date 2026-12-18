@@ -423,6 +423,56 @@ class HabitGoalIntegrationTest {
         assertThat(met).isZero();
     }
 
+    @Test
+    void switchingAGoalHabitToDaysNextDayDoesNotMakeYesterdayPerfect() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 3, "WEEK");
+        tick(p, id).andExpect(status().isOk());
+        on(DEC_15);
+        assertThat(eventsFor(p, "PERFECT_DAY", DEC_14)).isZero();
+
+        edit(p, id, """
+                {"title": "Cello", "difficulty": "EASY"}
+                """).andExpect(status().isOk());
+        job.resetUsers();
+
+        assertThat(eventsFor(p, "PERFECT_DAY", DEC_14)).isZero();
+    }
+
+    @Test
+    void switchingADayHabitToAGoalNextDayDoesNotMakeYesterdayPerfect() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long stretch = dayHabit(p, "Stretch");
+        long read = dayHabit(p, "Read");
+        tick(p, stretch).andExpect(status().isOk());
+        on(DEC_15);
+
+        edit(p, read, goalJson("Read", 3, "WEEK")).andExpect(status().isOk());
+        job.resetUsers();
+
+        assertThat(eventsFor(p, "PERFECT_DAY", DEC_14)).isZero();
+        assertThat(eventsFor(p, "MISSED_DAY", DEC_14)).isZero();
+    }
+
+    @Test
+    void switchingAGoalHabitToDaysAfterMidnightDoesNotFailYesterday() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 3, "WEEK");
+        // Past midnight, before the first reset of the new day has run.
+        clock.set(DEC_15.atTime(0, 5).atZone(PRAGUE).toInstant());
+
+        edit(p, id, """
+                {"title": "Cello", "difficulty": "EASY"}
+                """).andExpect(status().isOk());
+        job.resetUsers();
+
+        assertThat(instanceStatus(p, id, DEC_14)).isEqualTo("SKIPPED");
+        assertThat(eventsFor(p, "MISSED_DAY", DEC_14)).isZero();
+    }
+
     // Each test ticks twice in some week, so a count of days and a count of weeks differ.
     @Test
     void aGoalStreakCountsMetWeeksInARow() throws Exception {

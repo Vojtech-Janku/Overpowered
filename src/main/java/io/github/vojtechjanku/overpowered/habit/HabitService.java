@@ -112,6 +112,13 @@ public class HabitService {
         }
 
         LocalDate today = user.today(clock);
+        // An edit applies from today: today's item takes the new mode, whatever its status, and
+        // the days before it keep the mode they had.
+        jdbc.sql("UPDATE habit_instance SET goal = :goal WHERE habit_id = :habitId AND period_start = :today")
+                .param("goal", saved.getGoal() != null)
+                .param("habitId", habitId)
+                .param("today", today)
+                .update();
         if (saved.isDueOn(today)) {
             generateFor(userId, today); // does nothing for a switched-off habit
         } else {
@@ -190,8 +197,8 @@ public class HabitService {
      */
     public void generateFor(Long userId, LocalDate today) {
         jdbc.sql("""
-                INSERT INTO habit_instance (habit_id, user_id, period_start, status)
-                SELECT h.id, h.user_id, :today, 'OPEN'
+                INSERT INTO habit_instance (habit_id, user_id, period_start, status, goal)
+                SELECT h.id, h.user_id, :today, 'OPEN', h.goal_per IS NOT NULL
                 FROM habit h
                 WHERE h.user_id = :userId AND h.active
                   AND (h.goal_per IS NOT NULL
@@ -460,13 +467,12 @@ public class HabitService {
         LocalDate yesterday = today.minusDays(1);
         OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
 
-        // A goal habit has no fixed days, so an unticked day of it is skipped, not failed.
+        // A goal habit has no fixed days, so an unticked day of it is skipped, not failed. The
+        // item's own mode counts, not the habit's now: a day keeps the mode it had.
         jdbc.sql("""
             UPDATE habit_instance i
             SET status = 'SKIPPED'
-            FROM habit h
-            WHERE h.id = i.habit_id
-            AND h.goal_per IS NOT NULL
+            WHERE i.goal
             AND i.user_id = :userId
             AND i.status = 'OPEN'
             AND i.period_start < :today
@@ -488,11 +494,10 @@ public class HabitService {
 
         // Only habits on days judge the day; a goal habit's tick only saves it from a fall.
         DayResult result = jdbc.sql("""
-            SELECT COUNT(*) FILTER (WHERE h.goal_per IS NULL AND i.status <> 'SKIPPED') AS total,
-                   COUNT(*) FILTER (WHERE h.goal_per IS NULL AND i.status = 'DONE') AS done,
-                   COUNT(*) FILTER (WHERE h.goal_per IS NOT NULL AND i.status = 'DONE') AS goal_ticks
+            SELECT COUNT(*) FILTER (WHERE NOT i.goal) AS total,
+                   COUNT(*) FILTER (WHERE NOT i.goal AND i.status = 'DONE') AS done,
+                   COUNT(*) FILTER (WHERE i.goal AND i.status = 'DONE') AS goal_ticks
             FROM habit_instance i
-            JOIN habit h ON h.id = i.habit_id
             WHERE i.user_id = :userId
             AND i.period_start = :yesterday
         """)
