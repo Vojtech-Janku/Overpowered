@@ -180,6 +180,8 @@ export const copy = {
     useSkill: (name) => `Use ${name}`,
     skillToCharge: "Charge it in the Monastery",
     skillCharged: "Charged",
+    // Today's practice is done and its charge spent: practising again today charges nothing.
+    skillTomorrow: "Charges again tomorrow",
     // What a skill did, after its name: "20 damage", or "+20 Aura · 20 damage · killing blow".
     skillUsed: (name, reward) => `${name}: ${reward}`,
     shouted: (name, percent, hours) => `${name}! Your guild hits ${percent}% harder for ${hours} hours.`,

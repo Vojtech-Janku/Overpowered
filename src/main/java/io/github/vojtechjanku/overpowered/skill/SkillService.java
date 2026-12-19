@@ -2,6 +2,7 @@ package io.github.vojtechjanku.overpowered.skill;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,7 @@ import io.github.vojtechjanku.overpowered.progression.LevelCurve;
 import io.github.vojtechjanku.overpowered.progression.Reward;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
 import io.github.vojtechjanku.overpowered.progression.Stat;
+import io.github.vojtechjanku.overpowered.user.AppUser;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
@@ -48,16 +50,20 @@ public class SkillService {
         this.clock = clock;
     }
 
-    /** The player's skill and whether it is charged. */
-    public record SkillView(Skill code, boolean ready) { }
+    /**
+     * The player's skill and whether it is charged. {@code practicedToday}: the day's practice is
+     * done, so a skill that isn't charged now charges again only tomorrow.
+     */
+    public record SkillView(Skill code, boolean ready, boolean practicedToday) { }
 
     /** A use: the skill as it is afterwards, and what the use paid and dealt. */
     public record SkillResult(SkillView skill, Reward reward) { }
 
     @Transactional(readOnly = true)
     public SkillView view(long userId) {
-        Skill skill = Skill.of(users.findById(userId).orElseThrow().getClassCode());
-        return new SkillView(skill, unspentCharge(userId).isPresent());
+        AppUser user = users.findById(userId).orElseThrow();
+        return new SkillView(Skill.of(user.getClassCode()), unspentCharge(userId).isPresent(),
+                practicedOn(userId, user.today(clock)));
     }
 
     /**
@@ -120,6 +126,15 @@ public class SkillService {
                 .query(Long.class)
                 .single();
         return LevelCurve.of(totalXp).level();
+    }
+
+    /** Whether the player practised in the Monastery on their {@code day}: only that day's first practice charges. */
+    private boolean practicedOn(long userId, LocalDate day) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM activity WHERE user_id = :userId AND kind = 'PRACTICE' AND day = :day)")
+                .param("userId", userId)
+                .param("day", day)
+                .query(Boolean.class)
+                .single();
     }
 
     /**

@@ -387,8 +387,8 @@
 
     /**
      * The player's class skill: a button with the skill's name, usable when charged and while there
-     * is a boss to fight. Beside it, "Charged", or the way to the Monastery, where the day's first
-     * exercise charges it.
+     * is a boss to fight. Beside it, "Charged"; once today's charge is spent, that the next comes
+     * tomorrow; otherwise the way to the Monastery, where the day's first exercise charges it.
      */
     function skillBlock(skill, raid) {
       const name = copy.skills[skill.code];
@@ -399,7 +399,9 @@
           onclick: (event) => useSkill(event.currentTarget, skill.code),
         }, name),
         el("small", { className: "charge" },
-          skill.ready ? t.skillCharged : el("a", { href: "/monastery.html" }, t.skillToCharge)));
+          skill.ready ? t.skillCharged
+            : skill.practicedToday ? t.skillTomorrow
+            : el("a", { href: "/monastery.html" }, t.skillToCharge)));
     }
 
     /**

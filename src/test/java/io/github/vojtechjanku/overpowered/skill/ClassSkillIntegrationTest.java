@@ -82,11 +82,36 @@ class ClassSkillIntegrationTest {
     @Test
     void theDaysFirstPracticeChargesTheSkill() throws Exception {
         var player = players.register("FIGHTER");
-        skill(player).andExpect(jsonPath("$.ready").value(false));
+        skill(player)
+                .andExpect(jsonPath("$.ready").value(false))
+                .andExpect(jsonPath("$.practicedToday").value(false));
 
         practice(player, "BREATHING", 1).andExpect(status().isOk()).andExpect(jsonPath("$.paid").value(true));
 
-        skill(player).andExpect(jsonPath("$.ready").value(true));
+        skill(player)
+                .andExpect(jsonPath("$.ready").value(true))
+                .andExpect(jsonPath("$.practicedToday").value(true));
+    }
+
+    /**
+     * After a use the page says when the skill can charge again: today, if the player hasn't
+     * practised yet; tomorrow, if today's practice gave the charge just spent.
+     */
+    @Test
+    void afterAUseTheSkillTellsWhetherItCanChargeToday() throws Exception {
+        var fighter = players.register("FIGHTER");
+        players.newGuild(fighter);
+        charge(fighter); // a past day's practice
+        use(fighter)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.skill.ready").value(false))
+                .andExpect(jsonPath("$.skill.practicedToday").value(false));
+
+        practice(fighter, "BREATHING", 1).andExpect(status().isOk());
+        use(fighter)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.skill.ready").value(false))
+                .andExpect(jsonPath("$.skill.practicedToday").value(true));
     }
 
     @Test
