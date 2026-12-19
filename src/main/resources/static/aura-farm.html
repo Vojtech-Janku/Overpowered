@@ -212,7 +212,7 @@
               (inviteCode) => api.post("/api/guilds/join", { inviteCode }))));
         return;
       }
-      const board = await api.get(`/api/guilds/${guild.id}/leaderboard`);
+      const members = await api.get(`/api/guilds/${guild.id}/members`);
       const inviteCode = el("code", {}, guild.inviteCode);
       body.replaceChildren(
         el("p", { className: "guild-name" }, guild.name),
@@ -226,15 +226,12 @@
               else toast(g.copyFailed, "error");
             },
           }, g.copyCode)),
-        el("h3", {}, g.leaderboard),
-        el("table", { className: "board" },
-          el("thead", {}, el("tr", {},
-            el("th", { scope: "col" }, g.rank), el("th", { scope: "col" }, g.player),
-            el("th", { scope: "col" }, g.playerClass), el("th", { scope: "col" }, g.aura))),
-          el("tbody", {}, board.map((row) => el("tr", {},
-            el("td", {}, row.rank), el("td", {}, row.displayName),
-            el("td", { className: "muted" }, classNames[row.classCode] ?? row.classCode),
-            el("td", { className: "aura-cell" }, row.aura))))),
+        // Who is in the guild, in the order they joined. No Aura and no ranks: Aura is not for
+        // comparing players.
+        el("h3", {}, g.membersTitle),
+        el("ul", { className: "members" }, members.map((member) => el("li", {},
+          el("span", {}, member.displayName),
+          el("span", { className: "muted" }, classNames[member.classCode] ?? member.classCode)))),
         el("button", {
           type: "button",
           className: "danger",

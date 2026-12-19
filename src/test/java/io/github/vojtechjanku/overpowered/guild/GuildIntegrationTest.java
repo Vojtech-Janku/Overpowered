@@ -125,6 +125,54 @@ class GuildIntegrationTest {
         assertThat(second).hasSize(8).isNotEqualTo(first);
     }
 
+    // --- The member list ----------------------------------------------------------------------
+
+    @Test
+    void theMemberListShowsNamesAndClassesInTheOrderTheyJoined() throws Exception {
+        var alice = newPlayer("Alice", "BARD");
+        var bob = newPlayer("Bob", "SORCERER");
+        var created = create(alice, "Choir");
+        join(bob, inviteCodeOf(created));
+
+        members(alice, guildIdOf(created))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].displayName").value("Alice"))
+                .andExpect(jsonPath("$[0].classCode").value("BARD"))
+                .andExpect(jsonPath("$[1].displayName").value("Bob"))
+                .andExpect(jsonPath("$[1].classCode").value("SORCERER"))
+                .andExpect(jsonPath("$[0].aura").doesNotExist())
+                .andExpect(jsonPath("$[0].rank").doesNotExist());
+    }
+
+    @Test
+    void aMemberWhoLeftIsNoLongerListed() throws Exception {
+        var alice = newPlayer();
+        var bob = newPlayer();
+        var created = create(alice, "Guild");
+        join(bob, inviteCodeOf(created));
+        mvc.perform(post("/api/guilds/leave").session(bob).with(csrf())).andExpect(status().isNoContent());
+
+        members(alice, guildIdOf(created)).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void theMemberListIsForMembersOnly() throws Exception {
+        var created = create(newPlayer(), "Closed");
+
+        members(newPlayer(), guildIdOf(created)).andExpect(status().isNotFound());
+    }
+
+    /** Aura is not for comparing players, so there is no ranking by it. */
+    @Test
+    void theLeaderboardIsGone() throws Exception {
+        var alice = newPlayer();
+        var created = create(alice, "Guild");
+
+        mvc.perform(get("/api/guilds/{id}/leaderboard", guildIdOf(created)).session(alice))
+                .andExpect(status().isNotFound());
+    }
+
     // --- Helpers ------------------------------------------------------------------------------
 
     private ResultActions create(MockHttpSession player, String name) throws Exception {
@@ -143,19 +191,31 @@ class GuildIntegrationTest {
                         """.formatted(code)));
     }
 
+    private ResultActions members(MockHttpSession player, long guildId) throws Exception {
+        return mvc.perform(get("/api/guilds/{id}/members", guildId).session(player));
+    }
+
+    private static long guildIdOf(ResultActions created) throws Exception {
+        return ((Number) JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
     private static String inviteCodeOf(ResultActions created) throws Exception {
         return JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.inviteCode");
     }
 
     /** Registers a fresh Fighter and returns a logged-in session for them. */
     private MockHttpSession newPlayer() throws Exception {
+        return newPlayer("Player", "FIGHTER");
+    }
+
+    private MockHttpSession newPlayer(String displayName, String classCode) throws Exception {
         String username = "g" + UUID.randomUUID().toString().substring(0, 12);
         mvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"username": "%s", "password": "long enough", "displayName": "Player",
-                                 "timezone": "Europe/Prague", "classCode": "FIGHTER"}
-                                """.formatted(username)))
+                                {"username": "%s", "password": "long enough", "displayName": "%s",
+                                 "timezone": "Europe/Prague", "classCode": "%s"}
+                                """.formatted(username, displayName, classCode)))
                 .andExpect(status().isCreated());
 
         var login = mvc.perform(formLogin("/login").user(username).password("long enough")).andReturn();

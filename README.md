@@ -58,7 +58,7 @@ lasts 30 days, and with nightly backups.
 - **Agora and Monastery.** From the third day, gold buys gear for the avatar in the Agora, the
   market. After a fall, a reflection in the Monastery wins some Aura back; skipping it wins nothing.
 - **Guilds and raids.** Friends join a guild with an invite code and fight a weekly boss whose HP
-  grows with the guild. A leaderboard ranks the members by Aura.
+  grows with the guild.
 - **Class skills.** Each class has one skill against the boss, charged by the Aura the player
   gains: the Fighter's Devastating Blow and the Sorcerer's Astral Bolt hit harder as their stat
   levels up, and the Bard's Inspiring Shout makes every guildmate's hit land harder for a day.
@@ -143,9 +143,10 @@ CREATE INDEX xp_event_user_stat ON xp_event (user_id, stat) INCLUDE (amount);
 ```
 
 `user_id` comes first, so one player's events sit side by side. `stat` also serves the
-leaderboard, which reads only the `AURA` events. `INCLUDE (amount)` puts everything the query
-needs into the index, so Postgres never visits the table (`Heap Fetches: 0`). The price is some
-disk space and one more index entry for every XP event written.
+queries that read only a player's `AURA` events, such as their Aura total. `INCLUDE (amount)`
+puts everything the status query needs into the index, so Postgres never visits the table
+(`Heap Fetches: 0`). The price is some disk space and one more index entry for every XP event
+written.
 
 ### End to end
 
@@ -182,7 +183,7 @@ flowchart TB
 | Piece | Choice |
 | --- | --- |
 | Schema | Flyway owns it, in versioned SQL migrations. Hibernate only validates (`ddl-auto: validate`) |
-| Data access | JPA for ordinary CRUD. Plain SQL through `JdbcClient` where SQL is the point: the raid update, streaks (a CTE: the DONE days since the last missed one), the leaderboard (`RANK()`), idempotent inserts (`ON CONFLICT DO NOTHING`) |
+| Data access | JPA for ordinary CRUD. Plain SQL through `JdbcClient` where SQL is the point: the raid update, streaks (a CTE: the DONE days since the last missed one), idempotent inserts (`ON CONFLICT DO NOTHING`) |
 | Login | Spring Security form login with a session cookie and CSRF tokens. Pages and API share one origin, so no JWT |
 | Errors | RFC 9457 problem details. Uniqueness is enforced by database constraints, and a violation is reported as `409` |
 | Frontend | HTML and JavaScript modules, no framework or build step. Player input is always inserted as text, never as HTML, so a name can't inject a script |

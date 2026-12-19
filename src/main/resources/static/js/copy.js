@@ -250,11 +250,7 @@ export const copy = {
     copied: "Copied.",
     copyFailed: "Could not copy. The code is selected, so copy it by hand.",
     members: (n) => `${n} member${n === 1 ? "" : "s"}`,
-    leaderboard: "Leaderboard",
-    rank: "#",
-    player: "Player",
-    playerClass: "Class",
-    aura: "Aura",
+    membersTitle: "Members",
     leave: "Leave guild",
     leaveConfirm: "Leave the guild? Your hits and aura stay yours.",
     createErrors: {

@@ -1180,11 +1180,8 @@ details.silhouette-picker[open] > summary { margin-bottom: 8px; }
 .guild-forms { display: grid; gap: 18px; }
 .guild-forms form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 
-.board { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-.board th, .board td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--line); }
-.board th { color: var(--muted); font-weight: 400; font-size: 0.75rem; }
-.board td:last-child, .board th:last-child { text-align: right; }
-.board .aura-cell { color: var(--aura); font-weight: 600; }
+.members { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
+.members li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 8px; border-bottom: 1px solid var(--line); }
 
 /* ---- Agora ---- */
 
