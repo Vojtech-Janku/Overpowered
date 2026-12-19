@@ -127,17 +127,21 @@ class GuildIntegrationTest {
 
     // --- The member list ----------------------------------------------------------------------
 
+    /**
+     * Bob registers first and his name sorts first, yet he joins second: only the order of joining
+     * puts Zoe at the top.
+     */
     @Test
     void theMemberListShowsNamesAndClassesInTheOrderTheyJoined() throws Exception {
-        var alice = newPlayer("Alice", "BARD");
         var bob = newPlayer("Bob", "SORCERER");
-        var created = create(alice, "Choir");
+        var zoe = newPlayer("Zoe", "BARD");
+        var created = create(zoe, "Choir");
         join(bob, inviteCodeOf(created));
 
-        members(alice, guildIdOf(created))
+        members(zoe, guildIdOf(created))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].displayName").value("Alice"))
+                .andExpect(jsonPath("$[0].displayName").value("Zoe"))
                 .andExpect(jsonPath("$[0].classCode").value("BARD"))
                 .andExpect(jsonPath("$[1].displayName").value("Bob"))
                 .andExpect(jsonPath("$[1].classCode").value("SORCERER"))
