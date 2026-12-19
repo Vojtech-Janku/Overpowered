@@ -126,6 +126,9 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[?(@.code == 'BARD')].name").value("Bard"))
                 .andExpect(jsonPath("$[?(@.code == 'BARD')].mainStat").value("CHA"))
+                .andExpect(jsonPath("$[?(@.code == 'BARD')].tagline").value(
+                        "Master of the perception and emotions. Only through knowing others can one come to "
+                                + "understand and shape their own nature."))
                 .andExpect(jsonPath("$[?(@.code == 'FIGHTER')].mainStat").value("STR"))
                 .andExpect(jsonPath("$[?(@.code == 'SORCERER')].mainStat").value("INT"))
                 .andExpect(jsonPath("$[?(@.code == 'SORCERER')].tagline").isNotEmpty());
