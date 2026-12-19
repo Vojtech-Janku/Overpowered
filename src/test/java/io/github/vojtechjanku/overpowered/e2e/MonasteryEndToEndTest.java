@@ -81,7 +81,10 @@ class MonasteryEndToEndTest extends EndToEndTest {
         assertThat(page.locator(".avatar .crack.gilded")).hasCount(0);
     }
 
-    /** The timers run on Playwright's fake clock: a minute and five minutes pass in an instant. */
+    /**
+     * The timers run on Playwright's fake clock: a minute and five minutes pass in an instant. The
+     * first practice also charges the class skill (ClassSkillIntegrationTest checks the charge).
+     */
     @Test
     void theFirstPracticeOfTheDayTrainsTenacityAndTheNextOneNothing() {
         Page page = register(uniqueUsername("calm"), "Sorcerer");
@@ -90,6 +93,8 @@ class MonasteryEndToEndTest extends EndToEndTest {
         Locator breathing = page.locator("section").filter(new Locator.FilterOptions().setHasText("Breathing"));
         Locator wallPanel = page.locator("section").filter(new Locator.FilterOptions().setHasText("Stare into a wall"));
         Locator wall = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("Stare into a wall"));
+        assertThat(breathing.locator(".practice-note"))
+                .hasText("The first practice of the day trains Tenacity (+5 TEN) and charges your class skill.");
 
         breathing.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
         page.clock().runFor(1_000);

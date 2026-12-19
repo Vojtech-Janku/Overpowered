@@ -827,9 +827,8 @@ button .chip[data-stat] { cursor: inherit; }
 .skill { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; }
 .skill-use { flex: none; }
 .skill[data-ready="true"] .skill-use:enabled { border-color: var(--gold); box-shadow: 0 0 14px rgba(242, 193, 78, 0.35); }
-.skill .charge { flex: 1; min-width: 0; }
-.skill .charge progress { display: block; width: 100%; }
-.skill .charge small { display: block; margin-top: 4px; font-size: 0.78rem; color: var(--muted); }
+.skill .charge { font-size: 0.85rem; color: var(--muted); }
+.skill[data-ready="true"] .charge { color: var(--gold); }
 progress.charge { --bar: var(--gold); height: 8px; }
 .hits .row { padding: 8px 12px; font-size: 0.9rem; }
 .hits .row.kill { border-color: var(--gold); box-shadow: 0 0 12px rgba(242, 193, 78, 0.25); }
