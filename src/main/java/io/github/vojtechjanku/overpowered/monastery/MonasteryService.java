@@ -164,15 +164,26 @@ public class MonasteryService {
     }
 
     /**
-     * A practice: breathing, or staring into a wall. Only the first of the player's day is recorded and
-     * pays; the activity service recognises every later one as a repeat of it.
+     * A practice: breathing, or staring into a wall. Only the first of the player's day is recorded,
+     * pays and charges the class skill; the activity service recognises every later one as a repeat
+     * of it.
      */
     @Transactional
     public PracticeResult practice(long userId, PracticeKind kind, int minutes) {
         LocalDate today = users.findById(userId).orElseThrow().today(clock);
         String title = "%s, %d min".formatted(kind.title, minutes);
         var result = activityService.complete(userId, Completion.practice(title, today));
-        return result.created() ? new PracticeResult(true, result.reward()) : new PracticeResult(false, Reward.NOTHING);
+        if (!result.created()) {
+            return new PracticeResult(false, Reward.NOTHING);
+        }
+        // The paid practice charges the class skill (SkillService). Same transaction, still under
+        // the player lock the activity service took.
+        jdbc.sql("INSERT INTO skill_charge (activity_id, user_id, created_at) VALUES (:activityId, :userId, :now)")
+                .param("activityId", result.activity().getId())
+                .param("userId", userId)
+                .param("now", clock.instant().atOffset(ZoneOffset.UTC))
+                .update();
+        return new PracticeResult(true, result.reward());
     }
 
     /** 409 unless {@code fallDay} is a fall within the window, neither atoned for nor skipped. */

@@ -34,15 +34,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Class skills against a real Postgres: one skill per class, charged by the Aura the player gains
- * since the last use. Aura is put in by SQL, as events on past days, so a test charges a skill
- * without playing for days.
+ * Class skills against a real Postgres: one skill per class, charged by the day's first exercise
+ * in the Monastery. A test that needs more than one charge puts them in by SQL, as practices on past
+ * days, so it doesn't wait a day between them.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -73,58 +74,67 @@ class ClassSkillIntegrationTest {
         for (var entry : skills.entrySet()) {
             skill(players.register(entry.getKey()))
                     .andExpect(jsonPath("$.code").value(entry.getValue()))
-                    .andExpect(jsonPath("$.full").value(20));
+                    .andExpect(jsonPath("$.charge").doesNotExist())
+                    .andExpect(jsonPath("$.full").doesNotExist());
         }
     }
 
     @Test
-    void theSkillChargesWithAuraGainedAndLossesDoNotDrainIt() throws Exception {
+    void theDaysFirstPracticeChargesTheSkill() throws Exception {
         var player = players.register("FIGHTER");
-        long gained = auraGained(player);
-        assertThat(gained).isLessThan(5);
+        skill(player).andExpect(jsonPath("$.ready").value(false));
 
-        skill(player)
-                .andExpect(jsonPath("$.charge").value(gained))
-                .andExpect(jsonPath("$.ready").value(false));
+        practice(player, "BREATHING", 1).andExpect(status().isOk()).andExpect(jsonPath("$.paid").value(true));
 
-        aura(player, "PERFECT_DAY", 10, 1);
-        skill(player).andExpect(jsonPath("$.charge").value(gained + 10));
-
-        aura(player, "MISSED_DAY", -5, 2);
-        skill(player).andExpect(jsonPath("$.charge").value(gained + 10));
-
-        aura(player, "PERFECT_DAY", 15, 3);
-        skill(player)
-                .andExpect(jsonPath("$.charge").value(20))
-                .andExpect(jsonPath("$.ready").value(true));
+        skill(player).andExpect(jsonPath("$.ready").value(true));
     }
 
-    /**
-     * A guildmate's kudos is written by their request, not the player's, so its row can take its
-     * number before the player's own Aura and still appear after the skill is used. It must charge
-     * the next use all the same. The test takes the row's number first and writes it last.
-     */
     @Test
-    void aKudosThatLandsLateStillCharges() throws Exception {
+    void auraNoLongerChargesTheSkill() throws Exception {
+        var player = players.register("FIGHTER");
+
+        aura(player, "PERFECT_DAY", 50, 1);
+
+        skill(player).andExpect(jsonPath("$.ready").value(false));
+    }
+
+    /** A second practice that day pays nothing, so it brings no second charge. */
+    @Test
+    void laterPracticesThatDayAddNothing() throws Exception {
         var fighter = players.register("FIGHTER");
         players.newGuild(fighter);
-        long lateId = jdbc.sql("SELECT nextval(pg_get_serial_sequence('xp_event', 'id'))")
-                .query(Long.class)
-                .single();
-        charge(fighter, 20);
+        practice(fighter, "BREATHING", 1).andExpect(status().isOk());
         use(fighter).andExpect(status().isOk());
 
-        jdbc.sql("""
-                        INSERT INTO xp_event (id, user_id, stat, amount, source, period_start, created_at)
-                        OVERRIDING SYSTEM VALUE
-                        VALUES (:id, :userId, 'AURA', 1, 'PERFECT_DAY', :day, now())
-                        """)
-                .param("id", lateId)
-                .param("userId", fighter.id())
-                .param("day", LocalDate.now().minusDays(freshDay++))
-                .update();
+        practice(fighter, "WALL", 5).andExpect(status().isOk()).andExpect(jsonPath("$.paid").value(false));
 
-        skill(fighter).andExpect(jsonPath("$.charge").value(1));
+        skill(fighter).andExpect(jsonPath("$.ready").value(false));
+        use(fighter).andExpect(status().isConflict());
+    }
+
+    /** Practices done before the Monastery charged anything left no charge behind. */
+    @Test
+    void practicesFromBeforeTheUpdateDoNotCharge() throws Exception {
+        var player = players.register("FIGHTER");
+
+        practiceDay(player);
+
+        skill(player).andExpect(jsonPath("$.ready").value(false));
+    }
+
+    /** No guild, no boss: the charge stays until there is something to use it on. */
+    @Test
+    void aChargeWaitsForAGuild() throws Exception {
+        var loner = players.register("FIGHTER");
+        practice(loner, "BREATHING", 1).andExpect(status().isOk());
+
+        use(loner).andExpect(status().isConflict());
+        skill(loner).andExpect(jsonPath("$.ready").value(true));
+
+        players.newGuild(loner);
+        raid(loner);
+        use(loner).andExpect(status().isOk());
+        skill(loner).andExpect(jsonPath("$.ready").value(false));
     }
 
     // --- Damage skills ------------------------------------------------------------------------
@@ -143,7 +153,7 @@ class ClassSkillIntegrationTest {
     void anUnchargedSkillCannotBeUsed() throws Exception {
         var fighter = players.register("FIGHTER");
         players.newGuild(fighter);
-        charge(fighter, 19 - (int) auraGained(fighter));
+        raid(fighter);
 
         use(fighter).andExpect(status().isConflict());
 
@@ -154,8 +164,8 @@ class ClassSkillIntegrationTest {
     void aChargeHoldsOneUse() throws Exception {
         var fighter = players.register("FIGHTER");
         players.newGuild(fighter);
-        charge(fighter, 20);
-        charge(fighter, 20);
+        charge(fighter);
+        charge(fighter);
 
         use(fighter).andExpect(status().isOk());
         use(fighter).andExpect(status().isConflict());
@@ -168,7 +178,7 @@ class ClassSkillIntegrationTest {
     void usesAtOnceSpendTheChargeOnce() throws Exception {
         var fighter = players.register("FIGHTER");
         players.newGuild(fighter);
-        charge(fighter, 20);
+        charge(fighter);
         raid(fighter);
 
         List<Integer> statuses = new ArrayList<>();
@@ -196,12 +206,12 @@ class ClassSkillIntegrationTest {
     void aChargeIsRecordedOnce() throws Exception {
         var fighter = players.register("FIGHTER");
         players.newGuild(fighter);
-        charge(fighter, 20);
+        charge(fighter);
         use(fighter).andExpect(status().isOk());
 
         assertThatThrownBy(() -> jdbc.sql("""
-                        INSERT INTO skill_use (user_id, guild_id, skill_code, aura_gained, created_at)
-                        SELECT user_id, guild_id, skill_code, aura_gained, now() FROM skill_use
+                        INSERT INTO skill_use (user_id, guild_id, skill_code, charge_activity_id, created_at)
+                        SELECT user_id, guild_id, skill_code, charge_activity_id, now() FROM skill_use
                         WHERE user_id = :userId
                         """)
                 .param("userId", fighter.id())
@@ -212,13 +222,13 @@ class ClassSkillIntegrationTest {
     @Test
     void aSkillNeedsAGuildAndAnActiveRaid() throws Exception {
         var loner = players.register("FIGHTER");
-        charge(loner, 20);
+        charge(loner);
         use(loner).andExpect(status().isConflict());
         skill(loner).andExpect(jsonPath("$.ready").value(true));
 
         var fighter = players.register("FIGHTER");
         long guildId = players.newGuild(fighter);
-        charge(fighter, 20);
+        charge(fighter);
         raid(fighter);
         jdbc.sql("UPDATE raid SET hp_remaining = 0, status = 'DEFEATED' WHERE guild_id = :guildId")
                 .param("guildId", guildId)
@@ -232,7 +242,7 @@ class ClassSkillIntegrationTest {
     void aSkillCanLandTheKillingBlow() throws Exception {
         var fighter = players.register("FIGHTER");
         long guildId = players.newGuild(fighter);
-        charge(fighter, 20);
+        charge(fighter);
         raid(fighter);
         jdbc.sql("UPDATE raid SET hp_remaining = 5 WHERE guild_id = :guildId")
                 .param("guildId", guildId)
@@ -266,7 +276,7 @@ class ClassSkillIntegrationTest {
         players.newGuild(outsider);
         int d = easyStrHit(fighter);
         assertThat(d).isEqualTo(10);
-        charge(bard, 20);
+        charge(bard);
 
         use(bard)
                 .andExpect(status().isOk())
@@ -298,13 +308,13 @@ class ClassSkillIntegrationTest {
         var bard = players.register("BARD");
         var fighter = players.register("FIGHTER");
         players.newGuild(bard, fighter);
-        charge(bard, 20);
+        charge(bard);
         use(bard).andExpect(status().isOk());
         jdbc.sql("UPDATE skill_use SET created_at = created_at - interval '10 hours' WHERE user_id = :userId")
                 .param("userId", bard.id())
                 .update();
         Instant firstUntil = OffsetDateTime.parse(JsonPath.<String>read(raid(fighter), "$.buff.until")).toInstant();
-        charge(bard, 20);
+        charge(bard);
 
         use(bard).andExpect(status().isOk());
 
@@ -314,13 +324,28 @@ class ClassSkillIntegrationTest {
     }
 
     @Test
+    void theShoutSpendsTheChargeToo() throws Exception {
+        var bard = players.register("BARD");
+        players.newGuild(bard);
+        raid(bard);
+        charge(bard);
+
+        use(bard)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.skill.ready").value(false));
+
+        skill(bard).andExpect(jsonPath("$.ready").value(false));
+        use(bard).andExpect(status().isConflict());
+    }
+
+    @Test
     void theShoutRaisesSkillHitsToo() throws Exception {
         var bard = players.register("BARD");
         var fighter = players.register("FIGHTER");
         players.newGuild(bard, fighter);
-        charge(bard, 20);
+        charge(bard);
         use(bard).andExpect(status().isOk());
-        charge(fighter, 20);
+        charge(fighter);
         assertThat(LevelCurve.of(players.totalXp(fighter, "STR")).level()).isZero();
 
         use(fighter)
@@ -345,7 +370,7 @@ class ClassSkillIntegrationTest {
     private void damageSkillScalesWith(String classCode, String stat, String skillCode) throws Exception {
         var player = players.register(classCode);
         players.newGuild(player);
-        charge(player, 20);
+        charge(player);
 
         int expected = 20 + 10 * LevelCurve.of(players.totalXp(player, stat)).level();
         int before = JsonPath.read(raid(player), "$.hpRemaining");
@@ -353,7 +378,6 @@ class ClassSkillIntegrationTest {
         use(player)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reward.damage").value(expected))
-                .andExpect(jsonPath("$.skill.charge").value(0))
                 .andExpect(jsonPath("$.skill.ready").value(false));
 
         String raid = raid(player);
@@ -364,7 +388,7 @@ class ClassSkillIntegrationTest {
         players.doQuest(player, "HARD", "[\"%s\"]".formatted(stat)).andExpect(status().isOk());
         int level = LevelCurve.of(players.totalXp(player, stat)).level();
         assertThat(level).isEqualTo(1);
-        charge(player, 20);
+        charge(player);
 
         use(player)
                 .andExpect(status().isOk())
@@ -399,9 +423,38 @@ class ClassSkillIntegrationTest {
 
     private int freshDay = 10;
 
-    /** Aura gained on a day no other test event uses, so the unique day index never clashes. */
-    private void charge(Player player, int amount) {
-        aura(player, "PERFECT_DAY", amount, freshDay++);
+    /**
+     * A charge, as the day's first practice leaves one: a practice on a past day no other test
+     * row uses (a practice's day is unique), and its charge, recorded now.
+     */
+    private void charge(Player player) {
+        long activityId = practiceDay(player);
+        jdbc.sql("INSERT INTO skill_charge (activity_id, user_id, created_at) VALUES (:activityId, :userId, now())")
+                .param("activityId", activityId)
+                .param("userId", player.id())
+                .update();
+    }
+
+    /** A practice on a fresh past day and nothing more: what a practice before the update left. */
+    private long practiceDay(Player player) {
+        return jdbc.sql("""
+                        INSERT INTO activity (user_id, kind, title, day, client_request_id, created_at)
+                        VALUES (:userId, 'PRACTICE', 'Breathing, 1 min', :day, gen_random_uuid(), now())
+                        RETURNING id
+                        """)
+                .param("userId", player.id())
+                .param("day", LocalDate.now().minusDays(freshDay++))
+                .query(Long.class)
+                .single();
+    }
+
+    /** A real practice in the Monastery, through its endpoint. */
+    private ResultActions practice(Player player, String kind, int minutes) throws Exception {
+        return mvc.perform(post("/api/monastery/practice").session(player.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"kind": "%s", "minutes": %d}
+                        """.formatted(kind, minutes)));
     }
 
     private long skillHits(Player player) {
@@ -426,15 +479,5 @@ class ClassSkillIntegrationTest {
                 .param("source", source)
                 .param("day", LocalDate.now().minusDays(daysAgo))
                 .update();
-    }
-
-    private long auraGained(Player player) {
-        return jdbc.sql("""
-                        SELECT COALESCE(SUM(amount), 0) FROM xp_event
-                        WHERE user_id = :userId AND stat = 'AURA' AND amount > 0
-                        """)
-                .param("userId", player.id())
-                .query(Long.class)
-                .single();
     }
 }

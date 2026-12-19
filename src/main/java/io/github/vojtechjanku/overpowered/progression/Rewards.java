@@ -95,8 +95,6 @@ public final class Rewards {
 
     // --- Class skills ---------------------------------------------------------------------------
 
-    /** Aura gained since the last use that fills a skill. A full skill holds one use. */
-    public static final int SKILL_CHARGE = 20;
     /** Damage of a Devastating Blow or an Astral Bolt at level 0 of its stat. */
     public static final int SKILL_BASE_DAMAGE = 20;
     /** Extra damage per level of the skill's stat: STR for the Blow, INT for the Bolt. */
