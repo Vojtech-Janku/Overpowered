@@ -30,21 +30,12 @@ public class GuildService {
         this.clock = clock;
     }
 
-    /** One row of the aura leaderboard. */
-    public record LeaderboardEntry(long rank, String displayName, String classCode, long aura) { }
+    /** One member of a guild, as the member list shows them. No Aura: it is not for comparing players. */
+    public record MemberEntry(String displayName, String classCode) { }
 
-    /**
-     * The guild's members ranked by total aura, all time, including aura earned before
-     * joining (it's the player's, not the guild's). Members only, 404 otherwise.
-     * <ul>
-     *   <li>LEFT JOIN and COALESCE: a member without any aura yet is on the board with 0.</li>
-     *   <li>RANK() runs after GROUP BY, which is why it can order by the SUM. Ties share a place
-     *       and the next place is skipped (1, 2, 2, 4); DENSE_RANK() would give 1, 2, 2, 3.</li>
-     *   <li>Ties are listed by name, so the order is stable between requests.</li>
-     * </ul>
-     */
+    /** The guild's members in the order they joined. Members only, 404 otherwise. */
     @Transactional(readOnly = true)
-    public List<LeaderboardEntry> leaderboard(long userId, long guildId) {
+    public List<MemberEntry> members(long userId, long guildId) {
         boolean isMember = members.findById(userId)
                 .map(m -> m.getGuildId().equals(guildId))
                 .orElse(false);
@@ -52,17 +43,14 @@ public class GuildService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such guild");
         }
         return jdbc.sql("""
-                SELECT RANK() OVER (ORDER BY COALESCE(SUM(e.amount), 0) DESC) AS rank,
-                       u.display_name, u.class_code, COALESCE(SUM(e.amount), 0) AS aura
+                SELECT u.display_name, u.class_code
                 FROM guild_member gm
                 JOIN app_user u ON u.id = gm.user_id
-                LEFT JOIN xp_event e ON e.user_id = u.id AND e.stat = 'AURA'
                 WHERE gm.guild_id = :guildId
-                GROUP BY u.id, u.display_name, u.class_code
-                ORDER BY rank, u.display_name
+                ORDER BY gm.joined_at, u.id
                 """)
                 .param("guildId", guildId)
-                .query(LeaderboardEntry.class)
+                .query(MemberEntry.class)
                 .list();
     }
 

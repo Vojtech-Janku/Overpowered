@@ -53,11 +53,11 @@ public class GuildController {
         return service.guildOf(me.id());
     }
 
-    /** The guild's members ranked by total aura. Members only; anyone else gets 404. */
-    @GetMapping("/api/guilds/{guildId}/leaderboard")
-    public List<GuildService.LeaderboardEntry> leaderboard(@PathVariable long guildId,
-                                                           @AuthenticationPrincipal AppUserPrincipal me) {
-        return service.leaderboard(me.id(), guildId);
+    /** The guild's members in the order they joined, by name and class. Members only; anyone else gets 404. */
+    @GetMapping("/api/guilds/{guildId}/members")
+    public List<GuildService.MemberEntry> members(@PathVariable long guildId,
+                                                  @AuthenticationPrincipal AppUserPrincipal me) {
+        return service.members(me.id(), guildId);
     }
 
     record CreateGuildRequest(@NotBlank @Size(max = 64) String name) { }
