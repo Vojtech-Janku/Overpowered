@@ -197,26 +197,35 @@ export function statChips(stats) {
 // ---- What the stats mean ----
 //
 // A "?" by a stat list or a stat picker opens one box with all five stats. Nothing pops up over
-// a stat by itself any more: that got in the way, worst on a phone. The box is a popover, so a
-// tap outside it, Escape, or a second tap on the "?" puts it away. One box per page, shared by
-// every "?" on it.
+// a stat by itself any more: that got in the way, worst on a phone. The box is a modal dialog, so
+// the page behind it can't be pressed while it is open: the tap that puts it away, anywhere
+// outside it, does nothing else, and Escape closes it without reaching a form underneath. One box
+// per page, shared by every "?" on it.
 
 let statHelpBox = null;
 
 /** A "?" button that opens the box explaining every stat. */
 export function statHelpButton() {
   if (!statHelpBox) {
-    statHelpBox = el("div", { className: "stat-help", popover: "auto", role: "dialog", ariaLabel: copy.statHelp.title },
+    statHelpBox = el("dialog", {
+      className: "stat-help",
+      ariaLabel: copy.statHelp.title,
+      // A tap on the dim around the box lands on the dialog itself; one in the box, on its content.
+      onclick: (event) => {
+        if (event.target === statHelpBox) statHelpBox.close();
+      },
+    },
+    el("div", { className: "stat-help-body" },
       el("strong", { className: "stat-help-title" }, copy.statHelp.title),
       Object.entries(copy.statInfo).map(([code, info]) =>
-        el("p", { dataset: { stat: code } }, el("strong", {}, info.name), el("span", {}, info.text))));
+        el("p", { dataset: { stat: code } }, el("strong", {}, info.name), el("span", {}, info.text)))));
     document.body.append(statHelpBox);
   }
   return el("button", {
     type: "button",
     className: "stat-help-open",
     ariaLabel: copy.statHelp.button,
-    popoverTargetElement: statHelpBox,
+    onclick: () => statHelpBox.showModal(),
   }, "?");
 }
 

@@ -94,25 +94,59 @@ class QuestEndToEndTest extends EndToEndTest {
         assertThat(box).isHidden();
         help.click();
         assertThat(box).isVisible();
-        page.locator("h1").click();
+        page.mouse().click(5, 400);
         assertThat(box).isHidden();
     }
 
-    /** The habit form's "?" opens the same box, and on a phone the box fits the screen. */
+    /** The tap that puts the box away does only that: the link under it is not followed. */
     @Test
-    void theStatsBoxFitsAPhoneAndEveryQuestionMarkOpensIt() {
+    void tappingOutsideTheStatsBoxOnlyClosesIt() {
+        Page page = register(uniqueUsername("tap"), "Fighter");
+        Locator box = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("What the stats mean"));
+        page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"))
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean")).click();
+        assertThat(box).isVisible();
+
+        // The top bar stays at the top of the window, outside the box.
+        var link = page.getByRole(AriaRole.NAVIGATION, new Page.GetByRoleOptions().setName("Places"))
+                .getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Aura Farm"))
+                .boundingBox();
+        page.mouse().click(link.x + link.width / 2, link.y + link.height / 2);
+
+        assertThat(box).isHidden();
+        assertThat(page).hasURL(url("/"));
+    }
+
+    /**
+     * The quest form's "?" and the habit form's open the one box, and on a phone it fits the
+     * screen: upright, and on its side, where it is too tall and scrolls instead.
+     */
+    @Test
+    void theStatsBoxFitsAPhoneAndBothQuestionMarksOpenIt() {
         Page page = register(uniqueUsername("phone"), "Fighter");
         page.setViewportSize(375, 800);
-        page.locator("#all-habits > summary").click();
-        Locator habitForm = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));
-        habitForm.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean")).click();
-
         Locator box = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("What the stats mean"));
+        page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"))
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean")).click();
         assertThat(box).isVisible();
+        page.keyboard().press("Escape");
+        assertThat(box).isHidden();
+
+        page.locator("#all-habits > summary").click();
+        page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"))
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean")).click();
+        assertThat(box).isVisible();
+        assertThat(page.locator(".stat-help")).hasCount(1);
         var bounds = box.boundingBox();
         assertThat(bounds.x).isGreaterThanOrEqualTo(0);
         assertThat(bounds.x + bounds.width).isLessThanOrEqualTo(375);
         assertThat(((Number) page.evaluate("document.documentElement.scrollWidth")).intValue()).isLessThanOrEqualTo(375);
+
+        page.setViewportSize(568, 320);
+        var side = box.boundingBox();
+        assertThat(side.y).isGreaterThanOrEqualTo(0);
+        assertThat(side.y + side.height).isLessThanOrEqualTo(320);
+        assertThat((Boolean) box.evaluate("box => box.scrollHeight > box.clientHeight")).isTrue();
     }
 
     /** The server completed the quest but its answer got lost; the player taps Done again. */

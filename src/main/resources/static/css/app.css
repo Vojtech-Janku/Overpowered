@@ -687,17 +687,21 @@ button.task:hover .check { border-color: var(--accent); }
 .panel-head .panel-title { margin: 0; }
 /* At sign-up the "?" follows the word in the class legend. */
 fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left: 8px; font-size: 0.8rem; vertical-align: middle; }
-/* A popover: the browser centres it in the window and puts it away on a tap outside or Escape. */
+/* A modal dialog, centred in the window. On a short screen (a phone on its side) it scrolls. The
+   padding sits on the body, so a tap on the dialog element itself is always outside the box. */
 .stat-help {
   max-width: min(360px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
   margin: auto;
-  padding: 14px 16px;
+  padding: 0;
+  overflow: auto;
   color: var(--text);
   background: #0b0b11;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
 }
+.stat-help-body { padding: 14px 16px; }
 .stat-help::backdrop { background: rgba(0, 0, 0, 0.35); }
 .stat-help-title {
   display: block;
