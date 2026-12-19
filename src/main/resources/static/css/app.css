@@ -664,28 +664,52 @@ button.task:hover .check { border-color: var(--accent); }
   .quick.questline-form .add { margin-left: 0; }
 }
 
-/* ---- What a stat stands for: the bubble (ui.js) ---- */
+/* ---- What the stats mean: the "?" and its box (ui.js) ---- */
 
-.chip[data-stat], .stat[data-stat] { cursor: help; }
-button .chip[data-stat] { cursor: inherit; }
-.stat-tip {
-  position: fixed;
-  z-index: 60;
-  display: grid;
-  gap: 2px;
-  max-width: min(260px, calc(100vw - 16px));
-  padding: 8px 10px;
-  font-size: 0.82rem;
-  line-height: 1.35;
+.stat-help-open {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--line-strong);
+  border-radius: 50%;
+}
+.stat-help-open:hover { color: var(--text); border-color: var(--accent); filter: none; }
+.quick .toggles .stat-help-open { align-self: center; }
+/* A panel's heading with the "?" at its right. */
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.panel-head .panel-title { margin: 0; }
+/* At sign-up the "?" follows the word in the class legend. */
+fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left: 8px; font-size: 0.8rem; vertical-align: middle; }
+/* A popover: the browser centres it in the window and puts it away on a tap outside or Escape. */
+.stat-help {
+  max-width: min(360px, calc(100vw - 32px));
+  margin: auto;
+  padding: 14px 16px;
   color: var(--text);
   background: #0b0b11;
-  border: 1px solid color-mix(in srgb, var(--chip, var(--line-strong)) 55%, transparent);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-  pointer-events: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
 }
-.stat-tip[hidden] { display: none; }
-.stat-tip strong { color: var(--chip, var(--text)); letter-spacing: 0.04em; }
+.stat-help::backdrop { background: rgba(0, 0, 0, 0.35); }
+.stat-help-title {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.stat-help p { display: grid; gap: 2px; margin: 0 0 10px; font-size: 0.85rem; line-height: 1.4; }
+.stat-help p:last-child { margin-bottom: 0; }
+.stat-help p strong { color: var(--chip, var(--text)); letter-spacing: 0.04em; }
 
 @media (min-width: 560px) {
   .quick { flex-wrap: nowrap; }

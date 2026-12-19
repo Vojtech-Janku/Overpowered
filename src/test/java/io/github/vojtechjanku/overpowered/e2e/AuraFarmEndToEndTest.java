@@ -51,6 +51,22 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         assertThat(page.locator("[data-aura]")).hasText("2");
     }
 
+    /** The stat list explains nothing by itself; the "?" in the Stats panel shows all five. */
+    @Test
+    void theAuraFarmExplainsTheStatsBehindAQuestionMark() {
+        Page page = register(uniqueUsername("stats"), "Sorcerer");
+        goTo(page, "Aura Farm");
+        page.locator(".stat[data-stat='INT']").hover();
+        assertThat(page.getByRole(AriaRole.TOOLTIP)).hasCount(0);
+
+        page.locator("section:has(#stats)")
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean")).click();
+
+        Locator box = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("What the stats mean"));
+        assertThat(box).containsText("Tenacity");
+        assertThat(box).containsText("constitution and willpower in one");
+    }
+
     @Test
     void aGuildmatesKudosIsOneMoreAura() {
         Page alice = register(uniqueUsername("alice"), "Fighter");

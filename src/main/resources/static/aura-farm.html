@@ -34,7 +34,7 @@
           <ul class="gear" id="gear"></ul>
         </section>
         <section class="panel" aria-labelledby="stats-title">
-          <h2 id="stats-title" data-copy="stats"></h2>
+          <div class="panel-head"><h2 id="stats-title" class="panel-title" data-copy="stats"></h2></div>
           <div id="stats"></div>
         </section>
       </div>
@@ -62,13 +62,15 @@
     import { avatarStage } from "/js/avatar.js";
     import { copy } from "/js/copy.js";
     import {
-      applyCopy, bar, copyTextOf, el, messageFor, mountNav, refreshHeader, showLoadFailure, timeAgo,
-      toast, updateHeader,
+      applyCopy, bar, copyTextOf, el, messageFor, mountNav, refreshHeader, showLoadFailure, statHelpButton,
+      timeAgo, toast, updateHeader,
     } from "/js/ui.js";
 
     const t = copy.auraFarm;
     const g = copy.guild;
     applyCopy("auraFarm");
+    // After the heading, not in it: the heading's text comes from copy.js and would wipe it.
+    document.getElementById("stats-title").after(statHelpButton());
     document.getElementById("guild-title").textContent = g.title;
 
     let classNames = {};

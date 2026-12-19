@@ -65,34 +65,57 @@ class QuestEndToEndTest extends EndToEndTest {
         assertThat(order).isEqualTo(List.of("questlines", "quests", "quest-form", "questline-form"));
     }
 
-    /** The server completed the quest but its answer got lost; the player taps Done again. */
-    /** What a stat stands for is not on the page until the stat is hovered or tapped. */
+    /** Nothing pops up over a stat; the "?" by the stat picker shows all five at once. */
     @Test
-    void aStatExplainsItselfWhenHoveredOrTapped() {
+    void theStatsAreExplainedBehindAQuestionMark() {
         Page page = register(uniqueUsername("stat"), "Fighter");
         Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
         form.getByLabel("New quest").fill("Lift the couch");
         form.getByLabel("New quest").press("Enter");
         Locator chip = page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText("Lift the couch"))
                 .locator(".chip");
-        Locator bubble = page.getByRole(AriaRole.TOOLTIP);
-        assertThat(bubble).hasCount(0);
-
+        Locator tooltip = page.getByRole(AriaRole.TOOLTIP);
         chip.hover();
-        assertThat(bubble).containsText("Strength");
-        assertThat(bubble).containsText("Physical strength and body ability");
-        page.mouse().move(2, 2);
-        assertThat(bubble).isHidden();
-
-        // A tap shows it too, and a tap elsewhere puts it away. A toggle in the form explains its stat as well.
+        assertThat(tooltip).hasCount(0);
         chip.click();
-        assertThat(bubble).isVisible();
+        assertThat(tooltip).hasCount(0);
+
+        Locator help = form.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean"));
+        Locator box = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("What the stats mean"));
+        help.click();
+        assertThat(box).isVisible();
+        for (String name : List.of("Strength", "Intelligence", "Charisma", "Dexterity", "Tenacity")) {
+            assertThat(box).containsText(name);
+        }
+        assertThat(box).containsText("Physical strength and body ability");
+
+        // Escape puts it away, and so does a tap anywhere else.
+        page.keyboard().press("Escape");
+        assertThat(box).isHidden();
+        help.click();
+        assertThat(box).isVisible();
         page.locator("h1").click();
-        assertThat(bubble).isHidden();
-        form.locator("label[data-stat='TEN']").hover();
-        assertThat(bubble).containsText("Tenacity");
+        assertThat(box).isHidden();
     }
 
+    /** The habit form's "?" opens the same box, and on a phone the box fits the screen. */
+    @Test
+    void theStatsBoxFitsAPhoneAndEveryQuestionMarkOpensIt() {
+        Page page = register(uniqueUsername("phone"), "Fighter");
+        page.setViewportSize(375, 800);
+        page.locator("#all-habits > summary").click();
+        Locator habitForm = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));
+        habitForm.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean")).click();
+
+        Locator box = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("What the stats mean"));
+        assertThat(box).isVisible();
+        var bounds = box.boundingBox();
+        assertThat(bounds.x).isGreaterThanOrEqualTo(0);
+        assertThat(bounds.x + bounds.width).isLessThanOrEqualTo(375);
+        assertThat(((Number) page.evaluate("document.documentElement.scrollWidth")).intValue()).isLessThanOrEqualTo(375);
+    }
+
+    /** The server completed the quest but its answer got lost; the player taps Done again. */
     @Test
     void aCompletionWhoseAnswerWasLostCountsOnce() {
         Page page = register(uniqueUsername("retry"), "Fighter");

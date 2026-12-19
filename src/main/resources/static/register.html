@@ -28,8 +28,8 @@
                              required minlength="8" maxlength="72"></label>
       <input type="hidden" name="timezone">
       <!-- A radio group: one click picks a class, no typing. None is pre-selected on purpose. -->
-      <fieldset class="classes">
-        <legend data-copy="classLegend"></legend>
+      <fieldset class="classes" aria-labelledby="class-legend">
+        <legend><span id="class-legend" data-copy="classLegend"></span></legend>
         <ul class="picklist" id="classes"></ul>
       </fieldset>
       <button type="submit" data-copy="button"></button>
@@ -39,9 +39,11 @@
   <script type="module">
     import { addCsrfField, postJson, showMessage } from "/js/auth.js";
     import { copy } from "/js/copy.js";
-    import { applyCopy, el, statChips } from "/js/ui.js";
+    import { applyCopy, el, statChips, statHelpButton } from "/js/ui.js";
 
     applyCopy("register");
+    // In the legend, after its word: the group takes its name from the word alone (aria-labelledby).
+    document.querySelector("fieldset.classes legend").append(statHelpButton());
     const t = copy.register;
     const form = document.getElementById("register");
     form.elements.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;

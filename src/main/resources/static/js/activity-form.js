@@ -4,7 +4,7 @@
 // ticked and a habit is due every day. Type, press Enter.
 
 import { copy } from "/js/copy.js";
-import { el, messageFor, toast } from "/js/ui.js";
+import { el, messageFor, statHelpButton, toast } from "/js/ui.js";
 
 const DIFFICULTIES = ["EASY", "MEDIUM", "HARD"];
 const WEEK = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
@@ -68,7 +68,8 @@ export function activityForm({ name, label, buttonLabel, buttonText, mainStat, s
     el("legend", { className: "sr-only" }, copy.statLegend),
     stats.map((stat) => el("label", { dataset: { stat: stat.code } },
       el("input", { type: "checkbox", name: `${name}-stat`, value: stat.code, checked: startStats.includes(stat.code) }),
-      el("span", {}, stat.code))));
+      el("span", {}, stat.code))),
+    statHelpButton());
 
   const days = withDays ? dayPicker(name, initial?.days?.length ? initial.days : WEEK) : null;
   const how = withDays ? howOften(name, initial?.goal, days) : null;
