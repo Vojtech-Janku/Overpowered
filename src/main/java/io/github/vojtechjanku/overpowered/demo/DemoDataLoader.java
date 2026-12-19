@@ -94,6 +94,11 @@ class DemoDataLoader implements ApplicationRunner {
                 "Worked late and went to bed without doing anything. Next time the habits come in the morning, before work can take the evening.",
                 "Steel your body and overcome any obstacle.");
 
+        // A practice before the open fall charged the Fighter's skill, and one yesterday the Bard's,
+        // so a visitor can try a skill at once. The Sorcerer's waits for the Monastery.
+        pastPractice(demo.getId(), today.minusDays(5));
+        pastPractice(mate.getId(), today.minusDays(1));
+
         pastQuest(demo.getId(), "Assemble the new bookshelf", Difficulty.HARD, Set.of(Stat.STR, Stat.DEX), today.minusDays(7));
         pastQuest(demo.getId(), "Book a dentist appointment", Difficulty.MEDIUM, Set.of(Stat.CHA), today.minusDays(6));
         pastQuest(demo.getId(), "Run 5 km without stopping", Difficulty.HARD, Set.of(Stat.STR, Stat.TEN), today.minusDays(3));
@@ -223,12 +228,23 @@ class DemoDataLoader implements ApplicationRunner {
                 difficulty.xpFor(stats), difficulty.gold(), 0);
     }
 
+    /** The day's first practice, and the charge it left on the class skill (MonasteryService). */
+    private void pastPractice(long userId, LocalDate day) {
+        long activityId = pastActivity(userId, Completion.practice("Breathing, 1 min", day),
+                List.of(new StatXp(Rewards.PRACTICE_STAT, Rewards.PRACTICE_XP)), 0, 0);
+        jdbc.sql("INSERT INTO skill_charge (activity_id, user_id, created_at) VALUES (:activityId, :userId, :at)")
+                .param("activityId", activityId)
+                .param("userId", userId)
+                .param("at", evening(day))
+                .update();
+    }
+
     /**
      * One thing done on a past day, as ActivityService writes it: the activity, its XP, its
-     * mission Aura and its gold. Without the Dexterity bonus and the raid hit, which belong to
-     * that day's levels and that week's boss.
+     * mission Aura and its gold, if any. Without the Dexterity bonus and the raid hit, which
+     * belong to that day's levels and that week's boss. Returns the activity's id.
      */
-    private void pastActivity(long userId, Completion completion, List<StatXp> xp, int gold, int aura) {
+    private long pastActivity(long userId, Completion completion, List<StatXp> xp, int gold, int aura) {
         OffsetDateTime at = evening(completion.day());
         long activityId = jdbc.sql("""
                 INSERT INTO activity (user_id, kind, title, difficulty, day, client_request_id, created_at,
@@ -253,15 +269,18 @@ class DemoDataLoader implements ApplicationRunner {
         if (aura != 0) {
             xpEvent(userId, "AURA", aura, "MISSION", activityId, at);
         }
-        jdbc.sql("""
-                INSERT INTO gold_event (user_id, amount, source, activity_id, created_at)
-                VALUES (:userId, :amount, 'ACTIVITY', :activityId, :at)
-                """)
-                .param("userId", userId)
-                .param("amount", gold)
-                .param("activityId", activityId)
-                .param("at", at)
-                .update();
+        if (gold != 0) {
+            jdbc.sql("""
+                    INSERT INTO gold_event (user_id, amount, source, activity_id, created_at)
+                    VALUES (:userId, :amount, 'ACTIVITY', :activityId, :at)
+                    """)
+                    .param("userId", userId)
+                    .param("amount", gold)
+                    .param("activityId", activityId)
+                    .param("at", at)
+                    .update();
+        }
+        return activityId;
     }
 
     private void xpEvent(long userId, String stat, int amount, String source, long activityId, OffsetDateTime at) {

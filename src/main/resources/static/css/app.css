@@ -823,13 +823,12 @@ button .chip[data-stat] { cursor: inherit; }
 .raid-status { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ok); }
 .buff { margin: 6px 0 0; font-size: 0.85rem; color: var(--gold); }
 
-/* The class skill under the boss: its button, and the charge filling up beside it. */
+/* The class skill under the boss: its button, and beside it "Charged" or the way to the Monastery. */
 .skill { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; }
 .skill-use { flex: none; }
 .skill[data-ready="true"] .skill-use:enabled { border-color: var(--gold); box-shadow: 0 0 14px rgba(242, 193, 78, 0.35); }
 .skill .charge { font-size: 0.85rem; color: var(--muted); }
 .skill[data-ready="true"] .charge { color: var(--gold); }
-progress.charge { --bar: var(--gold); height: 8px; }
 .hits .row { padding: 8px 12px; font-size: 0.9rem; }
 .hits .row.kill { border-color: var(--gold); box-shadow: 0 0 12px rgba(242, 193, 78, 0.25); }
 .hits small { color: var(--muted); }

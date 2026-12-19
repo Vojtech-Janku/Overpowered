@@ -12,6 +12,7 @@ import io.github.vojtechjanku.overpowered.aurafarm.FlexService;
 import io.github.vojtechjanku.overpowered.habit.HabitService;
 import io.github.vojtechjanku.overpowered.progression.StatusService;
 import io.github.vojtechjanku.overpowered.quest.QuestService;
+import io.github.vojtechjanku.overpowered.skill.SkillService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +45,9 @@ class DemoDataLoaderIntegrationTest {
 
     @Autowired
     StatusService statusService;
+
+    @Autowired
+    SkillService skillService;
 
     @Autowired
     JdbcClient jdbc;
@@ -83,6 +87,17 @@ class DemoDataLoaderIntegrationTest {
         assertThat(status.equipped()).hasSize(1);
         assertThat(status.guild()).isNotNull();
         assertThat(count("SELECT COUNT(*) FROM player_item")).isEqualTo(2);
+    }
+
+    /**
+     * A past day's practice charged the demo Fighter's and the Bard's skills, so a visitor can try
+     * one at once. The Sorcerer didn't practise: his skill shows the way to the Monastery.
+     */
+    @Test
+    void theFighterAndTheBardHaveACharge() {
+        assertThat(skillService.view(idOf("demo")).ready()).isTrue();
+        assertThat(skillService.view(idOf("mate")).ready()).isTrue();
+        assertThat(skillService.view(idOf("dude")).ready()).isFalse();
     }
 
     @Test
