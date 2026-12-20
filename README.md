@@ -57,11 +57,13 @@ lasts 30 days, and with nightly backups.
   nothing checked off or on a failed questline.
 - **Agora and Monastery.** From the third day, gold buys gear for the avatar in the Agora, the
   market. After a fall, a reflection in the Monastery wins some Aura back; skipping it wins nothing.
+  Otherwise, the first breathing or wall-staring of the day there charges the class skill.
 - **Guilds and raids.** Friends join a guild with an invite code and fight a weekly boss whose HP
   grows with the guild.
-- **Class skills.** Each class has one skill against the boss, charged by the Aura the player
-  gains: the Fighter's Devastating Blow and the Sorcerer's Astral Bolt hit harder as their stat
-  levels up, and the Bard's Inspiring Shout makes every guildmate's hit land harder for a day.
+- **Class skills.** Each class has one skill against the boss, charged by the day's first
+  exercise in the Monastery: the Fighter's Devastating Blow and the Sorcerer's Astral Bolt hit
+  harder as their stat levels up, and the Bard's Inspiring Shout makes every guildmate's hit land
+  harder for a day.
 
 ## The engineering
 

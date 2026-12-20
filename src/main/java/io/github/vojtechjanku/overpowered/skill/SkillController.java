@@ -18,13 +18,13 @@ public class SkillController {
         this.service = service;
     }
 
-    /** My class's skill and its charge. */
+    /** My class's skill and whether it is charged. */
     @GetMapping("/api/me/skill")
     public SkillView skill(@AuthenticationPrincipal AppUserPrincipal me) {
         return service.view(me.id());
     }
 
-    /** Uses my skill on my guild's boss. 409 without a guild, a boss to fight or a full charge. */
+    /** Uses my skill on my guild's boss. 409 without a guild, a boss to fight or a charge. */
     @PostMapping("/api/me/skill")
     public SkillResult use(@AuthenticationPrincipal AppUserPrincipal me) {
         return service.use(me.id());

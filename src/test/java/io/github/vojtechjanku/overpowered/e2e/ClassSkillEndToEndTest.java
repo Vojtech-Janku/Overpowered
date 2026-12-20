@@ -3,6 +3,7 @@ package io.github.vojtechjanku.overpowered.e2e;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
@@ -13,8 +14,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The class skill under the boss: disabled until charged, then one use. The Aura that charges it
- * is put in by SQL, as a perfect day in the past, so the test doesn't play for days.
+ * The class skill under the boss: disabled until charged, then one use. The Monastery exercise
+ * that charges it is put in by SQL, as a practice on a past day, so the test doesn't sit through
+ * a minute of breathing.
  */
 class ClassSkillEndToEndTest extends EndToEndTest {
 
@@ -31,12 +33,17 @@ class ClassSkillEndToEndTest extends EndToEndTest {
         page.reload();
         Locator skill = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Use Devastating Blow"));
         assertThat(skill).isDisabled();
+        Locator toCharge = page.locator("#raid")
+                .getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Charge it in the Monastery"));
+        assertThat(toCharge).hasAttribute("href", "/monastery.html");
         assertThat(page.locator("#raid .buff")).hasCount(0);
         assertThat(page.locator("#raid")).not().containsText("null");
 
         charge(username);
         page.reload();
         assertThat(skill).isEnabled();
+        assertThat(page.locator("#raid .skill")).containsText("Charged");
+        assertThat(toCharge).hasCount(0);
         skill.click();
 
         assertThat(toast(page)).containsText("Devastating Blow");
@@ -44,6 +51,24 @@ class ClassSkillEndToEndTest extends EndToEndTest {
         assertThat(page.locator(".boss-stage .skill-effect[data-skill='DEVASTATING_BLOW']")).hasCount(1);
         assertThat(page.locator(".hits .row").first()).containsText("Devastating Blow");
         assertThat(skill).isDisabled();
+        // That charge came from a past day: today's practice can charge it again.
+        assertThat(toCharge).isVisible();
+    }
+
+    /** Today's practice gave the charge just spent: the next one comes tomorrow. */
+    @Test
+    void aChargeSpentTodayComesBackTomorrow() {
+        String username = uniqueUsername("tomorrow");
+        Page page = register(username, "Fighter");
+        foundGuild(page, "Early Birds");
+        goTo(page, "Dungeon");
+        charge(username, LocalDate.now(ZoneId.of("Europe/Prague")));
+        page.reload();
+
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Use Devastating Blow")).click();
+
+        assertThat(page.locator("#raid .skill")).containsText("Charges again tomorrow");
+        assertThat(page.locator("#raid .skill").getByRole(AriaRole.LINK)).hasCount(0);
     }
 
     @Test
@@ -67,13 +92,23 @@ class ClassSkillEndToEndTest extends EndToEndTest {
         assertThat(page.locator(".guild-name")).hasText(name);
     }
 
-    /** 20 Aura on a past day: a full charge. */
+    /** A practice on a past day and the charge it left, as the day's first practice does. */
     private void charge(String username) {
+        charge(username, LocalDate.now().minusDays(30));
+    }
+
+    /** A practice on {@code day}, the player's own day, and the charge it left. */
+    private void charge(String username, LocalDate day) {
         jdbc.sql("""
-                INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
-                SELECT id, 'AURA', 20, 'PERFECT_DAY', :day, now() FROM app_user WHERE username = :username
+                WITH practice AS (
+                    INSERT INTO activity (user_id, kind, title, day, client_request_id, created_at)
+                    SELECT id, 'PRACTICE', 'Breathing, 1 min', :day, gen_random_uuid(), now()
+                    FROM app_user WHERE username = :username
+                    RETURNING id, user_id)
+                INSERT INTO skill_charge (activity_id, user_id, created_at)
+                SELECT id, user_id, now() FROM practice
                 """)
-                .param("day", LocalDate.now().minusDays(30))
+                .param("day", day)
                 .param("username", username)
                 .update();
     }

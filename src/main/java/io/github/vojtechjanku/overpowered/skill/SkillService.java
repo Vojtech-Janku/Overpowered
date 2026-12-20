@@ -2,8 +2,10 @@ package io.github.vojtechjanku.overpowered.skill;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -18,14 +20,15 @@ import io.github.vojtechjanku.overpowered.progression.LevelCurve;
 import io.github.vojtechjanku.overpowered.progression.Reward;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
 import io.github.vojtechjanku.overpowered.progression.Stat;
+import io.github.vojtechjanku.overpowered.user.AppUser;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
 /**
- * Class skills. The charge is never stored: it is the Aura the player gained since their last use,
- * read from the xp_event ledger, so there is no counter to keep in step with it. Each use records
- * the player's total Aura gained at that moment, and the charge is the total now minus that one.
- * Losses don't drain it, and Aura beyond a full charge doesn't carry over to a second use.
+ * Class skills. The day's first exercise in the Monastery charges the skill: that practice writes a
+ * skill_charge row (MonasteryService). The skill is charged when the player's newest charge has no
+ * use spending it, and a use records the charge it spent. So a charge holds one use, and charges
+ * don't pile up: days of practice without a use still give one.
  */
 @Service
 public class SkillService {
@@ -47,24 +50,26 @@ public class SkillService {
         this.clock = clock;
     }
 
-    /** The player's skill: its charge (up to {@code full}) and whether it can be used. */
-    public record SkillView(Skill code, int charge, int full, boolean ready) { }
+    /**
+     * The player's skill and whether it is charged. {@code practicedToday}: the day's practice is
+     * done, so a skill that isn't charged now charges again only tomorrow.
+     */
+    public record SkillView(Skill code, boolean ready, boolean practicedToday) { }
 
     /** A use: the skill as it is afterwards, and what the use paid and dealt. */
     public record SkillResult(SkillView skill, Reward reward) { }
 
     @Transactional(readOnly = true)
     public SkillView view(long userId) {
-        Skill skill = Skill.of(users.findById(userId).orElseThrow().getClassCode());
-        long charge = auraGained(userId) - auraGainedAtLastUse(userId);
-        return new SkillView(skill, (int) Math.min(charge, Rewards.SKILL_CHARGE), Rewards.SKILL_CHARGE,
-                charge >= Rewards.SKILL_CHARGE);
+        AppUser user = users.findById(userId).orElseThrow();
+        return new SkillView(Skill.of(user.getClassCode()), unspentCharge(userId).isPresent(),
+                practicedOn(userId, user.today(clock)));
     }
 
     /**
      * Uses the player's skill on their guild's boss. Under the player lock, so a double tap finds
-     * the charge spent by the first and gets a 409, not a second hit. The use records the player's
-     * total Aura gained, and the next charge counts from there.
+     * the charge spent by the first and gets a 409, not a second hit; a practice takes the same lock
+     * before it writes a charge. The use records the charge it spent.
      */
     @Transactional
     public SkillResult use(long userId) {
@@ -76,15 +81,11 @@ public class SkillService {
         if (raids.activeRaid(guildId).isEmpty()) {
             throw noBoss();
         }
-        // Read once: the check and the record use the same total, so Aura that lands between them
-        // charges the next use instead of slipping past both.
-        long gained = auraGained(userId);
-        if (gained - auraGainedAtLastUse(userId) < Rewards.SKILL_CHARGE) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not charged yet");
-        }
+        long chargeActivityId = unspentCharge(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Not charged yet"));
 
         Instant now = clock.instant();
-        long skillUseId = record(userId, guildId, skill, gained, now);
+        long skillUseId = record(userId, guildId, skill, chargeActivityId, now);
 
         Reward reward = Reward.NOTHING;
         if (skill.scalingStat().isPresent()) {
@@ -103,16 +104,16 @@ public class SkillService {
         return new ResponseStatusException(HttpStatus.CONFLICT, "No boss to fight");
     }
 
-    private long record(long userId, long guildId, Skill skill, long auraGained, Instant now) {
+    private long record(long userId, long guildId, Skill skill, long chargeActivityId, Instant now) {
         return jdbc.sql("""
-                        INSERT INTO skill_use (user_id, guild_id, skill_code, aura_gained, created_at)
-                        VALUES (:userId, :guildId, :skillCode, :auraGained, :now)
+                        INSERT INTO skill_use (user_id, guild_id, skill_code, charge_activity_id, created_at)
+                        VALUES (:userId, :guildId, :skillCode, :chargeActivityId, :now)
                         RETURNING id
                         """)
                 .param("userId", userId)
                 .param("guildId", guildId)
                 .param("skillCode", skill.name())
-                .param("auraGained", auraGained)
+                .param("chargeActivityId", chargeActivityId)
                 .param("now", now.atOffset(ZoneOffset.UTC))
                 .query(Long.class)
                 .single();
@@ -127,23 +128,30 @@ public class SkillService {
         return LevelCurve.of(totalXp).level();
     }
 
-    /** All the Aura the player has ever gained: every positive Aura event, losses left out. */
-    private long auraGained(long userId) {
-        return jdbc.sql("""
-                        SELECT COALESCE(SUM(amount), 0) FROM xp_event
-                        WHERE user_id = :userId AND stat = 'AURA' AND amount > 0
-                        """)
+    /** Whether the player practised in the Monastery on their {@code day}: only that day's first practice charges. */
+    private boolean practicedOn(long userId, LocalDate day) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM activity WHERE user_id = :userId AND kind = 'PRACTICE' AND day = :day)")
                 .param("userId", userId)
-                .query(Long.class)
+                .param("day", day)
+                .query(Boolean.class)
                 .single();
     }
 
-    /** The Aura gained by the time of the last use; 0 before a first use. */
-    private long auraGainedAtLastUse(long userId) {
-        return jdbc.sql("SELECT aura_gained FROM skill_use WHERE user_id = :userId ORDER BY id DESC LIMIT 1")
+    /**
+     * The player's newest charge, if no use has spent it: the practice activity it came from.
+     * Only the newest counts, so an older charge left unspent never gives a second use.
+     */
+    private Optional<Long> unspentCharge(long userId) {
+        return jdbc.sql("""
+                        SELECT newest.activity_id
+                        FROM (SELECT activity_id FROM skill_charge
+                              WHERE user_id = :userId
+                              ORDER BY created_at DESC, activity_id DESC
+                              LIMIT 1) newest
+                        WHERE NOT EXISTS (SELECT 1 FROM skill_use s WHERE s.charge_activity_id = newest.activity_id)
+                        """)
                 .param("userId", userId)
                 .query(Long.class)
-                .optional()
-                .orElse(0L);
+                .optional();
     }
 }

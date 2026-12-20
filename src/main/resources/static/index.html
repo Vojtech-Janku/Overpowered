@@ -149,11 +149,10 @@
         return;
       }
       showReward(result.reward);
-      // XP, gold, Aura and the boss's HP may all have changed: the server is the authority. Aura
-      // gained also charges the skill under the boss.
-      const { damage, aura } = result.reward;
+      // XP, gold, Aura and the boss's HP may all have changed: the server is the authority.
+      const { damage } = result.reward;
       await Promise.allSettled([reload(), refreshHeader(),
-        (damage > 0 || aura) && loadRaid().then((stage) => stage && damage > 0 && bossHit(stage, damage))]);
+        damage > 0 && loadRaid().then((stage) => stage && bossHit(stage, damage))]);
     }
 
     // ---- Quests and questlines ----
@@ -242,8 +241,7 @@
         const result = await api.post(`/api/me/questlines/${line.id}/${action}`);
         if (action === "finish" && !result.reward.aura) toast(t.finishedSameDay);
         else showReward(result.reward);
-        // A finish's Aura charges the skill under the boss.
-        await Promise.allSettled([loadQuests(), refreshHeader(), result.reward.aura > 0 && loadRaid()]);
+        await Promise.allSettled([loadQuests(), refreshHeader()]);
       } catch (error) {
         toast(messageFor(error, t.questlineErrors), "error");
         await loadQuests();
@@ -388,19 +386,22 @@
     }
 
     /**
-     * The player's class skill: a button with the skill's name, usable once the charge is full and
-     * while there is a boss to fight, and the charge filling up with the Aura gained.
+     * The player's class skill: a button with the skill's name, usable when charged and while there
+     * is a boss to fight. Beside it, "Charged"; once today's charge is spent, that the next comes
+     * tomorrow; otherwise the way to the Monastery, where the day's first exercise charges it.
      */
     function skillBlock(skill, raid) {
       const name = copy.skills[skill.code];
-      const charge = t.skillCharge(skill.charge, skill.full);
       return el("div", { className: "skill", dataset: { skill: skill.code, ready: skill.ready } },
         el("button", {
           type: "button", className: "skill-use", ariaLabel: t.useSkill(name),
           disabled: !skill.ready || raid.status !== "ACTIVE",
           onclick: (event) => useSkill(event.currentTarget, skill.code),
         }, name),
-        el("div", { className: "charge" }, bar(skill.charge, skill.full, charge, "charge"), el("small", {}, charge)));
+        el("small", { className: "charge" },
+          skill.ready ? t.skillCharged
+            : skill.practicedToday ? t.skillTomorrow
+            : el("a", { href: "/monastery.html" }, t.skillToCharge)));
     }
 
     /**
