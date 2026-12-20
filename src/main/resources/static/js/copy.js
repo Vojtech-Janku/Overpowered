@@ -224,7 +224,12 @@ export const copy = {
     // Before the first pick the picker is open and the avatar waits; after it, the picker folds away.
     chooseSilhouette: "Choose your silhouette",
     changeSilhouette: "Change silhouette",
-    silhouetteLabel: (n) => `Silhouette ${n}`,
+    // Each class's four silhouettes, in order; the n-th is /img/silhouettes/<class>-<n>.svg.
+    poses: {
+      FIGHTER: ["Ready stance", "Arms crossed", "Hand on the hip", "Mid-stride"],
+      SORCERER: ["Casting", "Hands in the sleeves", "Reading", "Hooded"],
+      BARD: ["Arms open", "A bow", "Leaning", "A dance step"],
+    },
     stats: "Stats",
     level: (n) => `Lv ${n}`,
     xp: (into, next) => `${into} / ${next} XP`,

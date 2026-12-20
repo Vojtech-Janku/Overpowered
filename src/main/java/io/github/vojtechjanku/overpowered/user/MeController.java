@@ -26,7 +26,7 @@ class MeController {
         return users.findById(me.id()).map(MeResponse::of).orElseThrow();
     }
 
-    /** Picks one of the placeholder silhouettes, until a real avatar exists. */
+    /** Picks one of the class's four silhouettes, until a real avatar exists. */
     @PatchMapping("/api/me/silhouette")
     SilhouetteResponse silhouette(@Valid @RequestBody SilhouetteRequest request,
                                   @AuthenticationPrincipal AppUserPrincipal me) {
@@ -42,7 +42,7 @@ class MeController {
         }
     }
 
-    record SilhouetteRequest(@NotNull @Min(1) @Max(8) Integer silhouette) { }
+    record SilhouetteRequest(@NotNull @Min(1) @Max(4) Integer silhouette) { }
 
     record SilhouetteResponse(int silhouette) { }
 }
