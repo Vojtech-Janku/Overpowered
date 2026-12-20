@@ -548,7 +548,16 @@ button.task:hover .check { border-color: var(--accent); }
 .quick.with-days .add, .quick.with-days .buttons { margin-left: auto; }
 .quick [hidden] { display: none !important; }
 .quick .how-often { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.quick .how-often .seg span { white-space: nowrap; padding-inline: 7px; }
+/* One line while it fits; on a narrow phone in a wide font the words wrap inside their segments
+   instead of running off the screen, and the segments keep one height. */
+.quick .how-often .seg label { display: flex; }
+.quick .how-often .seg span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-inline: 7px;
+}
 .quick .goal-times input { width: 4.5em; padding: 7px 9px; }
 .meta .goal-met { color: var(--accent); font-weight: 650; }
 .quick .day-picker { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }

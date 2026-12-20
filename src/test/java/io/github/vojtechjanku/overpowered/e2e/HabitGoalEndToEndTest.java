@@ -1,6 +1,7 @@
 package io.github.vojtechjanku.overpowered.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
@@ -59,6 +60,26 @@ class HabitGoalEndToEndTest extends EndToEndTest {
         times.fill("20");
         form.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("Times a week")).check();
         assertThat(times).hasValue("7");
+    }
+
+    /**
+     * The "How often" choice stays inside a 375px phone even in a wide font, as on a phone or a
+     * Linux machine without the narrow system font the page asks for first.
+     */
+    @Test
+    void theHowOftenChoiceFitsAPhoneInAWideFont() {
+        Page page = register(uniqueUsername("narrow"), "Bard");
+        page.setViewportSize(375, 800);
+        page.addStyleTag(new Page.AddStyleTagOptions()
+                .setContent("body, body * { font-family: 'DejaVu Sans', Verdana, sans-serif !important; }"));
+        page.locator("#all-habits > summary").click();
+        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));
+        Locator month = form.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("Times a month"));
+
+        var formBox = form.boundingBox();
+        var monthBox = month.boundingBox();
+        assertThat(monthBox.x + monthBox.width).isLessThanOrEqualTo(formBox.x + formBox.width);
+        assertThat(((Number) page.evaluate("document.documentElement.scrollWidth")).intValue()).isLessThanOrEqualTo(375);
     }
 
     private static void addGoalHabit(Page page, String title, String times) {
