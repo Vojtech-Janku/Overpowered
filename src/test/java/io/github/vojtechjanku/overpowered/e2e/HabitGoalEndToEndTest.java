@@ -27,7 +27,7 @@ class HabitGoalEndToEndTest extends EndToEndTest {
 
         button(habitRow, "Edit Cello").click();
         Locator edit = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("Edit Cello"));
-        assertThat(edit.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("Times a week"))).isChecked();
+        assertThat(howOften(edit)).hasValue("WEEK");
         assertThat(edit.getByRole(AriaRole.SPINBUTTON, new Locator.GetByRoleOptions().setName("Times")))
                 .hasValue("3");
     }
@@ -52,33 +52,35 @@ class HabitGoalEndToEndTest extends EndToEndTest {
         Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));
         Locator times = form.getByRole(AriaRole.SPINBUTTON, new Locator.GetByRoleOptions().setName("Times"));
 
-        form.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("Times a week")).check();
+        howOften(form).selectOption("Times a week");
         times.fill("5");
-        form.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("Times a month")).check();
+        howOften(form).selectOption("Times a month");
         assertThat(times).hasValue("5");
 
         times.fill("20");
-        form.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("Times a week")).check();
+        howOften(form).selectOption("Times a week");
         assertThat(times).hasValue("7");
     }
 
     /**
-     * The "How often" choice stays inside a 375px phone even in a wide font, as on a phone or a
-     * Linux machine without the narrow system font the page asks for first.
+     * "How often" is one menu that starts on the days, and it stays inside a 375px phone even in a
+     * wide font, as on a phone or a Linux machine without the narrow font the page asks for first.
      */
     @Test
-    void theHowOftenChoiceFitsAPhoneInAWideFont() {
+    void howOftenIsOneMenuThatStartsOnTheDaysAndFitsAPhone() {
         Page page = register(uniqueUsername("narrow"), "Bard");
         page.setViewportSize(375, 800);
         page.addStyleTag(new Page.AddStyleTagOptions()
                 .setContent("body, body * { font-family: 'DejaVu Sans', Verdana, sans-serif !important; }"));
         page.locator("#all-habits > summary").click();
         Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));
-        Locator month = form.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("Times a month"));
+        Locator menu = howOften(form);
 
+        assertThat(menu).hasValue("DAYS");
+        assertThat(menu.locator("option")).hasText(new String[] {"On these days", "Times a week", "Times a month"});
         var formBox = form.boundingBox();
-        var monthBox = month.boundingBox();
-        assertThat(monthBox.x + monthBox.width).isLessThanOrEqualTo(formBox.x + formBox.width);
+        var menuBox = menu.boundingBox();
+        assertThat(menuBox.x + menuBox.width).isLessThanOrEqualTo(formBox.x + formBox.width);
         assertThat(((Number) page.evaluate("document.documentElement.scrollWidth")).intValue()).isLessThanOrEqualTo(375);
     }
 
@@ -86,9 +88,13 @@ class HabitGoalEndToEndTest extends EndToEndTest {
         page.locator("#all-habits > summary").click();
         Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));
         form.getByRole(AriaRole.TEXTBOX).fill(title);
-        form.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("Times a week")).check();
+        howOften(form).selectOption("Times a week");
         form.getByRole(AriaRole.SPINBUTTON, new Locator.GetByRoleOptions().setName("Times")).fill(times);
         button(form, "Add habit").click();
+    }
+
+    private static Locator howOften(Locator form) {
+        return form.getByRole(AriaRole.COMBOBOX, new Locator.GetByRoleOptions().setName("How often"));
     }
 
     private static Locator button(Locator scope, String name) {

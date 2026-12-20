@@ -548,15 +548,16 @@ button.task:hover .check { border-color: var(--accent); }
 .quick.with-days .add, .quick.with-days .buttons { margin-left: auto; }
 .quick [hidden] { display: none !important; }
 .quick .how-often { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-/* One line while it fits; on a narrow phone in a wide font the words wrap inside their segments
-   instead of running off the screen, and the segments keep one height. */
-.quick .how-often .seg label { display: flex; }
-.quick .how-often .seg span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding-inline: 7px;
+/* "How often" is one menu that shows its choice; the chevron says it opens. */
+.quick .how-often select {
+  width: auto;
+  padding: 7px 30px 7px 10px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  appearance: none;
+  background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23efe9de' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center / 10px 6px;
+  cursor: pointer;
 }
 .quick .goal-times input { width: 4.5em; padding: 7px 9px; }
 .meta .goal-met { color: var(--accent); font-weight: 650; }

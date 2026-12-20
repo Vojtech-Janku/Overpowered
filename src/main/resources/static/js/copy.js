@@ -60,7 +60,7 @@ export const copy = {
     none: "Pick at least one day.",
   },
   goals: {
-    legend: "How often",
+    label: "How often",
     days: "On these days",
     WEEK: "Times a week",
     MONTH: "Times a month",
