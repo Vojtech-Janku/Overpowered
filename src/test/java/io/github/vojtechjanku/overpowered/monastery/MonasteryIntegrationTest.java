@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * The Monastery: a fall can be atoned for with a reflection within a week, once, or skipped for
- * nothing, and the first practice of the day pays a little Tenacity.
+ * nothing, and the first practice of the day pays a little Aura.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -66,7 +66,8 @@ class MonasteryIntegrationTest {
                 .andExpect(jsonPath("$.fallenDay").doesNotExist())
                 .andExpect(jsonPath("$.auraBack").value(3))
                 .andExpect(jsonPath("$.practiceDoneToday").value(false))
-                .andExpect(jsonPath("$.practiceXp").value(5))
+                .andExpect(jsonPath("$.practiceAura").value(1))
+                .andExpect(jsonPath("$.practiceXp").doesNotExist())
                 .andExpect(jsonPath("$.reflections.length()").value(0));
     }
 
@@ -222,24 +223,42 @@ class MonasteryIntegrationTest {
     }
 
     @Test
-    void theFirstPracticeOfTheDayPaysTenacityAndTheRestNothing() throws Exception {
+    void theFirstPracticeOfTheDayPaysOneAuraAndTheRestNothing() throws Exception {
         var player = players.register("BARD");
+        long auraBefore = players.totalXp(player, "AURA");
 
         practice(player, "BREATHING", 5)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paid").value(true))
-                .andExpect(jsonPath("$.reward.xp[0].stat").value("TEN"))
-                .andExpect(jsonPath("$.reward.xp[0].amount").value(5))
+                .andExpect(jsonPath("$.reward.aura").value(1))
+                .andExpect(jsonPath("$.reward.xp.length()").value(0))
+                .andExpect(jsonPath("$.reward.damage").value(0))
                 .andExpect(jsonPath("$.reward.gold").value(0));
-        practice(player, "WALL", 20)
+        practice(player, "WALL", 10)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paid").value(false))
+                .andExpect(jsonPath("$.reward.aura").value(0))
                 .andExpect(jsonPath("$.reward.xp.length()").value(0));
 
-        assertThat(players.totalXp(player, "TEN")).isEqualTo(5);
+        assertThat(players.totalXp(player, "TEN")).isZero();
+        assertThat(players.totalXp(player, "AURA")).isEqualTo(auraBefore + 1);
         assertThat(players.gold(player)).isZero();
         mvc.perform(get("/api/monastery").session(player.session()))
                 .andExpect(jsonPath("$.practiceDoneToday").value(true));
+    }
+
+    @Test
+    void aPracticeDoesNotHitTheBoss() throws Exception {
+        var player = players.register("FIGHTER");
+        players.newGuild(player);
+
+        practice(player, "BREATHING", 1).andExpect(status().isOk()).andExpect(jsonPath("$.paid").value(true));
+
+        long hits = jdbc.sql("SELECT COUNT(*) FROM raid_hit WHERE user_id = :userId")
+                .param("userId", player.id())
+                .query(Long.class)
+                .single();
+        assertThat(hits).isZero();
     }
 
     @Test

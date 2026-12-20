@@ -60,7 +60,7 @@ public class MonasteryService {
         }
     }
 
-    public record MonasteryView(LocalDate fallenDay, int auraBack, boolean practiceDoneToday, int practiceXp,
+    public record MonasteryView(LocalDate fallenDay, int auraBack, boolean practiceDoneToday, int practiceAura,
                                 List<ReflectionView> reflections) { }
 
     /** {@code lesson} answers what happened and what the player takes from it; {@code reminder}, why they started. */
@@ -86,7 +86,7 @@ public class MonasteryService {
                 .query(ReflectionView.class)
                 .list();
         return new MonasteryView(fallenDay(userId, today).orElse(null), Rewards.REFLECTION_AURA,
-                practiceDoneOn(userId, today), Rewards.PRACTICE_XP, reflections);
+                practiceDoneOn(userId, today), Rewards.PRACTICE_AURA, reflections);
     }
 
     /**
@@ -165,7 +165,7 @@ public class MonasteryService {
 
     /**
      * A practice: breathing, or staring into a wall. Only the first of the player's day is recorded,
-     * pays and charges the class skill; the activity service recognises every later one as a repeat
+     * pays a little Aura and charges the class skill; the activity service recognises every later one as a repeat
      * of it.
      */
     @Transactional

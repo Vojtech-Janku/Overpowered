@@ -331,7 +331,7 @@ export const copy = {
     wallIntro: "Stop. Do nothing, and let yourself be bored. That is where new ideas come from.",
     duration: "Duration",
     minutes: (n) => `${n} min`,
-    practiceFirst: (xp) => `The first practice of the day trains Tenacity (+${xp} TEN) and charges your class skill.`,
+    practiceFirst: (aura) => `The first practice of the day brings +${aura} Aura and charges your class skill.`,
     practiceDone: "Today's practice is already counted. You may still practise.",
     finished: "Finished.",
     past: "Past reflections",

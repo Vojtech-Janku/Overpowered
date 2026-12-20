@@ -75,7 +75,7 @@ public class ActivityService {
         }
 
         public static Completion practice(String title, LocalDate day) {
-            return new Completion(ActivityKind.PRACTICE, title, null, Set.of(Rewards.PRACTICE_STAT), day,
+            return new Completion(ActivityKind.PRACTICE, title, null, Set.of(), day,
                     "practice:" + day, null, null);
         }
 
@@ -129,8 +129,8 @@ public class ActivityService {
             statXp += xp.amount();
         }
         if (pay.aura() != 0) {
-            // Only today's mission pays Aura; the source says so in the ledger.
-            xpEvents.save(new XpEvent(userId, "AURA", pay.aura(), "MISSION", saved.getId(), now));
+            // Only today's mission and the day's first practice pay Aura; the source names which.
+            xpEvents.save(new XpEvent(userId, "AURA", pay.aura(), completion.kind().name(), saved.getId(), now));
         }
         if (pay.gold() > 0) {
             dropGold(userId, saved.getId(), pay.gold(), now);
@@ -156,7 +156,7 @@ public class ActivityService {
                     : Pay.NOTHING;
             case MISSION -> new Pay(List.of(new StatXp(completion.stats().iterator().next(), Rewards.MISSION_XP)),
                     Rewards.MISSION_GOLD + dexBonus, Rewards.MISSION_AURA);
-            case PRACTICE -> new Pay(List.of(new StatXp(Rewards.PRACTICE_STAT, Rewards.PRACTICE_XP)), 0, 0);
+            case PRACTICE -> new Pay(List.of(), 0, Rewards.PRACTICE_AURA);
             case LOG -> throw new IllegalArgumentException("LOG activities are history only");
         };
     }
