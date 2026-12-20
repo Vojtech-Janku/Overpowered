@@ -161,7 +161,7 @@ class MonasteryEndToEndTest extends EndToEndTest {
 
     /** A new player's avatar appears once a silhouette is picked, on the first Aura Farm visit. */
     private static void pickFirstSilhouette(Page page) {
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Silhouette 1")).click();
+        page.locator("#silhouettes").getByRole(AriaRole.BUTTON).first().click();
         assertThat(page.locator(".avatar")).isVisible();
     }
 }

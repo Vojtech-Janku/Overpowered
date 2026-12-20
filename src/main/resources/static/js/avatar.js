@@ -1,5 +1,5 @@
-// The avatar on the Aura Farm: a placeholder silhouette until a real avatar is generated, the
-// class's aura around it, and the gilded cracks over its armour.
+// The avatar on the Aura Farm: one of the class's four silhouettes until a real avatar is
+// generated, the class's aura around it, and the gilded cracks over its armour.
 //
 // Spec, Aura: "Aura shows directly on your avatar: brighter flames around a Fighter, more
 // rotating magic circles around a Sorcerer, cool illusions around a Bard." The effect is
@@ -19,20 +19,35 @@ export function auraPower(aura) {
   return Math.min(1, Math.log10(1 + Math.max(0, aura)) / 3);
 }
 
+/** The file of a class's {@code n}-th silhouette, 1 to 4. */
+export function silhouetteSrc(classCode, n) {
+  return `/img/silhouettes/${classCode.toLowerCase()}-${n}.svg`;
+}
+
 /**
- * Where the armour is on each silhouette, in the 200 x 300 viewBox the silhouette SVGs share.
- * The cracks are drawn inside this box, then clipped to the figure's outline.
+ * Where the chest and belly are on each silhouette, in the 200 x 300 viewBox the silhouette SVGs
+ * share, measured from the figure's own shoulders and hips. The cracks are drawn inside this box,
+ * then clipped to the figure's outline.
  */
 const TORSO = {
-  1: { x: 78, y: 76, w: 44, h: 72 },
-  2: { x: 76, y: 76, w: 48, h: 72 },
-  3: { x: 76, y: 72, w: 48, h: 98 },
-  4: { x: 72, y: 80, w: 56, h: 100 },
-  5: { x: 80, y: 76, w: 44, h: 72 },
-  6: { x: 64, y: 80, w: 72, h: 76 },
-  7: { x: 87, y: 70, w: 26, h: 76 },
-  8: { x: 78, y: 130, w: 40, h: 62 },
+  "fighter-1": { x: 84, y: 86, w: 32, h: 54 },
+  "fighter-2": { x: 84, y: 81, w: 32, h: 55 },
+  "fighter-3": { x: 84, y: 79, w: 32, h: 55 },
+  "fighter-4": { x: 88, y: 85, w: 23, h: 53 },
+  "sorcerer-1": { x: 86, y: 78, w: 27, h: 55 },
+  "sorcerer-2": { x: 87, y: 82, w: 27, h: 54 },
+  "sorcerer-3": { x: 87, y: 81, w: 27, h: 54 },
+  "sorcerer-4": { x: 87, y: 81, w: 27, h: 54 },
+  "bard-1": { x: 86, y: 82, w: 28, h: 54 },
+  "bard-2": { x: 44, y: 98, w: 20, h: 41 },
+  "bard-3": { x: 107, y: 86, w: 28, h: 53 },
+  "bard-4": { x: 81, y: 82, w: 28, h: 54 },
 };
+
+/** A number for a class's silhouette, so each of the twelve gets its own cracks and its own aura. */
+function seedOf(classCode, n) {
+  return ["FIGHTER", "SORCERER", "BARD"].indexOf(classCode) * 4 + n;
+}
 
 /** Drawn at most; the caption still says the real number. */
 const MAX_CRACKS = 12;
@@ -69,17 +84,17 @@ function crackPath(box, rand) {
   return `${line(points)} ${line(branch)}`;
 }
 
-function cracksLayer(silhouette, cracks, gilded) {
-  const box = TORSO[silhouette] ?? TORSO[1];
+function cracksLayer(classCode, silhouette, cracks, gilded) {
+  const box = TORSO[`${classCode.toLowerCase()}-${silhouette}`] ?? TORSO["fighter-1"];
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 200 300");
   svg.setAttribute("class", "cracks");
   // Clipped to the figure, so a crack never runs off into the air.
-  svg.style.setProperty("--shape", `url("/img/silhouettes/${silhouette}.svg")`);
+  svg.style.setProperty("--shape", `url("${silhouetteSrc(classCode, silhouette)}")`);
   const shown = Math.min(cracks, MAX_CRACKS);
   for (let i = 0; i < shown; i++) {
     const path = document.createElementNS(SVG, "path");
-    path.setAttribute("d", crackPath(box, seeded(silhouette * 1000 + i * 7919 + 1)));
+    path.setAttribute("d", crackPath(box, seeded(seedOf(classCode, silhouette) * 1000 + i * 7919 + 1)));
     path.setAttribute("class", i < gilded ? "crack gilded" : "crack");
     svg.append(path);
   }
@@ -97,8 +112,8 @@ const between = (rand, lo, hi) => Math.round((lo + rand() * (hi - lo)) * 100) / 
  * warm glow at the outline; the first Aura lights small flames, and more Aura makes them larger
  * and brighter, adds layers, embers, and a thin veil of fire over the body itself.
  */
-function envelope(power, silhouette, rand) {
-  const shape = `--shape:url("/img/silhouettes/${silhouette}.svg")`;
+function envelope(power, src, rand) {
+  const shape = `--shape:url("${src}")`;
   const layer = ({ grow, ky, color, blur, opacity, tile, speed }) => el("div", {
     className: "cloak-wrap",
     style: `--b:${blur.toFixed(1)}px;--o:${opacity.toFixed(2)}`,
@@ -194,7 +209,7 @@ function circles(power) {
  * illusions barely leaves the body; with Aura they grow clearer, drift further out and multiply,
  * and the prisms appear.
  */
-function illusions(power, silhouette, rand) {
+function illusions(power, src, rand) {
   const count = 1 + Math.floor(power * 2.5);
   const layer = el("div", { className: "illusions" });
   for (let i = 1; i <= count; i++) {
@@ -203,7 +218,7 @@ function illusions(power, silhouette, rand) {
       layer.append(el("div", {
         className: "illusion",
         dataset: { side },
-        style: `--shape:url("/img/silhouettes/${silhouette}.svg");--off:${(side * off).toFixed(1)}%;` +
+        style: `--shape:url("${src}");--off:${(side * off).toFixed(1)}%;` +
           `--o:${(0.5 / i).toFixed(2)};--d:${between(rand, -6, 0)}s;--s:${between(rand, 5, 8)}s`,
       }));
     }
@@ -225,14 +240,15 @@ function illusions(power, silhouette, rand) {
  */
 export function avatarStage({ classCode, silhouette, aura, cracks, gilded }, label) {
   const power = auraPower(aura);
-  const rand = seeded(silhouette * 31 + 7);
+  const src = silhouetteSrc(classCode, silhouette);
+  const rand = seeded(seedOf(classCode, silhouette) * 31 + 7);
   const effect = classCode === "SORCERER" ? circles(power)
-    : classCode === "BARD" ? illusions(power, silhouette, rand)
-    : envelope(power, silhouette, rand);
+    : classCode === "BARD" ? illusions(power, src, rand)
+    : envelope(power, src, rand);
 
   const body = el("div", { className: "body" },
-    el("img", { className: "figure", src: `/img/silhouettes/${silhouette}.svg`, alt: "" }));
-  body.append(cracksLayer(silhouette, cracks, gilded));
+    el("img", { className: "figure", src, alt: "" }));
+  body.append(cracksLayer(classCode, silhouette, cracks, gilded));
 
   return el("div", {
     className: "avatar",

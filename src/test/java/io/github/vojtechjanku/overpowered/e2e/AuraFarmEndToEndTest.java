@@ -16,30 +16,35 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         Page page = register(uniqueUsername("farm"), "Bard");
         goTo(page, "Aura Farm");
 
-        // A new Bard has no silhouette yet: the picker is open and the avatar waits for it.
+        // A new Bard has no silhouette yet: the picker is open, with the Bard's four poses, and the
+        // avatar waits for it.
         Locator avatar = page.locator(".avatar");
         Locator pickerTitle = page.locator("#silhouette-title");
-        Locator fourth = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Silhouette 4"));
+        Locator poses = page.locator("#silhouettes").getByRole(AriaRole.BUTTON);
+        Locator bow = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("A bow"));
         assertThat(pickerTitle).hasText("Choose your silhouette");
-        assertThat(fourth).isVisible();
+        assertThat(poses).hasCount(4);
+        for (int i = 0; i < 4; i++) {
+            assertThat(poses.nth(i)).hasAccessibleName(new String[] {"Arms open", "A bow", "Leaning", "A dance step"}[i]);
+        }
         assertThat(avatar).hasCount(0);
         assertThat(page.locator("[data-aura]")).hasText("0");
 
         // The pick shows the avatar, with the Bard's aura, and folds the picker away.
-        fourth.click();
+        bow.click();
         assertThat(avatar).hasAttribute("data-class", "BARD");
-        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/4.svg");
+        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/bard-2.svg");
         assertThat(pickerTitle).hasText("Change silhouette");
-        assertThat(fourth).isHidden();
+        assertThat(bow).isHidden();
 
         // It stays, folded away, and can be changed later.
         page.reload();
-        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/4.svg");
-        assertThat(fourth).isHidden();
+        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/bard-2.svg");
+        assertThat(bow).isHidden();
         pickerTitle.click();
-        assertThat(fourth).hasAttribute("aria-pressed", "true");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Silhouette 2")).click();
-        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/2.svg");
+        assertThat(bow).hasAttribute("aria-pressed", "true");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Leaning")).click();
+        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/bard-3.svg");
 
         page.getByLabel("What achievement do you want to share?").fill("Drew the view from my window.");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Flex").setExact(true)).click();
@@ -49,6 +54,21 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         assertThat(newest).containsText("Drew the view from my window.");
         assertThat(newest).containsText("+2 Aura");
         assertThat(page.locator("[data-aura]")).hasText("2");
+    }
+
+    /** Each class has its own four poses; a Fighter sees the Fighter's. */
+    @Test
+    void aFighterIsOfferedFighterPoses() {
+        Page page = register(uniqueUsername("poses"), "Fighter");
+        goTo(page, "Aura Farm");
+
+        Locator poses = page.locator("#silhouettes").getByRole(AriaRole.BUTTON);
+        String[] names = {"Ready stance", "Arms crossed", "Hand on the hip", "Mid-stride"};
+        assertThat(poses).hasCount(4);
+        for (int i = 0; i < 4; i++) {
+            assertThat(poses.nth(i)).hasAccessibleName(names[i]);
+            assertThat(poses.nth(i).locator("img")).hasAttribute("src", "/img/silhouettes/fighter-%d.svg".formatted(i + 1));
+        }
     }
 
     /** The stat list explains nothing by itself; the "?" in the Stats panel shows all five. */

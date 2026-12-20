@@ -43,8 +43,8 @@ public class AppUser {
     private String classCode;
 
     /**
-     * Which placeholder silhouette the avatar uses, 1 to 8 (V10). Null until the player picks one
-     * on the first visit to the Aura Farm (V14).
+     * Which of the class's four silhouettes the avatar uses, 1 to 4 (V25). Null until the player
+     * picks one on the first visit to the Aura Farm (V14), and again after V25 replaced the old eight.
      */
     @Column
     private Short silhouette;
