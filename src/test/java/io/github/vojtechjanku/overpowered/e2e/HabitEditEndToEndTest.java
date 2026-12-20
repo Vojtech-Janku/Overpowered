@@ -89,6 +89,24 @@ class HabitEditEndToEndTest extends EndToEndTest {
         return page.locator("#habits").getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Delete " + habit));
     }
 
+    /** Escape in the stats box closes the box; the edit under it stays, with what was typed. */
+    @Test
+    void escapeInTheStatsBoxKeepsTheEdit() {
+        Page page = register(uniqueUsername("editq"), "Bard");
+        page.locator("#all-habits > summary").click();
+        editButton(page, "Write a poem").click();
+        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("Edit Write a poem"));
+        form.getByRole(AriaRole.TEXTBOX).fill("Write a sonnet");
+        form.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean")).click();
+        Locator box = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("What the stats mean"));
+        assertThat(box).isVisible();
+
+        page.keyboard().press("Escape");
+
+        assertThat(box).isHidden();
+        assertThat(form.getByRole(AriaRole.TEXTBOX)).hasValue("Write a sonnet");
+    }
+
     private static Locator editButton(Page page, String habit) {
         return page.locator("#habits").getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Edit " + habit));
     }

@@ -37,7 +37,7 @@ export const copy = {
   },
   // The stat codes as the player sees them. Full names come from GET /api/me/status.
   statLegend: "Stats",
-  // What each stat stands for, shown when a stat is hovered or tapped. From the design document.
+  // What each stat stands for, shown in the stats box behind the "?". From the design document.
   statInfo: {
     STR: { name: "Strength", text: "Physical strength and body ability: to do, not to be." },
     INT: { name: "Intelligence", text: "Analysing and solving problems. The rational. Brain muscles." },
@@ -45,6 +45,8 @@ export const copy = {
     DEX: { name: "Dexterity", text: "Refined, precise acts, creation and craftsmanship, art." },
     TEN: { name: "Tenacity", text: "The physical and mental ability to overcome hardship: constitution and willpower in one." },
   },
+  // The "?" by a stat list or picker, and the box it opens.
+  statHelp: { button: "What the stats mean", title: "What the stats mean" },
   days: {
     legend: "Days",
     short: { MONDAY: "Mo", TUESDAY: "Tu", WEDNESDAY: "We", THURSDAY: "Th", FRIDAY: "Fr", SATURDAY: "Sa", SUNDAY: "Su" },
@@ -58,7 +60,7 @@ export const copy = {
     none: "Pick at least one day.",
   },
   goals: {
-    legend: "How often",
+    label: "How often",
     days: "On these days",
     WEEK: "Times a week",
     MONTH: "Times a month",
@@ -253,11 +255,7 @@ export const copy = {
     copied: "Copied.",
     copyFailed: "Could not copy. The code is selected, so copy it by hand.",
     members: (n) => `${n} member${n === 1 ? "" : "s"}`,
-    leaderboard: "Leaderboard",
-    rank: "#",
-    player: "Player",
-    playerClass: "Class",
-    aura: "Aura",
+    membersTitle: "Members",
     leave: "Leave guild",
     leaveConfirm: "Leave the guild? Your hits and aura stay yours.",
     createErrors: {

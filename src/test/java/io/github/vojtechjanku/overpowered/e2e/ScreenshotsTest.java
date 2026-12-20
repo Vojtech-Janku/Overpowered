@@ -49,7 +49,7 @@ class ScreenshotsTest extends EndToEndTest {
             save(page, "dungeon");
 
             goTo(page, "Aura Farm");
-            assertThat(page.locator(".board tbody tr")).hasCount(3);
+            assertThat(page.locator(".members li")).hasCount(3);
             assertThat(page.locator(".feed > li").first()).isVisible();
             save(page, "aura-farm");
 

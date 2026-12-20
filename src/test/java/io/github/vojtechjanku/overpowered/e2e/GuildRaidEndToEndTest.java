@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Playing together, end to end: two players form a guild in the Aura Farm with an invite
  * code, one completes a habit in the Dungeon, and the other sees that hit on the guild's boss
- * of the week and both of them on the leaderboard.
+ * of the week and both of them on the member list.
  *
  * <p>Two players need two {@code BrowserContext}s: each has its own cookies, so its own
  * session. Two pages of one context would be one player in two tabs.
@@ -61,12 +61,13 @@ class GuildRaidEndToEndTest extends EndToEndTest {
         double left = ((Number) hpBar.evaluate("bar => bar.value")).doubleValue();
         assertThat(left).isLessThan(max);
 
-        // And the leaderboard in the Aura Farm has both of them.
+        // And the guild's member list in the Aura Farm has both of them, with no Aura ranking.
         goTo(alice, "Aura Farm");
-        Locator board = alice.locator(".board tbody tr");
-        assertThat(board).hasCount(2);
-        assertThat(board.filter(new Locator.FilterOptions().setHasText(aliceName))).hasCount(1);
-        assertThat(board.filter(new Locator.FilterOptions().setHasText(bobName))).hasCount(1);
+        Locator members = alice.locator(".members li");
+        assertThat(members).hasCount(2);
+        assertThat(members.filter(new Locator.FilterOptions().setHasText(aliceName))).hasCount(1);
+        assertThat(members.filter(new Locator.FilterOptions().setHasText(bobName))).hasCount(1);
+        assertThat(alice.locator(".board")).hasCount(0);
     }
 
     /**
