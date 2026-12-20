@@ -231,7 +231,7 @@ class DemoDataLoader implements ApplicationRunner {
     /** The day's first practice, and the charge it left on the class skill (MonasteryService). */
     private void pastPractice(long userId, LocalDate day) {
         long activityId = pastActivity(userId, Completion.practice("Breathing, 1 min", day),
-                List.of(new StatXp(Rewards.PRACTICE_STAT, Rewards.PRACTICE_XP)), 0, 0);
+                List.of(), 0, Rewards.PRACTICE_AURA);
         jdbc.sql("INSERT INTO skill_charge (activity_id, user_id, created_at) VALUES (:activityId, :userId, :at)")
                 .param("activityId", activityId)
                 .param("userId", userId)
@@ -241,7 +241,7 @@ class DemoDataLoader implements ApplicationRunner {
 
     /**
      * One thing done on a past day, as ActivityService writes it: the activity, its XP, its
-     * mission Aura and its gold, if any. Without the Dexterity bonus and the raid hit, which
+     * Aura (a mission's or a practice's) and its gold, if any. Without the Dexterity bonus and the raid hit, which
      * belong to that day's levels and that week's boss. Returns the activity's id.
      */
     private long pastActivity(long userId, Completion completion, List<StatXp> xp, int gold, int aura) {
@@ -267,7 +267,7 @@ class DemoDataLoader implements ApplicationRunner {
             xpEvent(userId, e.stat().name(), e.amount(), "ACTIVITY", activityId, at);
         }
         if (aura != 0) {
-            xpEvent(userId, "AURA", aura, "MISSION", activityId, at);
+            xpEvent(userId, "AURA", aura, completion.kind().name(), activityId, at);
         }
         if (gold != 0) {
             jdbc.sql("""

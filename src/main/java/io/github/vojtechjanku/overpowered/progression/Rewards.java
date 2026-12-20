@@ -65,10 +65,8 @@ public final class Rewards {
     /** Gold dropped by today's mission, before the Dexterity bonus. */
     public static final int MISSION_GOLD = 5;
 
-    /** XP of the first practice (breathing, staring into a wall) of the player's day; later ones pay nothing. */
-    public static final int PRACTICE_XP = 5;
-    /** The stat a practice trains. */
-    public static final Stat PRACTICE_STAT = Stat.TEN;
+    /** Aura of the first practice (breathing, staring into a wall) of the player's day; later ones pay nothing. */
+    public static final int PRACTICE_AURA = 1;
 
     /** Aura won back by the reflection written after a fall, once per fall. */
     public static final int REFLECTION_AURA = 3;

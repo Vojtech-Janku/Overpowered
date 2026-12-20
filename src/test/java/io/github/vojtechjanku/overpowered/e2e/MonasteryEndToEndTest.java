@@ -18,7 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /**
  * The Monastery: after a fall, a reflection wins some Aura back and fills a crack with gold, or
  * the player skips it for nothing; without a fall, breathing and staring into a wall, of which the
- * first of the day trains Tenacity.
+ * first of the day brings a little Aura.
  */
 class MonasteryEndToEndTest extends EndToEndTest {
 
@@ -87,7 +87,7 @@ class MonasteryEndToEndTest extends EndToEndTest {
      * first practice also charges the class skill (ClassSkillIntegrationTest checks the charge).
      */
     @Test
-    void theFirstPracticeOfTheDayTrainsTenacityAndTheNextOneNothing() {
+    void theFirstPracticeOfTheDayBringsAuraAndTheNextOneNothing() {
         Page page = register(uniqueUsername("calm"), "Sorcerer");
         page.clock().install();
         page.navigate(url("/monastery.html"));
@@ -95,13 +95,13 @@ class MonasteryEndToEndTest extends EndToEndTest {
         Locator wallPanel = page.locator("section").filter(new Locator.FilterOptions().setHasText("Stare into a wall"));
         Locator wall = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("Stare into a wall"));
         assertThat(breathing.locator(".practice-note"))
-                .hasText("The first practice of the day trains Tenacity (+5 TEN) and charges your class skill.");
+                .hasText("The first practice of the day brings +1 Aura and charges your class skill.");
 
         breathing.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
         page.clock().runFor(1_000);
         assertThat(breathing).containsText("Breathe in");
         page.clock().runFor(60_000);
-        assertThat(breathing.locator(".practice-note")).hasText("Finished. +5 TEN");
+        assertThat(breathing.locator(".practice-note")).hasText("Finished. +1 Aura");
 
         // The wall covers the whole screen, not only the panel it was started from.
         wallPanel.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
@@ -144,7 +144,7 @@ class MonasteryEndToEndTest extends EndToEndTest {
 
         page.clock().runFor(3 * 60_000 + 1_000);
         assertThat(wall).isHidden();
-        assertThat(wallPanel.locator(".practice-note")).hasText("Finished. +5 TEN");
+        assertThat(wallPanel.locator(".practice-note")).hasText("Finished. +1 Aura");
     }
 
     /** A fall is a MISSED_DAY Aura event for that day, as the daily reset writes it. */

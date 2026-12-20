@@ -80,8 +80,8 @@ class DemoDataLoaderIntegrationTest {
         assertThat(status.cracks()).isEqualTo(2);
         assertThat(status.gilded()).isEqualTo(1);
         assertThat(status.fallenDay()).isEqualTo(today.minusDays(4));
-        // 6 perfect days, 2 falls, 7 missions, 1 reflection, 2 paid flexes, 2 kudos.
-        assertThat(status.aura()).isEqualTo(6 * 10 - 2 * 5 + 7 * 3 + 3 + 2 * 2 + 2);
+        // 6 perfect days, 2 falls, 7 missions, 1 reflection, 2 paid flexes, 2 kudos, 1 practice.
+        assertThat(status.aura()).isEqualTo(6 * 10 - 2 * 5 + 7 * 3 + 3 + 2 * 2 + 2 + 1);
         // 13 habits, 7 missions, 3 past quests and the sofa, minus the helmet and the lantern.
         assertThat(status.gold()).isEqualTo(13 * 5 + 7 * 5 + (20 + 10 + 20) + 20 - (80 + 50));
         assertThat(status.equipped()).hasSize(1);
