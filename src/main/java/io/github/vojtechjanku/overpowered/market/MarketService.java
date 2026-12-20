@@ -18,7 +18,8 @@ import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
 /**
  * The market, called the Agora on the pages; the code keeps the plain word.
- * Gear for gold, looks only. Gold is a ledger like XP: the balance is the sum of gold_event, so
+ * Gear for gold, looks only. Five items of each group are for sale; an item no longer sold stays
+ * with the players who bought it. Gold is a ledger like XP: the balance is the sum of gold_event, so
  * every coin can be explained, and a purchase is one more (negative) row.
  */
 @Service
@@ -38,9 +39,12 @@ public class MarketService {
 
     public record MarketView(boolean open, int opensOnDay, int dayNumber, long gold, List<ItemView> items) { }
 
-    /** An item as this player sees it. {@code buff} is a joke, never a number; null for most items. */
+    /**
+     * An item as this player sees it. {@code buff} is a joke, never a number; null for most items.
+     * {@code forSale} is false for an item the Agora no longer sells, which only its owners see.
+     */
     public record ItemView(int id, String slot, String category, String description, String buff, int price,
-                           boolean nod, boolean owned, boolean equipped) { }
+                           boolean nod, boolean owned, boolean equipped, boolean forSale) { }
 
     public record Purchase(long gold, ItemView item) { }
 
@@ -52,10 +56,17 @@ public class MarketService {
 
     private static final String ITEMS = """
             SELECT i.id, i.slot, i.category, i.description, i.buff, i.price, i.nod,
-                   p.user_id IS NOT NULL AS owned, COALESCE(p.equipped, false) AS equipped
+                   p.user_id IS NOT NULL AS owned, COALESCE(p.equipped, false) AS equipped, i.for_sale
             FROM item i
             LEFT JOIN player_item p ON p.item_id = i.id AND p.user_id = :userId
             """;
+
+    /**
+     * The groups cheapest first, so the cheapest item is the first one on the page; a slot's price
+     * is the same for all its items. Ties fall back to the slot order.
+     */
+    private static final String CHEAPEST_FIRST =
+            "MIN(i.price) OVER (PARTITION BY i.slot), " + SLOT_ORDER + ", i.id";
 
     /** The Market opens on the player's third day: the game first, the shopping later. */
     public static boolean isOpen(int dayNumber) {
@@ -67,7 +78,7 @@ public class MarketService {
         int dayNumber = dayNumberOf(users.findById(userId).orElseThrow());
         boolean open = isOpen(dayNumber);
         List<ItemView> items = !open ? List.of()
-                : jdbc.sql(ITEMS + "ORDER BY " + SLOT_ORDER + ", i.id")
+                : jdbc.sql(ITEMS + "WHERE i.for_sale OR p.user_id IS NOT NULL ORDER BY " + CHEAPEST_FIRST)
                         .param("userId", userId)
                         .query(ItemView.class)
                         .list();
@@ -77,8 +88,8 @@ public class MarketService {
     /**
      * Buys an item. Under the player's lock: the balance check and the payment cannot interleave
      * with another purchase, so eight taps on "buy" charge once and gold never goes below zero.
-     * An item already owned comes back with 200 and costs nothing, like any other repeat.
-     * The unique index on (user_id, item_id) of the payments is the backstop.
+     * An item already owned comes back with 200 and costs nothing, like any other repeat, even
+     * one no longer sold; one no longer sold and not owned is a conflict. The unique index on (user_id, item_id) of the payments is the backstop.
      */
     @Transactional
     public Purchase buy(long userId, int itemId) {
@@ -91,6 +102,9 @@ public class MarketService {
         long gold = goldOf(userId);
         if (item.owned()) {
             return new Purchase(gold, item);
+        }
+        if (!item.forSale()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This item is no longer sold");
         }
         if (gold < item.price()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough gold");

@@ -45,7 +45,7 @@
         return;
       }
 
-      // The server sends the items in slot order, so the first appearance orders the groups.
+      // The server sends the groups cheapest first, so the first appearance orders them.
       const slots = new Map();
       for (const item of market.items) {
         if (!slots.has(item.slot)) slots.set(item.slot, []);
@@ -64,10 +64,13 @@
               ? el("p", { className: "empty" }, t.nothingEquipped)
               : el("ul", { className: "items" }, equipped.map((item) => itemRow(item, true))))),
         el("div", { className: "col slots" }, [...slots].map(([slot, items]) => {
+          // An item no longer sold is listed for its owner, but not counted on the header.
+          const forSale = items.filter((item) => item.forSale);
           const details = el("details", { className: "panel slot", open: openSlots.has(slot) },
             el("summary", {},
               el("h2", {}, t.slots[slot] ?? slot),
-              el("small", {}, t.owned(items.filter((item) => item.owned).length, items.length))),
+              el("span", { className: "price" }, t.price(items[0].price)),
+              el("small", {}, t.owned(forSale.filter((item) => item.owned).length, forSale.length))),
             el("ul", { className: "items" }, items.map((item) => itemRow(item))));
           details.addEventListener("toggle", () => {
             if (details.open) openSlots.add(slot);

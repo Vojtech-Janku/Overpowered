@@ -292,7 +292,8 @@ export const copy = {
       GEAR: "Gear",
       EFFECT: "Effects",
     },
-    owned: (owned, total) => `${owned} / ${total} owned`,
+    // On a group's header, next to its price; counts the items for sale.
+    owned: (owned, total) => `owned ${owned} of ${total}`,
     price: (n) => `${n} gold`,
     buy: "Buy",
     buyLabel: (price) => `Buy for ${price} gold`,
