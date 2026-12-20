@@ -2,6 +2,7 @@ package io.github.vojtechjanku.overpowered.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -102,19 +103,48 @@ class MonasteryEndToEndTest extends EndToEndTest {
         page.clock().runFor(60_000);
         assertThat(breathing.locator(".practice-note")).hasText("Finished. +5 TEN");
 
-        // The wall covers the page while it runs; Stop leaves it without counting anything.
+        // The wall covers the whole screen, not only the panel it was started from.
         wallPanel.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
         assertThat(wall).isVisible();
-        // The whole screen, not only the panel it was started from.
         assertEquals(page.viewportSize().width, wall.boundingBox().width, 1);
         assertEquals(page.viewportSize().height, wall.boundingBox().height, 1);
-        wall.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Stop")).click();
-        assertThat(wall).isHidden();
-
-        wallPanel.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
-        page.clock().runFor(5 * 60_000 + 1_000);
+        page.clock().runFor(3 * 60_000 + 1_000);
         assertThat(wall).isHidden();
         assertThat(wallPanel.locator(".practice-note")).hasText("Finished.");
+    }
+
+    /**
+     * Staring into a wall: three, five or ten minutes, a blank wall with no clock, and no way out
+     * until the time is up, by button, Escape or Tab to the page beneath.
+     */
+    @Test
+    void theWallOffersThreeFiveOrTenMinutesAndCannotBeLeft() {
+        Page page = register(uniqueUsername("wall"), "Fighter");
+        page.clock().install();
+        page.navigate(url("/monastery.html"));
+        Locator wallPanel = page.locator("section").filter(new Locator.FilterOptions().setHasText("Stare into a wall"));
+        Locator wall = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("Stare into a wall"));
+
+        assertThat(wallPanel.getByRole(AriaRole.RADIO)).hasCount(3);
+        assertThat(wallPanel.locator("label")).hasText(new String[] {"3 min", "5 min", "10 min"});
+        assertThat(wallPanel.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("3 min"))).isChecked();
+
+        wallPanel.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
+        assertThat(wall).isVisible();
+        assertThat(wall.getByRole(AriaRole.BUTTON)).hasCount(0);
+        assertThat(wall.locator("[role=timer]")).hasCount(0);
+
+        page.keyboard().press("Escape");
+        assertThat(wall).isVisible();
+        for (int i = 0; i < 5; i++) {
+            page.keyboard().press("Tab");
+            assertTrue((Boolean) page.evaluate("!document.activeElement || document.activeElement === document.body"
+                    + " || document.querySelector('.wall').contains(document.activeElement)"));
+        }
+
+        page.clock().runFor(3 * 60_000 + 1_000);
+        assertThat(wall).isHidden();
+        assertThat(wallPanel.locator(".practice-note")).hasText("Finished. +5 TEN");
     }
 
     /** A fall is a MISSED_DAY Aura event for that day, as the daily reset writes it. */
