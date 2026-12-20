@@ -548,7 +548,17 @@ button.task:hover .check { border-color: var(--accent); }
 .quick.with-days .add, .quick.with-days .buttons { margin-left: auto; }
 .quick [hidden] { display: none !important; }
 .quick .how-often { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.quick .how-often .seg span { white-space: nowrap; padding-inline: 7px; }
+/* "How often" is one menu that shows its choice; the chevron says it opens. */
+.quick .how-often select {
+  width: auto;
+  padding: 7px 30px 7px 10px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  appearance: none;
+  background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23efe9de' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center / 10px 6px;
+  cursor: pointer;
+}
 .quick .goal-times input { width: 4.5em; padding: 7px 9px; }
 .meta .goal-met { color: var(--accent); font-weight: 650; }
 .quick .day-picker { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
@@ -664,28 +674,56 @@ button.task:hover .check { border-color: var(--accent); }
   .quick.questline-form .add { margin-left: 0; }
 }
 
-/* ---- What a stat stands for: the bubble (ui.js) ---- */
+/* ---- What the stats mean: the "?" and its box (ui.js) ---- */
 
-.chip[data-stat], .stat[data-stat] { cursor: help; }
-button .chip[data-stat] { cursor: inherit; }
-.stat-tip {
-  position: fixed;
-  z-index: 60;
-  display: grid;
-  gap: 2px;
-  max-width: min(260px, calc(100vw - 16px));
-  padding: 8px 10px;
-  font-size: 0.82rem;
-  line-height: 1.35;
+.stat-help-open {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--line-strong);
+  border-radius: 50%;
+}
+.stat-help-open:hover { color: var(--text); border-color: var(--accent); filter: none; }
+.quick .toggles .stat-help-open { align-self: center; }
+/* A panel's heading with the "?" at its right. */
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.panel-head .panel-title { margin: 0; }
+/* At sign-up the "?" follows the word in the class legend. */
+fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left: 8px; font-size: 0.8rem; vertical-align: middle; }
+/* A modal dialog, centred in the window. On a short screen (a phone on its side) it scrolls. The
+   padding sits on the body, so a tap on the dialog element itself is always outside the box. */
+.stat-help {
+  max-width: min(360px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
   color: var(--text);
   background: #0b0b11;
-  border: 1px solid color-mix(in srgb, var(--chip, var(--line-strong)) 55%, transparent);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-  pointer-events: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
 }
-.stat-tip[hidden] { display: none; }
-.stat-tip strong { color: var(--chip, var(--text)); letter-spacing: 0.04em; }
+.stat-help-body { padding: 14px 16px; }
+.stat-help::backdrop { background: rgba(0, 0, 0, 0.35); }
+.stat-help-title {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.stat-help p { display: grid; gap: 2px; margin: 0 0 10px; font-size: 0.85rem; line-height: 1.4; }
+.stat-help p:last-child { margin-bottom: 0; }
+.stat-help p strong { color: var(--chip, var(--text)); letter-spacing: 0.04em; }
 
 @media (min-width: 560px) {
   .quick { flex-wrap: nowrap; }

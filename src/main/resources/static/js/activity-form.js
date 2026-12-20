@@ -4,7 +4,7 @@
 // ticked and a habit is due every day. Type, press Enter.
 
 import { copy } from "/js/copy.js";
-import { el, messageFor, toast } from "/js/ui.js";
+import { el, messageFor, statHelpButton, toast } from "/js/ui.js";
 
 const DIFFICULTIES = ["EASY", "MEDIUM", "HARD"];
 const WEEK = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
@@ -68,7 +68,8 @@ export function activityForm({ name, label, buttonLabel, buttonText, mainStat, s
     el("legend", { className: "sr-only" }, copy.statLegend),
     stats.map((stat) => el("label", { dataset: { stat: stat.code } },
       el("input", { type: "checkbox", name: `${name}-stat`, value: stat.code, checked: startStats.includes(stat.code) }),
-      el("span", {}, stat.code))));
+      el("span", {}, stat.code))),
+    statHelpButton());
 
   const days = withDays ? dayPicker(name, initial?.days?.length ? initial.days : WEEK) : null;
   const how = withDays ? howOften(name, initial?.goal, days) : null;
@@ -89,7 +90,7 @@ export function activityForm({ name, label, buttonLabel, buttonText, mainStat, s
       if (ticked.length) body.stats = ticked;
       if (withDays) {
         // In week order: the boxes are.
-        const mode = form.querySelector(`input[name="${name}-mode"]:checked`).value;
+        const mode = how.mode.value;
         if (mode === "DAYS") {
           body.days = [...form.querySelectorAll(`input[name="${name}-day"]:checked`)].map((box) => box.value);
           if (!body.days.length) {
@@ -150,16 +151,15 @@ function dayPicker(name, start) {
 }
 
 /**
- * "How often": on these days, or N times a week, or N times a month. Returns the element and
- * the number input; the day picker is hidden while a goal is chosen, the number while days are.
+ * "How often": one menu, on these days or N times a week or N times a month. Returns the element,
+ * the menu and the number input; the day picker is hidden while a goal is chosen, the number while
+ * days are.
  */
 function howOften(name, goal, days) {
   const start = goal?.per ?? "DAYS";
-  const modes = ["DAYS", "WEEK", "MONTH"];
-  const radios = modes.map((code) => el("input", {
-    type: "radio", name: `${name}-mode`, value: code, checked: code === start,
-    onchange: () => show(code),
-  }));
+  const menu = el("select", { name: `${name}-mode`, ariaLabel: copy.goals.label, onchange: () => show(menu.value) },
+    ["DAYS", "WEEK", "MONTH"].map((code) => el("option", { value: code }, copy.goals[code === "DAYS" ? "days" : code])));
+  menu.value = start;
   const times = el("input", { type: "number", name: `${name}-times`, min: 1, inputMode: "numeric", required: true });
   const label = el("label", { className: "goal-times" }, el("span", { className: "sr-only" }, copy.goals.times), times);
   const show = (mode) => {
@@ -175,8 +175,5 @@ function howOften(name, goal, days) {
     times.value = goal?.per === mode ? goal.times : typed >= 1 ? Math.min(typed, limits.max) : limits.start;
   };
   show(start);
-  const element = el("fieldset", { className: "seg" },
-    el("legend", { className: "sr-only" }, copy.goals.legend),
-    modes.map((code, i) => el("label", {}, radios[i], el("span", {}, copy.goals[code === "DAYS" ? "days" : code]))));
-  return { element: el("span", { className: "how-often" }, element, label), times };
+  return { element: el("span", { className: "how-often" }, menu, label), mode: menu, times };
 }

@@ -194,71 +194,40 @@ export function statChips(stats) {
     stats.map((code) => el("span", { className: "chip", dataset: { stat: code } }, code)));
 }
 
-// ---- What a stat stands for ----
+// ---- What the stats mean ----
 //
-// Anything that carries a stat's code in data-stat (a chip, a toggle in a form, a row of the stat
-// list) explains the stat in a small bubble: when the mouse rests on it, when it is tapped or
-// clicked, and when a toggle gets the keyboard's focus. Nothing shows until then. One bubble for
-// the page, moved to whatever asked for it.
+// A "?" by a stat list or a stat picker opens one box with all five stats. Nothing pops up over
+// a stat by itself any more: that got in the way, worst on a phone. The box is a modal dialog, so
+// the page behind it can't be pressed while it is open: the tap that puts it away, anywhere
+// outside it, does nothing else, and Escape closes it without reaching a form underneath. One box
+// per page, shared by every "?" on it.
 
-let statTip = null;
-let statTipFor = null;
+let statHelpBox = null;
 
-function showStatTip(target) {
-  const info = copy.statInfo[target.dataset.stat];
-  if (!info) return;
-  if (!statTip) {
-    statTip = el("div", { className: "stat-tip", role: "tooltip", id: "stat-tip" });
-    document.body.append(statTip);
+/** A "?" button that opens the box explaining every stat. */
+export function statHelpButton() {
+  if (!statHelpBox) {
+    statHelpBox = el("dialog", {
+      className: "stat-help",
+      ariaLabel: copy.statHelp.title,
+      // A tap on the dim around the box lands on the dialog itself; one in the box, on its content.
+      onclick: (event) => {
+        if (event.target === statHelpBox) statHelpBox.close();
+      },
+    },
+    el("div", { className: "stat-help-body" },
+      el("strong", { className: "stat-help-title" }, copy.statHelp.title),
+      Object.entries(copy.statInfo).map(([code, info]) =>
+        el("p", { dataset: { stat: code } }, el("strong", {}, info.name), el("span", {}, info.text)))));
+    document.body.append(statHelpBox);
   }
-  statTipFor = target;
-  statTip.dataset.stat = target.dataset.stat;
-  statTip.replaceChildren(el("strong", {}, info.name), el("span", {}, info.text));
-  statTip.hidden = false;
-  // Above the stat, or under it when there is no room; kept inside the window.
-  const at = target.getBoundingClientRect();
-  const tip = statTip.getBoundingClientRect();
-  const left = Math.min(Math.max(8, at.left + at.width / 2 - tip.width / 2), innerWidth - tip.width - 8);
-  const top = at.top - tip.height - 8 >= 8 ? at.top - tip.height - 8 : at.bottom + 8;
-  statTip.style.left = `${left}px`;
-  statTip.style.top = `${top}px`;
+  return el("button", {
+    type: "button",
+    className: "stat-help-open",
+    ariaLabel: copy.statHelp.button,
+    onclick: () => statHelpBox.showModal(),
+  }, "?");
 }
-
-function hideStatTip() {
-  if (statTip) statTip.hidden = true;
-  statTipFor = null;
-}
-
-const statOf = (event) => event.target instanceof Element ? event.target.closest("[data-stat]:not(.stat-tip)") : null;
-
-document.addEventListener("mouseover", (event) => {
-  const target = statOf(event);
-  if (target && target !== statTipFor) showStatTip(target);
-});
-document.addEventListener("mouseout", (event) => {
-  if (statTipFor && !statTipFor.contains(event.relatedTarget)) hideStatTip();
-});
-document.addEventListener("focusin", (event) => {
-  const target = statOf(event);
-  if (target) showStatTip(target);
-  else hideStatTip();
-});
-// A tap: a finger has no hover. A tap anywhere else puts the bubble away, and so does a tap on
-// a stat inside a button (today's habit): that tap is the button's.
-document.addEventListener("click", (event) => {
-  const target = statOf(event);
-  if (target && !target.closest("button")) showStatTip(target);
-  else hideStatTip();
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") hideStatTip();
-});
-// The page moved under the bubble: it follows its stat, or goes when the stat is gone.
-addEventListener("scroll", () => {
-  if (!statTipFor) return;
-  if (statTipFor.isConnected) showStatTip(statTipFor);
-  else hideStatTip();
-}, { passive: true, capture: true });
 
 /** The difficulty as a small tag. */
 export function difficultyTag(difficulty) {
