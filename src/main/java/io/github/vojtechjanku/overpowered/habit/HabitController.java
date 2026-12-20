@@ -3,6 +3,7 @@ package io.github.vojtechjanku.overpowered.habit;
 import java.time.DayOfWeek;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -77,10 +78,14 @@ public class HabitController {
         return service.todayInstances(me.id());
     }
 
-    @Operation(summary = "Complete one of today's habits")
+    /** One tap of a goal habit, named by the client so a resent tap counts once. Optional. */
+    record TapRequest(UUID tapId) { }
+
+    @Operation(summary = "Complete one of today's habits, or tap a goal habit once more")
     @PostMapping("/api/habits/{instanceId}/complete")
-    public HabitCompletion complete(@PathVariable Long instanceId, @AuthenticationPrincipal AppUserPrincipal me) {
-        return service.complete(me.id(), instanceId);
+    public HabitCompletion complete(@PathVariable Long instanceId, @RequestBody(required = false) TapRequest tap,
+                                    @AuthenticationPrincipal AppUserPrincipal me) {
+        return service.complete(me.id(), instanceId, tap == null ? null : tap.tapId());
     }
 
     record HabitResponse(Long id, String title, Difficulty difficulty, List<Stat> stats, List<DayOfWeek> days,

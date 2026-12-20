@@ -55,12 +55,29 @@ public class ActivityService {
      * {@code day} is the player's local date, worked out once by the caller.
      */
     public record Completion(ActivityKind kind, String title, Difficulty difficulty, Set<Stat> stats,
-                             LocalDate day, String requestKey, Long habitInstanceId, Long questId) {
+                             LocalDate day, String requestKey, Long habitInstanceId, Long questId,
+                             boolean goalTap) {
+
+        /** Every completion but a goal habit's tap. */
+        public Completion(ActivityKind kind, String title, Difficulty difficulty, Set<Stat> stats,
+                          LocalDate day, String requestKey, Long habitInstanceId, Long questId) {
+            this(kind, title, difficulty, stats, day, requestKey, habitInstanceId, questId, false);
+        }
 
         public static Completion habit(long instanceId, String title, Difficulty difficulty,
                                        Collection<Stat> stats, LocalDate day) {
             return new Completion(ActivityKind.HABIT, title, difficulty, Set.copyOf(stats), day,
                     "habit-instance:" + instanceId, instanceId, null);
+        }
+
+        /**
+         * One tap of a goal habit's day. The client names each tap, so a resent tap is the same
+         * completion and every new one is another.
+         */
+        public static Completion goalHabitTap(long instanceId, UUID tapId, String title, Difficulty difficulty,
+                                              Collection<Stat> stats, LocalDate day) {
+            return new Completion(ActivityKind.HABIT, title, difficulty, Set.copyOf(stats), day,
+                    "habit-tap:" + tapId, instanceId, null, true);
         }
 
         public static Completion quest(long questId, String title, Difficulty difficulty,
@@ -121,7 +138,7 @@ public class ActivityService {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         Activity saved = activities.saveAndFlush(new Activity(userId, completion.kind(), completion.title(),
                 completion.difficulty(), completion.day(), requestId, now,
-                completion.habitInstanceId(), completion.questId()));
+                completion.habitInstanceId(), completion.questId(), completion.goalTap()));
 
         int statXp = 0;
         for (StatXp xp : pay.xp()) {

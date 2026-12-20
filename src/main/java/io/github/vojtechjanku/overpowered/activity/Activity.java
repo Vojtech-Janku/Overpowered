@@ -54,6 +54,10 @@ public class Activity {
     @Column
     private Long questId;
 
+    /** One tap of a goal habit: a day's item may have many of these, but only one other activity. */
+    @Column
+    private boolean goalTap;
+
     public Long getId() {
         return id;
     }
@@ -95,7 +99,7 @@ public class Activity {
     }
 
     public Activity(Long userId, ActivityKind kind, String title, Difficulty difficulty, LocalDate day,
-            UUID clientRequestId, Instant createdAt, Long habitInstanceId, Long questId) {
+            UUID clientRequestId, Instant createdAt, Long habitInstanceId, Long questId, boolean goalTap) {
         this.userId = userId;
         this.kind = kind;
         this.title = title;
@@ -105,6 +109,7 @@ public class Activity {
         this.createdAt = createdAt;
         this.habitInstanceId = habitInstanceId;
         this.questId = questId;
+        this.goalTap = goalTap;
     }
 
     protected Activity() {}

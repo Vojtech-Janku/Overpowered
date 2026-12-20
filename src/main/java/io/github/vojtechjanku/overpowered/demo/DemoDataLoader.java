@@ -113,7 +113,7 @@ class DemoDataLoader implements ApplicationRunner {
         guildService.join(mate.getId(), inviteCode);
 
         // Today, through the services: every one of these hits this week's boss.
-        habitService.complete(dude.getId(), habitService.todayInstances(dude.getId()).getFirst().instanceId());
+        habitService.complete(dude.getId(), habitService.todayInstances(dude.getId()).getFirst().instanceId(), null);
         missionService.complete(mate.getId());
         long sofa = questService.create(demo.getId(), "Carry the old sofa to the recycling yard",
                 Difficulty.HARD, Set.of(Stat.STR), null).id();
