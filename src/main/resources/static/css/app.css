@@ -1227,6 +1227,8 @@ details.silhouette-picker[open] > summary { margin-bottom: 8px; }
 
 .slots { display: grid; gap: 12px; }
 .slot summary small { margin-left: auto; color: var(--muted); font-size: 0.8rem; }
+/* The group's price, next to its name: every item of a group costs the same. */
+.slot summary .price { font-size: 0.85rem; color: var(--gold); white-space: nowrap; }
 .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .item {
   display: grid;

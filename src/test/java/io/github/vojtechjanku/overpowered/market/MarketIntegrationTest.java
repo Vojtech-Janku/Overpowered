@@ -8,10 +8,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+
+import com.jayway.jsonpath.JsonPath;
 
 import io.github.vojtechjanku.overpowered.TestPlayers;
 import io.github.vojtechjanku.overpowered.TestPlayers.Player;
@@ -28,8 +32,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * The Market: closed until day 3, paid from the gold ledger, one payment per item however often
- * "buy" is pressed, and one item worn per slot.
+ * The Market: closed until day 3, five items of each group for sale, cheapest group first, paid
+ * from the gold ledger, one payment per item however often "buy" is pressed, and one item worn per
+ * slot. An item no longer sold stays with whoever bought it.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -37,6 +42,9 @@ import org.springframework.test.web.servlet.ResultActions;
 class MarketIntegrationTest {
 
     private static final int REQUESTS = 8;
+
+    /** A weapon the Agora sold once and sells no more. */
+    private static final String ANCHOR = "A ship's anchor on a chain, swung as a weapon.";
 
     @Autowired
     MockMvc mvc;
@@ -77,10 +85,61 @@ class MarketIntegrationTest {
         mvc.perform(get("/api/market").session(player.session()))
                 .andExpect(jsonPath("$.open").value(true))
                 .andExpect(jsonPath("$.dayNumber").value(3))
-                .andExpect(jsonPath("$.items[0].slot").value("WEAPON"))
+                .andExpect(jsonPath("$.items[0].slot").value("GEAR"))
                 .andExpect(jsonPath("$.items[0].owned").value(false))
                 .andExpect(jsonPath("$.items[?(@.buff != null)].description")
                         .value("A helmet with two long curved horns."));
+    }
+
+    @Test
+    void theAgoraSellsFiveOfEachGroupCheapestFirst() throws Exception {
+        var player = openMarket();
+
+        String body = mvc.perform(get("/api/market").session(player.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(35))
+                .andReturn().getResponse().getContentAsString();
+
+        List<Boolean> forSale = JsonPath.read(body, "$.items[*].forSale");
+        assertThat(forSale).hasSize(35).containsOnly(true);
+        Map<String, Integer> groups = new LinkedHashMap<>();
+        for (String slot : JsonPath.<List<String>>read(body, "$.items[*].slot")) {
+            groups.merge(slot, 1, Integer::sum);
+        }
+        assertThat(groups.keySet()).containsExactly("GEAR", "CLOTHES", "HEAD", "SHIELD", "WEAPON", "ARMOUR", "EFFECT");
+        assertThat(groups.values()).containsOnly(5);
+    }
+
+    @Test
+    void anItemNoLongerSoldCannotBeBought() throws Exception {
+        var player = openMarket();
+        earnGold(player, 6);
+
+        buy(player, itemDescribed(ANCHOR)).andExpect(status().isConflict());
+
+        assertThat(players.gold(player)).isEqualTo(120);
+        assertThat(owned(player)).isZero();
+    }
+
+    @Test
+    void anItemBoughtBeforeStaysWithItsOwner() throws Exception {
+        var player = openMarket();
+        earnGold(player, 6);
+        int anchor = itemDescribed(ANCHOR);
+        boughtBeforeItWasRetired(player, anchor);
+
+        mvc.perform(get("/api/market").session(player.session()))
+                .andExpect(jsonPath("$.items.length()").value(36))
+                .andExpect(jsonPath("$.items[?(@.id == " + anchor + ")].owned").value(true))
+                .andExpect(jsonPath("$.items[?(@.id == " + anchor + ")].forSale").value(false));
+        equip(player, anchor).andExpect(status().isOk()).andExpect(jsonPath("$.equipped").value(true));
+        buy(player, anchor).andExpect(status().isOk()).andExpect(jsonPath("$.gold").value(0));
+        assertThat(players.gold(player)).isZero();
+
+        var other = openMarket();
+        mvc.perform(get("/api/market").session(other.session()))
+                .andExpect(jsonPath("$.items.length()").value(35))
+                .andExpect(jsonPath("$.items[?(@.id == " + anchor + ")]").isEmpty());
     }
 
     @Test
@@ -196,12 +255,37 @@ class MarketIntegrationTest {
         }
     }
 
-    /** The n-th item of the GEAR slot, which all cost 50. */
+    /** The n-th item of the GEAR slot for sale; they all cost 50. */
     private int gear(int n) {
-        return jdbc.sql("SELECT id FROM item WHERE slot = 'GEAR' AND price = 50 ORDER BY id OFFSET :n LIMIT 1")
+        return jdbc.sql("SELECT id FROM item WHERE slot = 'GEAR' AND price = 50 AND for_sale ORDER BY id OFFSET :n LIMIT 1")
                 .param("n", n)
                 .query(Integer.class)
                 .single();
+    }
+
+    private int itemDescribed(String description) {
+        return jdbc.sql("SELECT id FROM item WHERE description = :description")
+                .param("description", description)
+                .query(Integer.class)
+                .single();
+    }
+
+    /** The purchase as the Agora wrote it back when the item was still sold: the payment and the item. */
+    private void boughtBeforeItWasRetired(Player player, int itemId) {
+        jdbc.sql("""
+                INSERT INTO gold_event (user_id, amount, source, item_id, created_at)
+                SELECT :userId, -price, 'PURCHASE', id, now() FROM item WHERE id = :itemId
+                """)
+                .param("userId", player.id())
+                .param("itemId", itemId)
+                .update();
+        jdbc.sql("""
+                INSERT INTO player_item (user_id, item_id, slot, bought_at)
+                SELECT :userId, id, slot, now() FROM item WHERE id = :itemId
+                """)
+                .param("userId", player.id())
+                .param("itemId", itemId)
+                .update();
     }
 
     private ResultActions buy(Player player, int itemId) throws Exception {
