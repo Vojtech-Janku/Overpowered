@@ -197,59 +197,50 @@
 
     /**
      * Staring into a wall: stop, do nothing, and let yourself be bored, which leaves room for new
-     * thoughts. While it runs a plain wall covers the page, with only a faint clock and a way out.
+     * thoughts. While it runs a blank wall covers the page: no clock, and no way out until the time
+     * is up. Everything under it is inert, so neither a click nor Tab reaches the page beneath.
      */
     function wallPanel(monastery) {
       const durations = el("fieldset", { className: "durations" },
         el("legend", {}, t.duration),
-        [5, 10, 15, 20].map((minutes, i) => el("label", {},
+        [3, 5, 10].map((minutes, i) => el("label", {},
           el("input", { type: "radio", name: "minutes", value: minutes, checked: i === 0 }),
           el("span", {}, t.minutes(minutes)))));
       const note = practiceNote(monastery);
       const begin = el("button", { type: "button" }, t.begin);
-      const clock = el("p", { className: "wall-clock", role: "timer" });
-      const stop = el("button", { type: "button", className: "ghost" }, t.stop);
       const wall = el("div", {
         className: "wall",
         role: "dialog",
         ariaModal: "true",
         ariaLabel: t.wall,
+        tabIndex: -1,
         hidden: true,
-      }, el("div", { className: "wall-corner" }, clock, stop));
+      });
       // On <body>, not in the panel: the panel's backdrop blur would make a fixed child cover
       // only the panel. A redraw of the page replaces the old wall instead of adding another.
       document.querySelector("body > .wall")?.remove();
       document.body.append(wall);
       const chosen = () => Number(durations.querySelector("input:checked").value);
-      const show = (ms) => {
-        const seconds = Math.ceil(ms / 1000);
-        clock.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-      };
+      const beneath = () => [...document.body.children].filter((child) => child !== wall);
       const close = () => {
         wall.hidden = true;
         document.body.classList.remove("at-the-wall");
+        for (const child of beneath()) child.inert = false;
         begin.focus();
       };
 
       begin.addEventListener("click", () => {
         stopRunning?.();
         const minutes = chosen();
+        for (const child of beneath()) child.inert = true;
         wall.hidden = false;
         document.body.classList.add("at-the-wall");
-        stop.focus();
-        runFor(minutes * 60_000, (elapsed) => show(minutes * 60_000 - elapsed), async () => {
+        wall.focus();
+        runFor(minutes * 60_000, () => {}, async () => {
           close();
           navigator.vibrate?.(200);
           await finishPractice("WALL", minutes, note);
         });
-      });
-      const quit = () => {
-        stopRunning?.();
-        close();
-      };
-      stop.addEventListener("click", quit);
-      wall.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") quit();
       });
 
       return el("section", { className: "panel" },

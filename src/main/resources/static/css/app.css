@@ -1297,8 +1297,8 @@ body[data-place="monastery"] button:not(.link):not(.ghost) { letter-spacing: 0.0
 }
 .durations input:checked + span { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 .durations input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* Staring into a wall: a plain, quiet surface over the whole page, nothing on it but a faint
-   clock and a way out in one corner. A little grain, so it reads as a wall and not a blank screen. */
+/* Staring into a wall: a plain, quiet surface over the whole page with nothing on it, not even a
+   clock. A little grain, so it reads as a wall and not a blank screen. */
 .wall {
   position: fixed;
   inset: 0;
@@ -1309,21 +1309,7 @@ body[data-place="monastery"] button:not(.link):not(.ghost) { letter-spacing: 0.0
     #8c8781;
 }
 .wall[hidden] { display: none; }
-.wall-corner {
-  position: absolute;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.wall-clock {
-  margin: 0;
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-  color: rgba(40, 38, 35, 0.45);
-}
-.wall .ghost { color: rgba(40, 38, 35, 0.7); border-color: rgba(40, 38, 35, 0.3); background: transparent; }
+.wall:focus { outline: none; }
 body.at-the-wall { overflow: hidden; }
 .buttons { display: flex; gap: 8px; justify-content: center; }
 .practice-note { margin: 0 0 12px; font-size: 0.85rem; color: var(--muted); }
