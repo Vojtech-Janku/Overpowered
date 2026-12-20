@@ -95,6 +95,59 @@ class HabitGoalEndToEndTest extends EndToEndTest {
         assertThat(todayRow).containsText("1 of 3 this week");
     }
 
+    /**
+     * Once the list shows the lost tap counted (another habit's tick redrew it), the kept tapId is
+     * stale: the next tap is a new one and counts.
+     */
+    @Test
+    void aLostTapIsNotResentOnceTheListShowsItCounted() {
+        Page page = register(uniqueUsername("stale"), "Bard");
+        page.clock().install();
+        page.navigate(url("/"));
+        addGoalHabit(page, "Cello", "3");
+        Locator todayRow = page.locator("#today li").filter(new Locator.FilterOptions().setHasText("Cello"));
+
+        page.route("**/api/habits/*/complete", (Route route) -> {
+            route.fetch();
+            route.abort();
+        });
+        button(todayRow, "Count Cello (0 today)").click();
+        assertThat(toast(page)).isVisible();
+        page.unroute("**/api/habits/*/complete");
+
+        button(page.locator("#today"), "Complete Draw something").click();
+        Locator once = button(todayRow, "Count Cello (1 today)");
+        assertThat(once).isVisible();
+
+        page.clock().runFor(3_000);
+        once.click();
+        assertThat(button(todayRow, "Count Cello (2 today)")).isVisible();
+        assertThat(todayRow).containsText("2 of 3 this week");
+    }
+
+    /** A gateway error does not say whether the server counted the tap: it is resent, not counted twice. */
+    @Test
+    void aTapAnsweredWithAGatewayErrorIsResentNotCountedTwice() {
+        Page page = register(uniqueUsername("gateway"), "Bard");
+        page.clock().install();
+        page.navigate(url("/"));
+        addGoalHabit(page, "Cello", "3");
+        Locator todayRow = page.locator("#today li").filter(new Locator.FilterOptions().setHasText("Cello"));
+
+        page.route("**/api/habits/*/complete", (Route route) -> {
+            route.fetch(); // the server counts the tap ...
+            route.fulfill(new Route.FulfillOptions().setStatus(502).setBody("Bad Gateway")); // ... the proxy fails
+        });
+        button(todayRow, "Count Cello (0 today)").click();
+        assertThat(toast(page)).isVisible();
+        page.unroute("**/api/habits/*/complete");
+
+        page.clock().runFor(3_000);
+        button(todayRow, "Count Cello (0 today)").click();
+        assertThat(button(todayRow, "Count Cello (1 today)")).isVisible();
+        assertThat(todayRow).containsText("1 of 3 this week");
+    }
+
     @Test
     void switchingTheModeKeepsATypedNumberWithinTheNewLimit() {
         Page page = register(uniqueUsername("mode"), "Bard");

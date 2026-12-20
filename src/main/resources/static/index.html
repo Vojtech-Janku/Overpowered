@@ -135,13 +135,18 @@
     const TAP_COOLDOWN_MS = 3000;
     /** By instance: when the row takes a tap again. Kept across redraws of the list. */
     const coolUntil = new Map();
-    /** By instance: the tapId of a tap whose answer never came, sent again by the next tap. */
+    /**
+     * By instance: a tap whose outcome is unknown, as { tapId, taps }: its tapId, and the count
+     * its row showed when it was tapped.
+     */
     const pendingTap = new Map();
 
     /**
      * A goal habit has no limit a day: every tap counts once more, and the circle shows today's
-     * taps. Each tap carries a tapId of its own; a tap the server never answered (the network
-     * failed) keeps its tapId, so the next tap resends it and the server counts it once.
+     * taps. Each tap carries a tapId of its own. A tap whose outcome is unknown (the network or a
+     * gateway failed) keeps its tapId, and the next tap resends it, so the server counts it once;
+     * but only while the row still shows the count it was tapped at. Once the list shows more,
+     * the server did count it, and the next tap is a new one.
      */
     function tapRow(habit, main) {
       const id = habit.instanceId;
@@ -154,11 +159,12 @@
         onclick: async () => {
           coolUntil.set(id, Date.now() + TAP_COOLDOWN_MS);
           coolDown(button, id);
-          const tapId = pendingTap.get(id) ?? newRequestId();
+          const pending = pendingTap.get(id);
+          const tapId = pending?.taps === taps ? pending.tapId : newRequestId();
           pendingTap.delete(id);
-          const answered = await complete(button, `/api/habits/${id}/complete`, loadToday,
+          const settled = await complete(button, `/api/habits/${id}/complete`, loadToday,
             { 409: t.dayOver }, { tapId });
-          if (!answered) pendingTap.set(id, tapId);
+          if (!settled) pendingTap.set(id, { tapId, taps });
         },
       }, el("span", { className: "check", ariaHidden: "true" }, taps > 0 ? String(taps) : ""), main);
       coolDown(button, id);
@@ -188,7 +194,8 @@
      * completion returns the same reward and pays nothing twice), this is just good manners.
      * {@code errors} maps a status to the page's own line; a status that has one means the list
      * on the screen is stale (a day that ended while it was open), so the list is loaded again.
-     * Resolves to whether the server answered: false when the network failed on the way.
+     * Resolves to whether the outcome is known: false when the network, a gateway or the server
+     * failed (5xx), as the request may have been carried out all the same.
      */
     async function complete(button, url, reload, errors = {}, body = undefined) {
       button.dataset.busy = "";
@@ -201,7 +208,7 @@
         delete button.dataset.busy;
         settle(button);
         if (error.status in errors) await reload();
-        return error instanceof ApiError;
+        return error instanceof ApiError && error.status < 500;
       }
       showReward(result.reward);
       // XP, gold, Aura and the boss's HP may all have changed: the server is the authority.
