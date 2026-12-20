@@ -147,20 +147,21 @@ class RaidHitIntegrationTest {
     }
 
     @Test
-    void theMissionAndAPracticeHitToo() throws Exception {
+    void theMissionHitsTooButAPracticeDoesNot() throws Exception {
         var alice = players.register("FIGHTER");
         long guildId = players.newGuild(alice);
 
         mvc.perform(post("/api/missions/today/complete").session(alice.session()).with(csrf()))
                 .andExpect(jsonPath("$.reward.damage").value(15));
+        // A practice pays Aura, never stat XP, and a hit is only ever as strong as the stat XP.
         mvc.perform(post("/api/monastery/practice").session(alice.session()).with(csrf())
                         .contentType("application/json")
                         .content("""
                                 {"kind": "BREATHING", "minutes": 5}
                                 """))
-                .andExpect(jsonPath("$.reward.damage").value(5));
+                .andExpect(jsonPath("$.reward.damage").value(0));
 
-        assertThat(hitCount(guildId)).isEqualTo(2);
+        assertThat(hitCount(guildId)).isEqualTo(1);
     }
 
     // --- The level bonus ----------------------------------------------------------------------
