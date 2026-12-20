@@ -490,6 +490,18 @@ button.task:hover .check { border-color: var(--accent); }
 }
 .task[data-status="DONE"] strong { text-decoration: line-through; text-decoration-color: var(--muted); color: var(--muted); }
 .task[data-status="FAILED"] .check { border-color: var(--danger); }
+/* A goal habit's circle counts today's taps; done once is not done for the day. */
+.task.tap .check {
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.task.tap[data-status="DONE"] .check { background-image: none; color: #061008; }
+.task.tap[data-status="DONE"] strong { text-decoration: none; color: var(--text); }
+/* Resting after a tap: dimmed by button:disabled, and the pointer says it is busy. */
+.task[data-cooling] { cursor: progress; }
 .task .badge { margin-left: auto; }
 
 /* ---- The one-line add form ---- */

@@ -20,8 +20,9 @@ public class HabitGoals {
     }
 
     /**
-     * Called under the player's lock, after the day turned DONE. Counts the habit's DONE days in the
-     * period {@code day} falls in; if they reach the goal, records the period as met and pays.
+     * Called under the player's lock, after the day turned DONE. Counts the habit's taps in the
+     * period {@code day} falls in (a day ticked without a tap counts once); if they reach the goal,
+     * records the period as met and pays.
      * The primary key of {@code habit_goal_met} lets only one tick record a period, so a later tick
      * (or a retry) inserts nothing and pays nothing. The Aura event names the tick's activity and
      * has no period_start, so two goal habits met in the same week do not clash on the Aura-per-period
@@ -31,9 +32,9 @@ public class HabitGoals {
         Goal goal = habit.getGoal();
         LocalDate start = goal.per().startOf(day);
         int done = jdbc.sql("""
-                SELECT COUNT(*) FROM habit_instance
-                WHERE habit_id = :habitId AND status = 'DONE'
-                  AND period_start >= :start AND period_start <= :day
+                SELECT COUNT(*) FROM activity a JOIN habit_instance i ON i.id = a.habit_instance_id
+                WHERE i.habit_id = :habitId AND i.status = 'DONE'
+                  AND i.period_start >= :start AND i.period_start <= :day
                 """)
                 .param("habitId", habit.getId())
                 .param("start", start)

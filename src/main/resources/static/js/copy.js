@@ -133,6 +133,7 @@ export const copy = {
     today: "Today's habits",
     noHabitsToday: "No habits due today.",
     completeLabel: (title) => `Complete ${title}`,
+    tapLabel: (title, taps) => `Count ${title} (${taps} today)`,
     done: "Done",
     failed: "Failed",
     dayOver: "That day is over.",

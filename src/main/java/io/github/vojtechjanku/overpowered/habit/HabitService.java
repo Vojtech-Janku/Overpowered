@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -286,16 +287,24 @@ public class HabitService {
      * Checks off one of today's habits and pays for it. Done already: the same answer again,
      * with the reward rebuilt from what was paid the first time.
      *
+     * <p>A goal habit's item is tapped instead, when the client names the tap with a
+     * {@code tapId}: every new tapId counts once more and pays like a tick, and a tapId seen
+     * before gets its first answer again. A habit on days ignores the tapId.
+     *
      * <p>The lock comes first, so the instance is read after any other completion of it has
      * finished: a second tap sees DONE, never a stale OPEN.
      */
     @Transactional
-    public HabitCompletion complete(Long userId, Long instanceId) {
+    public HabitCompletion complete(Long userId, Long instanceId, UUID tapId) {
         playerLock.lock(userId);
         HabitInstance instance = habitInstances.findById(instanceId).filter(i -> i.getUserId().equals(userId))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit today"));
 		Habit habit = habits.findById(instance.getHabitId()).orElseThrow();
         LocalDate today = users.findById(userId).orElseThrow().today(clock);
+
+        if (tapId != null && habit.getGoal() != null) {
+            return tap(userId, instance, habit, tapId, today);
+        }
 
         if (instance.getStatus().equals("FAILED")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -333,6 +342,37 @@ public class HabitService {
         }
         return new HabitCompletion(view(userId, instanceId, today), result.reward());
 	}
+
+    /** One tap of a goal habit's item of today; see {@link #complete}. Under the player's lock. */
+    private HabitCompletion tap(Long userId, HabitInstance instance, Habit habit, UUID tapId, LocalDate today) {
+        if (instance.getStatus().equals("FAILED")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance is already marked as FAILED");
+        } else if (instance.getStatus().equals("SKIPPED")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance was skipped");
+        } else if (!instance.getPeriodStart().equals(today)) {
+            // Done or not: a tap counts for today only.
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Habit instance is not for today");
+        }
+
+        long instanceId = instance.getId();
+        var result = activityService.complete(userId, Completion.goalHabitTap(instanceId, tapId, habit.getTitle(),
+                habit.getDifficulty(), habit.getStats(), today));
+        if (!result.created()) {
+            return new HabitCompletion(view(userId, instanceId, today), result.reward());
+        }
+        // The first tap marks the day DONE; the later ones find it DONE already, which is fine.
+        jdbc.sql("""
+                UPDATE habit_instance SET status = 'DONE', completed_at = :at
+                WHERE id = :id AND status = 'OPEN'
+                """)
+                .param("at", result.activity().getCreatedAt().atOffset(ZoneOffset.UTC))
+                .param("id", instanceId)
+                .update();
+        habitGoals.payIfMet(userId, habit, today, result.activity().getId(), result.activity().getCreatedAt());
+        // The reward read again, so the goal's Aura is in it.
+        return new HabitCompletion(view(userId, instanceId, today),
+                activityService.rewardOf(result.activity().getId()));
+    }
 
     /**
      * Each habit's current streak, counted the way its kind of habit counts; the view picks by
@@ -394,10 +434,11 @@ public class HabitService {
                    COALESCE(CASE WHEN h.goal_per IS NULL THEN ds.length ELSE gs.length END, 0) AS streak,
                    h.goal_times, h.goal_per,
                    CASE WHEN h.goal_per IS NULL THEN 0 ELSE
-                       (SELECT COUNT(*) FROM habit_instance d
+                       (SELECT COUNT(*) FROM activity a JOIN habit_instance d ON d.id = a.habit_instance_id
                         WHERE d.habit_id = h.id AND d.status = 'DONE' AND d.period_start <= :today
                           AND d.period_start >= date_trunc(lower(h.goal_per), CAST(:today AS timestamp))::date)
                    END AS progress,
+                   (SELECT COUNT(*) FROM activity a WHERE a.habit_instance_id = i.id) AS taps_today,
                    EXISTS (SELECT 1 FROM habit_goal_met g
                            WHERE g.habit_id = h.id AND g.per = h.goal_per
                              AND g.period_start = date_trunc(lower(h.goal_per), CAST(:today AS timestamp))::date)
@@ -415,7 +456,7 @@ public class HabitService {
         return new TodayHabit(rs.getLong("instance_id"), rs.getLong("habit_id"), rs.getString("title"),
                 Difficulty.valueOf(rs.getString("difficulty")), stats(rs.getArray("stats")),
                 rs.getString("status"), rs.getInt("streak"), goal(rs), rs.getInt("progress"),
-                rs.getBoolean("goal_met"));
+                rs.getBoolean("goal_met"), rs.getInt("taps_today"));
     }
 
     private static Goal goal(ResultSet rs) throws SQLException {

@@ -56,7 +56,7 @@
   </main>
   <script type="module">
     import { activityForm, scheduleLabel } from "/js/activity-form.js";
-    import { api } from "/js/api.js";
+    import { api, ApiError, newRequestId } from "/js/api.js";
     import { bossHit, bossStage, skillEffect } from "/js/boss.js";
     import { copy } from "/js/copy.js";
     import { questDrag } from "/js/quest-drag.js";
@@ -113,6 +113,7 @@
           difficultyTag(habit.difficulty),
           statChips(habit.stats),
           ...streakParts(habit)));
+      if (habit.goal && (habit.status === "OPEN" || habit.status === "DONE")) return tapRow(habit, main);
       const check = el("span", { className: "check", ariaHidden: "true" });
       if (habit.status === "OPEN") {
         return el("li", {}, el("button", {
@@ -130,29 +131,84 @@
           habit.status === "DONE" ? t.done : t.failed)));
     }
 
+    /** How long a goal habit's row rests after a tap, so a double tap counts once. */
+    const TAP_COOLDOWN_MS = 3000;
+    /** By instance: when the row takes a tap again. Kept across redraws of the list. */
+    const coolUntil = new Map();
+    /** By instance: the tapId of a tap whose answer never came, sent again by the next tap. */
+    const pendingTap = new Map();
+
+    /**
+     * A goal habit has no limit a day: every tap counts once more, and the circle shows today's
+     * taps. Each tap carries a tapId of its own; a tap the server never answered (the network
+     * failed) keeps its tapId, so the next tap resends it and the server counts it once.
+     */
+    function tapRow(habit, main) {
+      const id = habit.instanceId;
+      const taps = habit.tapsToday;
+      const button = el("button", {
+        type: "button",
+        className: "task tap",
+        ariaLabel: t.tapLabel(habit.title, taps),
+        dataset: { status: habit.status },
+        onclick: async () => {
+          coolUntil.set(id, Date.now() + TAP_COOLDOWN_MS);
+          coolDown(button, id);
+          const tapId = pendingTap.get(id) ?? newRequestId();
+          pendingTap.delete(id);
+          const answered = await complete(button, `/api/habits/${id}/complete`, loadToday,
+            { 409: t.dayOver }, { tapId });
+          if (!answered) pendingTap.set(id, tapId);
+        },
+      }, el("span", { className: "check", ariaHidden: "true" }, taps > 0 ? String(taps) : ""), main);
+      coolDown(button, id);
+      return el("li", {}, button);
+    }
+
+    /** Rests the row's button until its instance's cooldown ends; nothing if it already has. */
+    function coolDown(button, id) {
+      const left = (coolUntil.get(id) ?? 0) - Date.now();
+      if (left <= 0) return;
+      button.dataset.cooling = "";
+      settle(button);
+      setTimeout(() => {
+        delete button.dataset.cooling;
+        settle(button);
+      }, left);
+    }
+
+    /** A button takes no tap while its request is in flight, nor while its row cools down. */
+    function settle(button) {
+      button.disabled = "busy" in button.dataset || "cooling" in button.dataset;
+    }
+
     /**
      * Completes a habit, a quest or the mission and shows what it paid. Disabled while the
      * request is in flight: no double tap. The server is the real guard (a repeat of the same
      * completion returns the same reward and pays nothing twice), this is just good manners.
      * {@code errors} maps a status to the page's own line; a status that has one means the list
      * on the screen is stale (a day that ended while it was open), so the list is loaded again.
+     * Resolves to whether the server answered: false when the network failed on the way.
      */
-    async function complete(button, url, reload, errors = {}) {
-      button.disabled = true;
+    async function complete(button, url, reload, errors = {}, body = undefined) {
+      button.dataset.busy = "";
+      settle(button);
       let result;
       try {
-        result = await api.post(url);
+        result = await api.post(url, body);
       } catch (error) {
         toast(messageFor(error, errors), "error");
-        button.disabled = false;
+        delete button.dataset.busy;
+        settle(button);
         if (error.status in errors) await reload();
-        return;
+        return error instanceof ApiError;
       }
       showReward(result.reward);
       // XP, gold, Aura and the boss's HP may all have changed: the server is the authority.
       const { damage } = result.reward;
       await Promise.allSettled([reload(), refreshHeader(),
         damage > 0 && loadRaid().then((stage) => stage && bossHit(stage, damage))]);
+      return true;
     }
 
     // ---- Quests and questlines ----

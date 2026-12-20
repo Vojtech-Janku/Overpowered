@@ -2,6 +2,8 @@ package io.github.vojtechjanku.overpowered.habit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -15,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.UUID;
 
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
@@ -497,6 +500,101 @@ class HabitGoalIntegrationTest {
         assertThat((Integer) today(p, id).read("$.streak")).isZero();
     }
 
+    // --- taps: a goal habit counts every tap, each with its own tapId ---------------------
+
+    @Test
+    void everyTapCountsAndPays() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 3, "WEEK");
+
+        for (int i = 0; i < 3; i++) {
+            tap(p, id, UUID.randomUUID()).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.reward.xp", not(empty())))
+                    .andExpect(jsonPath("$.reward.gold").value(greaterThan(0)))
+                    .andExpect(jsonPath("$.habit.tapsToday").value(i + 1));
+        }
+
+        DocumentContext cello = today(p, id);
+        assertThat(cello.<Integer>read("$.tapsToday")).isEqualTo(3);
+        assertThat(cello.<Integer>read("$.progress")).isEqualTo(3);
+        assertThat(cello.<Boolean>read("$.goalMet")).isTrue();
+        assertThat(auraFrom(p, "HABIT_GOAL")).isEqualTo(10);
+    }
+
+    @Test
+    void aRepeatedTapIdCountsOnce() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 3, "WEEK");
+        UUID tapId = UUID.randomUUID();
+
+        String first = tap(p, id, tapId).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String again = tap(p, id, tapId).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(JsonPath.<Object>read(again, "$.reward")).isEqualTo(JsonPath.read(first, "$.reward"));
+        assertThat(today(p, id).<Integer>read("$.tapsToday")).isEqualTo(1);
+    }
+
+    @Test
+    void tapsCountTowardsTheTenPaidHabits() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 7, "WEEK");
+
+        for (int i = 0; i < 10; i++) {
+            tap(p, id, UUID.randomUUID()).andExpect(jsonPath("$.reward.xp", not(empty())));
+        }
+        tap(p, id, UUID.randomUUID()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reward.xp", empty()))
+                .andExpect(jsonPath("$.reward.gold").value(0));
+
+        assertThat(today(p, id).<Integer>read("$.tapsToday")).isEqualTo(11);
+    }
+
+    @Test
+    void aTapWithoutATapIdTicksOnce() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 3, "WEEK");
+
+        tick(p, id).andExpect(status().isOk());
+        tick(p, id).andExpect(status().isOk());
+
+        assertThat(today(p, id).<Integer>read("$.tapsToday")).isEqualTo(1);
+        assertThat(today(p, id).<Integer>read("$.progress")).isEqualTo(1);
+    }
+
+    @Test
+    void aDayHabitIgnoresTheTapId() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = dayHabit(p, "Stretch");
+
+        tap(p, id, UUID.randomUUID()).andExpect(status().isOk());
+        tap(p, id, UUID.randomUUID()).andExpect(status().isOk());
+
+        assertThat(today(p, id).<String>read("$.status")).isEqualTo("DONE");
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM gold_event WHERE user_id = :u").param("u", p.id())
+                .query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void yesterdaysGoalItemRefusesATap() throws Exception {
+        on(DEC_14);
+        Player p = player();
+        long id = goalHabit(p, "Cello", 3, "WEEK");
+        Number yesterdays = today(p, id).read("$.instanceId");
+        tap(p, id, UUID.randomUUID()).andExpect(status().isOk());
+
+        on(DEC_15);
+        mvc.perform(post("/api/habits/{id}/complete", yesterdays.longValue()).session(p.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(tapBody(UUID.randomUUID())))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM activity WHERE user_id = :u").param("u", p.id())
+                .query(Integer.class).single()).isEqualTo(1);
+    }
+
     // --- helpers ---------------------------------------------------------------------------
 
     private Player player() throws Exception {
@@ -582,6 +680,18 @@ class HabitGoalIntegrationTest {
         Number instanceId = today(p, habitId).read("$.instanceId");
         return mvc.perform(post("/api/habits/{id}/complete", instanceId.longValue())
                 .session(p.session()).with(csrf()));
+    }
+
+    /** Taps the habit's item of today's list, as the Dungeon does: with a tapId of its own. */
+    private ResultActions tap(Player p, long habitId, UUID tapId) throws Exception {
+        Number instanceId = today(p, habitId).read("$.instanceId");
+        return mvc.perform(post("/api/habits/{id}/complete", instanceId.longValue())
+                .session(p.session()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(tapBody(tapId)));
+    }
+
+    private static String tapBody(UUID tapId) {
+        return "{\"tapId\": \"" + tapId + "\"}";
     }
 
     private int auraFrom(Player p, String source) {

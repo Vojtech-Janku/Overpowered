@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
 
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,7 @@ class HabitGoalEndToEndTest extends EndToEndTest {
 
         Locator todayRow = page.locator("#today li").filter(new Locator.FilterOptions().setHasText("Cello"));
         assertThat(todayRow).containsText("0 of 3 this week");
-        button(todayRow, "Complete Cello").click();
+        button(todayRow, "Count Cello (0 today)").click();
         assertThat(todayRow).containsText("1 of 3 this week");
 
         button(habitRow, "Edit Cello").click();
@@ -38,11 +39,60 @@ class HabitGoalEndToEndTest extends EndToEndTest {
         addGoalHabit(page, "Cello", "1");
 
         Locator todayRow = page.locator("#today li").filter(new Locator.FilterOptions().setHasText("Cello"));
-        button(todayRow, "Complete Cello").click();
+        button(todayRow, "Count Cello (0 today)").click();
 
         assertThat(todayRow).containsText("1 of 1 this week");
         assertThat(todayRow).containsText("goal met");
         assertThat(toast(page)).containsText("+10 Aura");
+    }
+
+    /**
+     * A goal habit has no limit a day: each tap counts once more, and the circle shows today's
+     * taps. After a tap the row rests for three seconds, so a double tap counts once. The wait
+     * runs on Playwright's fake clock.
+     */
+    @Test
+    void aGoalHabitCountsEveryTapAfterAShortWait() {
+        Page page = register(uniqueUsername("taps"), "Bard");
+        page.clock().install();
+        page.navigate(url("/"));
+        addGoalHabit(page, "Cello", "3");
+        Locator todayRow = page.locator("#today li").filter(new Locator.FilterOptions().setHasText("Cello"));
+
+        button(todayRow, "Count Cello (0 today)").click();
+        Locator once = button(todayRow, "Count Cello (1 today)");
+        assertThat(once.locator(".check")).hasText("1");
+        assertThat(todayRow).containsText("1 of 3 this week");
+        assertThat(once).isDisabled();
+
+        page.clock().runFor(3_000);
+        assertThat(once).isEnabled();
+        once.click();
+        assertThat(button(todayRow, "Count Cello (2 today)")).isVisible();
+        assertThat(todayRow).containsText("2 of 3 this week");
+    }
+
+    /** A tap the server counted but whose answer never came is sent again with the same tapId. */
+    @Test
+    void aTapWhoseAnswerWasLostIsResentNotCountedTwice() {
+        Page page = register(uniqueUsername("lost"), "Bard");
+        page.clock().install();
+        page.navigate(url("/"));
+        addGoalHabit(page, "Cello", "3");
+        Locator todayRow = page.locator("#today li").filter(new Locator.FilterOptions().setHasText("Cello"));
+
+        page.route("**/api/habits/*/complete", (Route route) -> {
+            route.fetch(); // the server counts the tap ...
+            route.abort(); // ... and the answer is lost on the way back
+        });
+        button(todayRow, "Count Cello (0 today)").click();
+        assertThat(toast(page)).isVisible();
+        page.unroute("**/api/habits/*/complete");
+
+        page.clock().runFor(3_000);
+        button(todayRow, "Count Cello (0 today)").click();
+        assertThat(button(todayRow, "Count Cello (1 today)")).isVisible();
+        assertThat(todayRow).containsText("1 of 3 this week");
     }
 
     @Test
