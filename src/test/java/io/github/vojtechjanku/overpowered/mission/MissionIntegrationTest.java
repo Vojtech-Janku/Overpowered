@@ -7,11 +7,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
+import java.util.List;
+
 import com.jayway.jsonpath.JsonPath;
 
 import io.github.vojtechjanku.overpowered.TestPlayers;
 import io.github.vojtechjanku.overpowered.TestPlayers.Player;
 import io.github.vojtechjanku.overpowered.TestcontainersConfiguration;
+import io.github.vojtechjanku.overpowered.mission.MissionService.Mission;
+import io.github.vojtechjanku.overpowered.progression.Stat;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +42,9 @@ class MissionIntegrationTest {
     @Autowired
     JdbcClient jdbc;
 
+    @Autowired
+    MissionService missions;
+
     TestPlayers players;
 
     @BeforeEach
@@ -51,8 +59,8 @@ class MissionIntegrationTest {
 
         assertThat(bard).isEqualTo(fighter);
         assertThat(JsonPath.<String>read(bard, "$.text")).isNotBlank();
-        assertThat(JsonPath.<String>read(bard, "$.kind")).isIn("KNOW", "SKILL", "EXPERIENCE");
-        assertThat(JsonPath.<String>read(bard, "$.stat")).isIn("INT", "DEX", "TEN");
+        assertThat(JsonPath.<String>read(bard, "$.kind")).isIn("KNOW", "SKILL", "EXPERIENCE", "FEAT", "CONNECTION");
+        assertThat(JsonPath.<String>read(bard, "$.stat")).isIn("INT", "DEX", "TEN", "STR", "CHA");
         assertThat(JsonPath.<Boolean>read(bard, "$.done")).isFalse();
     }
 
@@ -64,6 +72,29 @@ class MissionIntegrationTest {
 
         assertThat(JsonPath.<String>read(ahead, "$.day")).isNotEqualTo(JsonPath.<String>read(behind, "$.day"));
         assertThat(JsonPath.<String>read(ahead, "$.text")).isNotEqualTo(JsonPath.<String>read(behind, "$.text"));
+    }
+
+    @Test
+    void theFiveKindsTakeTurnsOneForEachStat() {
+        LocalDate first = LocalDate.of(2026, 11, 30);
+
+        List<Mission> fiveDays = first.datesUntil(first.plusDays(5)).map(missions::missionOn).toList();
+
+        assertThat(fiveDays).extracting(Mission::kind)
+                .containsExactly("KNOW", "SKILL", "EXPERIENCE", "FEAT", "CONNECTION");
+        assertThat(fiveDays).extracting(Mission::statCode)
+                .containsExactly(Stat.INT, Stat.DEX, Stat.TEN, Stat.STR, Stat.CHA);
+    }
+
+    @Test
+    void everyMissionComesOnceBeforeAnyComesAgain() {
+        int count = jdbc.sql("SELECT COUNT(*) FROM mission").query(Integer.class).single();
+        LocalDate first = LocalDate.of(2026, 11, 30);
+
+        List<String> cycle = first.datesUntil(first.plusDays(count)).map(day -> missions.missionOn(day).text()).toList();
+
+        assertThat(cycle).doesNotHaveDuplicates().hasSize(count);
+        assertThat(missions.missionOn(first.plusDays(count)).text()).isEqualTo(cycle.getFirst());
     }
 
     @Test

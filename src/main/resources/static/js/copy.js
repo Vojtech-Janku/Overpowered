@@ -126,7 +126,7 @@ export const copy = {
     title: "Dungeon",
     subtitle: "Where the work is done.",
     mission: "Today's mission",
-    missionKind: { KNOW: "Know", SKILL: "Skill", EXPERIENCE: "Experience" },
+    missionKind: { KNOW: "Know", SKILL: "Skill", EXPERIENCE: "Experience", FEAT: "Feat", CONNECTION: "Connection" },
     missionDone: "Done",
     missionDoneLabel: "Complete today's mission",
     missionCompleted: "Completed",
