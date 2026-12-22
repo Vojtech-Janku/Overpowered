@@ -100,6 +100,15 @@ public class AppUser {
         this.silhouette = (short) silhouette;
     }
 
+    /**
+     * Becomes {@code classCode}. The old class's silhouettes don't fit the new class, so the
+     * player picks one again. Nothing earned belongs to a class, so nothing else changes.
+     */
+    public void changeClass(String classCode) {
+        this.classCode = classCode;
+        this.silhouette = null;
+    }
+
     /** The player's local date at this moment: their "today" for habits, limits and the Market. */
     public LocalDate today(Clock clock) {
         return LocalDate.now(clock.withZone(getTimezone()));
