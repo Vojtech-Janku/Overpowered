@@ -226,9 +226,9 @@ export const copy = {
     changeSilhouette: "Change silhouette",
     // Each class's four silhouettes, in order; the n-th is /img/silhouettes/<class>-<n>.svg.
     poses: {
-      FIGHTER: ["Ready stance", "Arms crossed", "Hand on the hip", "Mid-stride"],
-      SORCERER: ["Casting", "Hands in the sleeves", "Reading", "Hooded"],
-      BARD: ["Arms open", "A bow", "Leaning", "A dance step"],
+      FIGHTER: ["Wide stance", "Blade lowered", "Walking in", "Sword planted"],
+      SORCERER: ["Claws spread", "Leaning on the staff", "Orb raised", "Floating"],
+      BARD: ["Mid-leap", "Lunge", "Hat in hand", "Twirl"],
     },
     stats: "Stats",
     level: (n) => `Lv ${n}`,

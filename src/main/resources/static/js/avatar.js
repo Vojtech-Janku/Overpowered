@@ -30,18 +30,18 @@ export function silhouetteSrc(classCode, n) {
  * then clipped to the figure's outline.
  */
 const TORSO = {
-  "fighter-1": { x: 84, y: 86, w: 32, h: 54 },
-  "fighter-2": { x: 84, y: 81, w: 32, h: 55 },
-  "fighter-3": { x: 84, y: 79, w: 32, h: 55 },
-  "fighter-4": { x: 88, y: 85, w: 23, h: 53 },
-  "sorcerer-1": { x: 86, y: 78, w: 27, h: 55 },
-  "sorcerer-2": { x: 87, y: 82, w: 27, h: 54 },
-  "sorcerer-3": { x: 87, y: 81, w: 27, h: 54 },
-  "sorcerer-4": { x: 87, y: 81, w: 27, h: 54 },
-  "bard-1": { x: 86, y: 82, w: 28, h: 54 },
-  "bard-2": { x: 44, y: 98, w: 20, h: 41 },
-  "bard-3": { x: 107, y: 86, w: 28, h: 53 },
-  "bard-4": { x: 81, y: 82, w: 28, h: 54 },
+  "fighter-1": { x: 92, y: 128, w: 37, h: 42 },
+  "fighter-2": { x: 77, y: 101, w: 25, h: 47 },
+  "fighter-3": { x: 87, y: 99, w: 29, h: 50 },
+  "fighter-4": { x: 101, y: 104, w: 20, h: 44 },
+  "sorcerer-1": { x: 87, y: 110, w: 27, h: 36 },
+  "sorcerer-2": { x: 101, y: 132, w: 14, h: 42 },
+  "sorcerer-3": { x: 91, y: 160, w: 23, h: 35 },
+  "sorcerer-4": { x: 114, y: 129, w: 20, h: 36 },
+  "bard-1": { x: 92, y: 104, w: 21, h: 42 },
+  "bard-2": { x: 102, y: 102, w: 20, h: 49 },
+  "bard-3": { x: 85, y: 103, w: 25, h: 47 },
+  "bard-4": { x: 86, y: 104, w: 20, h: 46 },
 };
 
 /** A number for a class's silhouette, so each of the twelve gets its own cracks and its own aura. */

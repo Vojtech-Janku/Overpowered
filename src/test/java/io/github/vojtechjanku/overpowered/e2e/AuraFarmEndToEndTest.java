@@ -21,29 +21,29 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         Locator avatar = page.locator(".avatar");
         Locator pickerTitle = page.locator("#silhouette-title");
         Locator poses = page.locator("#silhouettes").getByRole(AriaRole.BUTTON);
-        Locator bow = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("A bow"));
+        Locator lunge = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Lunge"));
         assertThat(pickerTitle).hasText("Choose your silhouette");
         assertThat(poses).hasCount(4);
         for (int i = 0; i < 4; i++) {
-            assertThat(poses.nth(i)).hasAccessibleName(new String[] {"Arms open", "A bow", "Leaning", "A dance step"}[i]);
+            assertThat(poses.nth(i)).hasAccessibleName(new String[] {"Mid-leap", "Lunge", "Hat in hand", "Twirl"}[i]);
         }
         assertThat(avatar).hasCount(0);
         assertThat(page.locator("[data-aura]")).hasText("0");
 
         // The pick shows the avatar, with the Bard's aura, and folds the picker away.
-        bow.click();
+        lunge.click();
         assertThat(avatar).hasAttribute("data-class", "BARD");
         assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/bard-2.svg");
         assertThat(pickerTitle).hasText("Change silhouette");
-        assertThat(bow).isHidden();
+        assertThat(lunge).isHidden();
 
         // It stays, folded away, and can be changed later.
         page.reload();
         assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/bard-2.svg");
-        assertThat(bow).isHidden();
+        assertThat(lunge).isHidden();
         pickerTitle.click();
-        assertThat(bow).hasAttribute("aria-pressed", "true");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Leaning")).click();
+        assertThat(lunge).hasAttribute("aria-pressed", "true");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Hat in hand")).click();
         assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/bard-3.svg");
 
         page.getByLabel("What achievement do you want to share?").fill("Drew the view from my window.");
@@ -80,7 +80,7 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         goTo(page, "Aura Farm");
 
         Locator poses = page.locator("#silhouettes").getByRole(AriaRole.BUTTON);
-        String[] names = {"Ready stance", "Arms crossed", "Hand on the hip", "Mid-stride"};
+        String[] names = {"Wide stance", "Blade lowered", "Walking in", "Sword planted"};
         assertThat(poses).hasCount(4);
         for (int i = 0; i < 4; i++) {
             assertThat(poses.nth(i)).hasAccessibleName(names[i]);
