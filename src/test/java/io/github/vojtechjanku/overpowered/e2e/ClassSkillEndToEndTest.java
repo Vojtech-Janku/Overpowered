@@ -33,6 +33,10 @@ class ClassSkillEndToEndTest extends EndToEndTest {
         page.reload();
         Locator skill = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Use Devastating Blow"));
         assertThat(skill).isDisabled();
+        // The button wears the skill's own emblem and colours, and still says its name.
+        assertThat(skill).hasAttribute("data-skill", "DEVASTATING_BLOW");
+        assertThat(skill.locator(".skill-emblem svg")).hasCount(1);
+        assertThat(skill).containsText("Devastating Blow");
         Locator toCharge = page.locator("#raid")
                 .getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Charge it in the Monastery"));
         assertThat(toCharge).hasAttribute("href", "/monastery.html");
