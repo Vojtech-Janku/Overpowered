@@ -793,14 +793,15 @@ fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left
   pointer-events: none;
   animation: boss-damage 1.4s ease-out forwards;
 }
-/* On a phone the boss stays in view: a small bar under the top bar, first in the list and
-   sticky, so a finished habit visibly hits it. Wide screens show the raid panel beside the lists. */
+/* On a phone the boss stays in view: a small bar at the bottom of the screen, by the thumb, so a
+   finished habit visibly hits it. Wide screens show the raid panel beside the lists. */
 .boss-bar { display: none; }
 @media (max-width: 899px) {
   .boss-bar:not([hidden]) {
-    order: 0;
-    position: sticky;
-    top: calc(var(--topbar-h, 56px) + 6px);
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     z-index: 15;
     display: flex;
     align-items: center;
@@ -813,6 +814,11 @@ fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
   }
+  /* The bar is 78px tall: the page ends above it, the toast shows above it, and a field or button
+     scrolled into view (by Tab, say) stops above it. */
+  body:has(.boss-bar:not([hidden])) .place { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.boss-bar:not([hidden])) .toast { bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+  html:has(.boss-bar:not([hidden])) { scroll-padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
 }
 /* The bar's boss: its head and shoulders, the pictures enlarged and cut to a rounded square. */
 .boss-bar .boss-stage {
@@ -832,11 +838,9 @@ fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left
   object-fit: cover;
   object-position: 50% 15%;
 }
-/* Several hit pictures show the boss knocked down in their lower half, out of this small frame:
-   the bar keeps the resting picture and makes it flash and shake instead. */
-.boss-bar .boss-stage img[data-pose="hit"] { display: none; }
-.boss-bar .boss-stage[data-pose="hit"] img[data-pose="idle"] { opacity: 1; }
-.boss-bar .boss-stage.struck img[data-pose="idle"] { animation: boss-shake 0.45s ease-out; }
+/* Several hit pictures show the boss knocked down in their lower half: there the frame looks at
+   the bottom of the picture, at the same size, so the boss falls into it as on the stage. */
+.boss-bar .boss-stage img[data-pose="hit"] { top: auto; bottom: -2%; object-position: 50% 100%; }
 .boss-bar .boss-damage { top: 34%; font-size: 1.15rem; animation-name: bar-damage; }
 @keyframes bar-damage {
   0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
