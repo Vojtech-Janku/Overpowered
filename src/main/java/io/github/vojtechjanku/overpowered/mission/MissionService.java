@@ -36,7 +36,10 @@ public class MissionService {
         this.clock = clock;
     }
 
-    /** {@code kind} is KNOW, SKILL or EXPERIENCE; {@code stat} is the stat its XP goes to. */
+    /**
+     * {@code kind} is KNOW, SKILL, EXPERIENCE, FEAT or CONNECTION, one for each stat but Aura;
+     * {@code stat} is the stat its XP goes to.
+     */
     public record MissionView(LocalDate day, String kind, Stat stat, String text, boolean done) { }
 
     public record MissionCompletion(MissionView mission, Reward reward) { }
@@ -63,8 +66,10 @@ public class MissionService {
     }
 
     /**
-     * Missions in id order, one a day, starting again from the first when they run out. By date,
-     * not by player, so everyone whose local date is the same has the same mission.
+     * One mission a day, the kinds taking turns: the first mission of each kind, then the second
+     * of each, and so on, a kind leaving the round once it has run out. The kinds keep the order
+     * of their first missions in the table. When all missions are used, it starts again. By
+     * date, not by player, so everyone whose local date is the same has the same mission.
      */
     public Mission missionOn(LocalDate day) {
         int count = jdbc.sql("SELECT COUNT(*) FROM mission").query(Integer.class).single();
@@ -72,7 +77,11 @@ public class MissionService {
             throw new IllegalStateException("The mission pool is empty: seed the mission table in a migration");
         }
         long index = Math.floorMod(ChronoUnit.DAYS.between(FIRST_MISSION_DAY, day), count);
-        return jdbc.sql("SELECT kind, stat_code, text FROM mission ORDER BY id LIMIT 1 OFFSET :index")
+        return jdbc.sql("""
+                        SELECT kind, stat_code, text FROM mission
+                        ORDER BY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY id), MIN(id) OVER (PARTITION BY kind)
+                        LIMIT 1 OFFSET :index
+                        """)
                 .param("index", index)
                 .query(Mission.class)
                 .single();
