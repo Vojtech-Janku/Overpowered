@@ -53,7 +53,7 @@ public class GuildController {
         return service.guildOf(me.id());
     }
 
-    /** The guild's members in the order they joined, by name and class. Members only; anyone else gets 404. */
+    /** The guild's members in the order they joined: name, class and Aura. Members only; anyone else gets 404. */
     @GetMapping("/api/guilds/{guildId}/members")
     public List<GuildService.MemberEntry> members(@PathVariable long guildId,
                                                   @AuthenticationPrincipal AppUserPrincipal me) {

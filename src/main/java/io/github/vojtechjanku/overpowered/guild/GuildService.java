@@ -30,10 +30,10 @@ public class GuildService {
         this.clock = clock;
     }
 
-    /** One member of a guild, as the member list shows them. No Aura: it is not for comparing players. */
-    public record MemberEntry(String displayName, String classCode) { }
+    /** One member of a guild, as the member list shows them. The Aura is all theirs, from before joining too. */
+    public record MemberEntry(String displayName, String classCode, long aura) { }
 
-    /** The guild's members in the order they joined. Members only, 404 otherwise. */
+    /** The guild's members in the order they joined, not ranked by Aura. Members only, 404 otherwise. */
     @Transactional(readOnly = true)
     public List<MemberEntry> members(long userId, long guildId) {
         boolean isMember = members.findById(userId)
@@ -43,7 +43,9 @@ public class GuildService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such guild");
         }
         return jdbc.sql("""
-                SELECT u.display_name, u.class_code
+                SELECT u.display_name, u.class_code,
+                       (SELECT COALESCE(SUM(e.amount), 0) FROM xp_event e
+                        WHERE e.user_id = u.id AND e.stat = 'AURA') AS aura
                 FROM guild_member gm
                 JOIN app_user u ON u.id = gm.user_id
                 WHERE gm.guild_id = :guildId

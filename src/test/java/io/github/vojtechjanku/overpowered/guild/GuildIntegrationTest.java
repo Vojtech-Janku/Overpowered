@@ -137,6 +137,13 @@ class GuildIntegrationTest {
         var zoe = newPlayer("Zoe", "BARD");
         var created = create(zoe, "Choir");
         join(bob, inviteCodeOf(created));
+        // Bob has the most Aura (a flex pays 2) and still comes second: it is not a ranking.
+        mvc.perform(post("/api/flexes").session(bob).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": "Look at me"}
+                                """))
+                .andExpect(status().isCreated());
 
         members(zoe, guildIdOf(created))
                 .andExpect(status().isOk())
@@ -145,7 +152,8 @@ class GuildIntegrationTest {
                 .andExpect(jsonPath("$[0].classCode").value("BARD"))
                 .andExpect(jsonPath("$[1].displayName").value("Bob"))
                 .andExpect(jsonPath("$[1].classCode").value("SORCERER"))
-                .andExpect(jsonPath("$[0].aura").doesNotExist())
+                .andExpect(jsonPath("$[0].aura").value(0))
+                .andExpect(jsonPath("$[1].aura").value(2))
                 .andExpect(jsonPath("$[0].rank").doesNotExist());
     }
 
@@ -167,7 +175,7 @@ class GuildIntegrationTest {
         members(newPlayer(), guildIdOf(created)).andExpect(status().isNotFound());
     }
 
-    /** Aura is not for comparing players, so there is no ranking by it. */
+    /** The members' Aura is there to see, not to rank by. */
     @Test
     void theLeaderboardIsGone() throws Exception {
         var alice = newPlayer();
