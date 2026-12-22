@@ -74,7 +74,7 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         org.assertj.core.api.Assertions.assertThat(heading.boundingBox().height).isLessThanOrEqualTo(1);
     }
 
-    /** Each class has its own four poses; a Fighter sees the Fighter's. */
+    /** Each class has its own five poses, side by side in one row; a Fighter sees the Fighter's. */
     @Test
     void aFighterIsOfferedFighterPoses() {
         Page page = register(uniqueUsername("poses"), "Fighter");
@@ -87,6 +87,7 @@ class AuraFarmEndToEndTest extends EndToEndTest {
             assertThat(poses.nth(i)).hasAccessibleName(names[i]);
             assertThat(poses.nth(i).locator("img")).hasAttribute("src", "/img/silhouettes/fighter-%d.svg".formatted(i + 1));
         }
+        org.assertj.core.api.Assertions.assertThat(poses.nth(4).boundingBox().y).isEqualTo(poses.nth(0).boundingBox().y);
     }
 
     /** The stat list explains nothing by itself; the "?" in the Stats panel shows all five. */

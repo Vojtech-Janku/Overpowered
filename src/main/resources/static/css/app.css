@@ -1319,7 +1319,7 @@ details.silhouette-picker[open] > summary::after { transform: rotate(-135deg) tr
 details.silhouette-picker { margin-top: 16px; }
 details.silhouette-picker[open] > summary { margin-bottom: 8px; }
 
-.silhouettes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 420px; }
+.silhouettes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; max-width: 460px; }
 .silhouettes button {
   padding: 4px;
   aspect-ratio: 2 / 3;
