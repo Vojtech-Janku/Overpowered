@@ -32,6 +32,11 @@
           </details>
           <h3 data-copy="equipped"></h3>
           <ul class="gear" id="gear"></ul>
+          <details class="class-change" id="class-change">
+            <summary><h3 data-copy="changeClass"></h3></summary>
+            <p class="muted" data-copy="changeClassNote"></p>
+            <ul class="picklist" id="class-options"></ul>
+          </details>
         </section>
         <section class="panel" aria-labelledby="stats-title">
           <div class="panel-head"><h2 id="stats-title" class="panel-title" data-copy="stats"></h2></div>
@@ -62,8 +67,8 @@
     import { avatarStage, itemPicture, silhouetteSrc } from "/js/avatar.js";
     import { copy } from "/js/copy.js";
     import {
-      applyCopy, bar, copyTextOf, el, messageFor, mountNav, refreshHeader, showLoadFailure, statHelpButton,
-      timeAgo, toast, updateHeader,
+      applyCopy, bar, copyTextOf, el, messageFor, mountNav, refreshHeader, showLoadFailure, statChips,
+      statHelpButton, timeAgo, toast, updateHeader,
     } from "/js/ui.js";
 
     const t = copy.auraFarm;
@@ -73,6 +78,7 @@
     document.getElementById("stats-title").after(statHelpButton());
     document.getElementById("guild-title").textContent = g.title;
 
+    let classes = [];
     let classNames = {};
 
     // ---- The avatar, its gear and the silhouette picker ----
@@ -118,6 +124,38 @@
         const picker = document.getElementById("silhouette-picker");
         picker.open = false;
         picker.querySelector("summary").focus(); // the pressed button is gone; stay in the same place
+      } catch (error) {
+        toast(messageFor(error), "error");
+        button.disabled = false;
+      }
+    }
+
+    // ---- Changing class ----
+
+    // The other classes, as the registration page shows them: name, thesis, main stat.
+    function renderClassOptions(status) {
+      document.getElementById("class-options").replaceChildren(...classes
+        .filter((playerClass) => playerClass.code !== status.classCode)
+        .map((playerClass) => el("li", {}, el("button", {
+          type: "button",
+          className: "pick",
+          onclick: (event) => changeClass(event.currentTarget, playerClass),
+        }, el("span", {}, el("strong", {}, playerClass.name),
+          playerClass.tagline && el("small", {}, playerClass.tagline),
+          playerClass.mainStat && el("span", { className: "main-stat" },
+            copy.register.mainStat, statChips([playerClass.mainStat])))))));
+    }
+
+    // The new class has no silhouette yet, so the picker opens again, as on the first visit.
+    async function changeClass(button, playerClass) {
+      if (!confirm(t.changeClassConfirm(playerClass.name))) return;
+      button.disabled = true;
+      try {
+        await api.patch("/api/me/class", { classCode: playerClass.code });
+        document.getElementById("class-change").open = false;
+        await refreshAndRender();
+        toast(t.classChanged(playerClass.name));
+        document.getElementById("silhouette-picker").scrollIntoView({ block: "center" });
       } catch (error) {
         toast(messageFor(error), "error");
         button.disabled = false;
@@ -274,6 +312,7 @@
 
     function render(status) {
       renderCharacter(status);
+      renderClassOptions(status);
       renderStats(status);
       return renderGuild(status.guild);
     }
@@ -285,7 +324,8 @@
     }
 
     try {
-      const [status, classes] = await Promise.all([mountNav("aura-farm"), api.get("/api/classes")]);
+      let status;
+      [status, classes] = await Promise.all([mountNav("aura-farm"), api.get("/api/classes")]);
       classNames = Object.fromEntries(classes.map((c) => [c.code, c.name]));
       await Promise.all([render(status), loadFeed()]);
       // The Dungeon links here with #guild; the panel only has its height now.

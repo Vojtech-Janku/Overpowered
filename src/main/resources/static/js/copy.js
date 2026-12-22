@@ -224,6 +224,12 @@ export const copy = {
     // Before the first pick the picker is open and the avatar waits; after it, the picker folds away.
     chooseSilhouette: "Choose your silhouette",
     changeSilhouette: "Change silhouette",
+    // Another class, behind a fold under the gear; asked once more before it happens.
+    changeClass: "Change class",
+    changeClassNote: "Your Aura, gold, gear, levels, habits and guild stay. Your class skill and main stat become the new class's, and you pick a new silhouette.",
+    changeClassConfirm: (name) =>
+      `Become a ${name}? You keep your Aura, gold, gear, levels, habits and guild, and pick a new silhouette.`,
+    classChanged: (name) => `You are a ${name} now. Pick your silhouette.`,
     // Each class's five silhouettes, in order; the n-th is /img/silhouettes/<class>-<n>.svg.
     poses: {
       FIGHTER: ["Blade lowered", "Fists up", "Blade on the shoulders", "Foot on a rock", "Crouched lunge"],
