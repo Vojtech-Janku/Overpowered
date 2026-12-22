@@ -25,7 +25,8 @@ import io.github.vojtechjanku.overpowered.user.PlayerLock;
 @Service
 public class FlexService {
 
-    private static final int FEED_SIZE = 30;
+    /** The feed is the guild's latest news, not an archive. */
+    private static final int FEED_SIZE = 7;
 
     private final AppUserRepository users;
     private final PlayerLock playerLock;

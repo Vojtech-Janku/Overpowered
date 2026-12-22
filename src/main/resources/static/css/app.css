@@ -1452,11 +1452,8 @@ body[data-place="monastery"] button:not(.link):not(.ghost) { letter-spacing: 0.0
 .breath-circle[data-phase="in"] { transform: scale(1); transition-duration: 4s; }
 .breath-circle[data-phase="out"] { transform: scale(0.45); transition-duration: 6s; }
 .breath-label { font-size: 1rem; letter-spacing: 0.08em; color: #e6ebf3; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
-@media (prefers-reduced-motion: reduce) {
-  /* No growing and shrinking: the words and a slow change of light do the guiding. */
-  .breath-circle, .breath-circle[data-phase] { transform: none; transition: opacity 3s ease-in-out; }
-  .breath-circle[data-phase="out"] { opacity: 0.55; }
-}
+/* The slow growing and shrinking is the exercise itself, so it stays when a phone asks for less
+   motion: phones with "Remove animations" or "Reduce Motion" on would otherwise show a still circle. */
 
 .timer { display: grid; gap: 14px; }
 .durations { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: none; }

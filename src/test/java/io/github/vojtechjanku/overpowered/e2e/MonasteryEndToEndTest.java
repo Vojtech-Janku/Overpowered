@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.ReducedMotion;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -111,6 +112,26 @@ class MonasteryEndToEndTest extends EndToEndTest {
         page.clock().runFor(3 * 60_000 + 1_000);
         assertThat(wall).isHidden();
         assertThat(wallPanel.locator(".practice-note")).hasText("Finished.");
+    }
+
+    /**
+     * The circle's slow growing and shrinking is the exercise itself, so it moves even on a phone
+     * set to reduce animations (Android's "Remove animations", the iPhone's "Reduce Motion").
+     * Real time, not the fake clock: CSS transitions do not follow it.
+     */
+    @Test
+    void theBreathingCircleMovesEvenWhenThePhoneAsksForLessMotion() {
+        Page page = register(uniqueUsername("still"), "Bard");
+        page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
+        page.navigate(url("/monastery.html"));
+        Locator breathing = page.locator("section").filter(new Locator.FilterOptions().setHasText("Breathing"));
+        Locator circle = breathing.locator(".breath-circle");
+
+        double resting = circle.boundingBox().width;
+        breathing.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
+        page.waitForTimeout(3_500);
+        double breathedIn = circle.boundingBox().width;
+        assertTrue(breathedIn > resting * 1.6, "the circle grew from " + resting + " to only " + breathedIn);
     }
 
     /**
