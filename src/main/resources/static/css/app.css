@@ -1382,7 +1382,9 @@ details.silhouette-picker[open] > summary { margin-bottom: 8px; }
 .guild-forms form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 
 .members { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
-.members li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.members li { display: flex; align-items: baseline; gap: 12px; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.members .member-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.members .member-aura { min-width: 5.5em; text-align: right; color: var(--aura); font-weight: 600; white-space: nowrap; }
 
 /* ---- Agora ---- */
 

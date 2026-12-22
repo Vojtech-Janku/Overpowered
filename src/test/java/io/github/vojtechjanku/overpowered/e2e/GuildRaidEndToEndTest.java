@@ -61,12 +61,13 @@ class GuildRaidEndToEndTest extends EndToEndTest {
         double left = ((Number) hpBar.evaluate("bar => bar.value")).doubleValue();
         assertThat(left).isLessThan(max);
 
-        // And the guild's member list in the Aura Farm has both of them, with no Aura ranking.
+        // And the guild's member list in the Aura Farm has both of them with their Aura, unranked.
         goTo(alice, "Aura Farm");
         Locator members = alice.locator(".members li");
         assertThat(members).hasCount(2);
         assertThat(members.filter(new Locator.FilterOptions().setHasText(aliceName))).hasCount(1);
         assertThat(members.filter(new Locator.FilterOptions().setHasText(bobName))).hasCount(1);
+        assertThat(members.locator(".member-aura")).hasText(new String[] {"0 Aura", "0 Aura"});
         assertThat(alice.locator(".board")).hasCount(0);
     }
 

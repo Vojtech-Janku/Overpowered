@@ -266,12 +266,13 @@
               else toast(g.copyFailed, "error");
             },
           }, g.copyCode)),
-        // Who is in the guild, in the order they joined. No Aura and no ranks: Aura is not for
-        // comparing players.
+        // Who is in the guild, in the order they joined. Their Aura is fun to see, but it is no
+        // leaderboard: no ranks.
         el("h3", {}, g.membersTitle),
         el("ul", { className: "members" }, members.map((member) => el("li", {},
-          el("span", {}, member.displayName),
-          el("span", { className: "muted" }, classNames[member.classCode] ?? member.classCode)))),
+          el("span", { className: "member-name" }, member.displayName),
+          el("span", { className: "muted" }, classNames[member.classCode] ?? member.classCode),
+          el("span", { className: "member-aura" }, g.memberAura(member.aura))))),
         el("button", {
           type: "button",
           className: "danger",
