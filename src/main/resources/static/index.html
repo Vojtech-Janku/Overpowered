@@ -22,6 +22,9 @@
     <p data-message hidden></p>
     <!-- Two columns from 900px; on a phone one list in data-order. -->
     <div class="columns">
+      <!-- On a phone only: the boss stays at the top of the screen while the list scrolls, so a
+           finished habit visibly hits it. A copy of the raid panel's, so screen readers skip it. -->
+      <div class="boss-bar" id="boss-bar" aria-hidden="true" hidden></div>
       <div class="col">
         <section class="panel mission" data-order="1" aria-labelledby="mission-title">
           <h2 id="mission-title" data-copy="mission"></h2>
@@ -213,8 +216,7 @@
       showReward(result.reward);
       // XP, gold, Aura and the boss's HP may all have changed: the server is the authority.
       const { damage } = result.reward;
-      await Promise.allSettled([reload(), refreshHeader(),
-        damage > 0 && loadRaid().then((stage) => stage && bossHit(stage, damage))]);
+      await Promise.allSettled([reload(), refreshHeader(), damage > 0 && hitBoss(damage)]);
       return true;
     }
 
@@ -399,6 +401,38 @@
     /** The raid as last drawn: a shout's toast reads the buff from it. */
     let shownRaid = null;
 
+    /** The boss in the bar that stays on screen on a phone; null without a guild or art. */
+    let barStage = null;
+
+    /** Reloads the raid and shows the boss taking {@code damage}, in the panel and in the bar. */
+    async function hitBoss(damage) {
+      const stage = await loadRaid();
+      for (const shown of [stage, barStage]) if (shown) bossHit(shown, damage);
+    }
+
+    /**
+     * The bar that keeps the boss in view on a phone: its picture, its name and its HP. The HP
+     * meter is kept from one draw to the next, so a hit slides it down instead of redrawing it.
+     */
+    function drawBossBar(raid) {
+      const box = document.getElementById("boss-bar");
+      box.hidden = !raid;
+      if (!raid) {
+        barStage = null;
+        return;
+      }
+      barStage = bossStage(raid, box.querySelector(".boss-stage"));
+      const left = Math.max(raid.hpRemaining, 0);
+      const fill = box.querySelector(".bar-hp span") ?? el("span", {});
+      fill.style.width = `${(100 * left) / Math.max(raid.maxHp, 1)}%`;
+      box.replaceChildren(
+        barStage ?? "",
+        el("div", { className: "bar-info" },
+          el("p", { className: "bar-name" }, raid.bossName),
+          el("div", { className: "bar-hp" }, fill),
+          el("small", { className: "bar-hp-text" }, t.hp(left, raid.maxHp))));
+    }
+
     /**
      * Draws the raid with the player's skill under the boss, and resolves to the boss's stage
      * (null for a boss without art yet).
@@ -407,6 +441,7 @@
       // The raid is 204 (null) when the player is in no guild.
       const [raid, skill] = await Promise.all([api.get("/api/me/raid"), api.get("/api/me/skill")]);
       shownRaid = raid;
+      drawBossBar(raid);
       const box = document.getElementById("raid");
       if (!raid) {
         box.replaceChildren(el("p", { className: "empty" }, t.noGuild, " ",
@@ -491,6 +526,7 @@
         toast(t.skillUsed(copy.skills[code], rewardText(reward)), reward.killingBlow ? "kill" : "ok");
       }
       if (stage) skillEffect(stage, code, reward.damage);
+      if (barStage && reward.damage > 0) bossHit(barStage, reward.damage);
       if (reward.aura) await refreshHeader();
     }
 
@@ -687,6 +723,11 @@
         },
       }));
     }
+
+    // The boss bar sticks just under the top bar, whose height changes with the screen's width.
+    const topbar = document.querySelector(".topbar");
+    new ResizeObserver(() => document.documentElement.style
+      .setProperty("--topbar-h", `${topbar.offsetHeight}px`)).observe(topbar);
 
     try {
       const status = await mountNav("dungeon");
