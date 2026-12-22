@@ -555,7 +555,7 @@ public class HabitService {
         if (result.total() > 0 && result.done() == result.total()) {
             awardAura(userId, Rewards.PERFECT_DAY_AURA, "PERFECT_DAY", yesterday, now);
         } else if (result.total() > 0 && result.done() == 0 && result.goalTicks() == 0) {
-            // A fall: a crack in the avatar's armour, until a reflection in the Monastery gilds it.
+            // A fall: it costs Aura, and the Monastery offers a reflection that wins some back.
             awardAura(userId, Rewards.MISSED_DAY_AURA, "MISSED_DAY", yesterday, now);
         }
 

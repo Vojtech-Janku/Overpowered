@@ -217,8 +217,6 @@ export const copy = {
     title: "Aura Farm",
     avatar: "Your character",
     avatarDescription: (className, aura) => `${className} with ${aura} Aura`,
-    cracks: (cracks, gilded) =>
-      cracks === 0 ? "No cracks in the armour." : `${cracks} cracks in the armour, ${gilded} of them gilded.`,
     equipped: "Equipped",
     nothingEquipped: "Nothing equipped. The Agora sells gear.",
     // Before the first pick the picker is open and the avatar waits; after it, the picker folds away.
@@ -325,7 +323,7 @@ export const copy = {
     skip: "Skip the reflection",
     auraBack: (n) => `Finishing it returns ${n} Aura. Skipping it returns none.`,
     reflected: "The reflection is written.",
-    skipped: "Skipped. The crack stays.",
+    skipped: "Skipped.",
     breathing: "Breathing",
     breathingIntro: "One minute. Breathe with the circle.",
     breatheIn: "Breathe in",

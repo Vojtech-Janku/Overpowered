@@ -148,7 +148,7 @@ public class MonasteryService {
     }
 
     /**
-     * Skips the reflection on a fall: no Aura back, the crack stays, and the Monastery stops
+     * Skips the reflection on a fall: no Aura back, and the Monastery stops
      * asking about it. Under the player's lock for the same reason as {@link #reflect}; the
      * primary key on skipped_fall is the backstop.
      */

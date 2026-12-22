@@ -13,30 +13,18 @@ It writes, in place under src/main/resources:
 - avatar/<class>-<n>.json, each figure in layers with every item fitted to it (layers.py), which
   AvatarArt stacks into the picture of a dressed avatar;
 - static/img/items/<item>.svg, each item's picture for the Agora.
-And into the folder it is given: dressed.html (every figure in a few outfits), items.html (the
-pictures), and torso.json, the box on each figure's chest where the cracks are drawn: copy it into
-TORSO in static/js/avatar.js when a figure's joints change.
+And into the folder it is given: dressed.html (every figure in a few outfits) and items.html (the
+pictures).
 
 The files: trace.py (the sheet into outlines), poses.py (each figure's joints), figure.py,
 geo.py (vectors and curves), items.py (the Agora's items, drawn to fit any figure), layers.py (the
 avatar in layers, and the item pictures), render.py (SVG).
 """
-import json
 import sys
 from pathlib import Path
 
 import layers
 from poses import NAMES, figure
-
-
-def torso_box(fig):
-    """The box for the cracks: across the chest between the shoulders, down to above the hips."""
-    j = fig.j
-    left, right = min(j["ls"][0], j["rs"][0]), max(j["ls"][0], j["rs"][0])
-    top = min(j["ls"][1], j["rs"][1])
-    hips = (j["lh"][1] + j["rh"][1]) / 2
-    span = right - left
-    return dict(x=round(left + span * 0.15), y=round(top + 2), w=round(span * 0.7), h=round((hips - top) * 0.7))
 
 
 # Outfits for the check sheet: each pose dressed in each, to see every item fit every pose.
@@ -66,13 +54,11 @@ def main(out_dir):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     root = Path(__file__).resolve().parents[2] / "src/main/resources"
-    boxes, posed = {}, []
+    posed = []
     for name in NAMES:
         cls, n = name.rsplit("-", 1)
         fig = figure(name)
-        boxes[name] = torso_box(fig)
         posed.append((cls, int(n), fig))
-    (out / "torso.json").write_text(json.dumps(boxes, indent=1) + "\n")
 
     # The avatar in layers, and the Agora's pictures, drawn on the sorcerer in the high collar.
     all_layers = layers.write(root / "avatar", posed)
