@@ -62,8 +62,8 @@ class StatusIntegrationTest {
                 .andExpect(jsonPath("$.silhouette").doesNotExist()) // picked on the first Aura Farm visit
                 .andExpect(jsonPath("$.aura").value(0))
                 .andExpect(jsonPath("$.gold").value(0))
-                .andExpect(jsonPath("$.cracks").value(0))
-                .andExpect(jsonPath("$.gilded").value(0))
+                .andExpect(jsonPath("$.cracks").doesNotExist())
+                .andExpect(jsonPath("$.gilded").doesNotExist())
                 .andExpect(jsonPath("$.fallenDay").doesNotExist())
                 .andExpect(jsonPath("$.dayNumber").value(1))
                 .andExpect(jsonPath("$.marketOpen").value(false))

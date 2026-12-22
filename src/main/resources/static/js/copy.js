@@ -217,13 +217,17 @@ export const copy = {
     title: "Aura Farm",
     avatar: "Your character",
     avatarDescription: (className, aura) => `${className} with ${aura} Aura`,
-    cracks: (cracks, gilded) =>
-      cracks === 0 ? "No cracks in the armour." : `${cracks} cracks in the armour, ${gilded} of them gilded.`,
     equipped: "Equipped",
     nothingEquipped: "Nothing equipped. The Agora sells gear.",
     // Before the first pick the picker is open and the avatar waits; after it, the picker folds away.
     chooseSilhouette: "Choose your silhouette",
     changeSilhouette: "Change silhouette",
+    // Another class, behind a fold under the gear; asked once more before it happens.
+    changeClass: "Change class",
+    changeClassNote: "Your Aura, gold, gear, levels, habits and guild stay. Your class skill and main stat become the new class's, and you pick a new silhouette.",
+    changeClassConfirm: (name) =>
+      `Become a ${name}? You keep your Aura, gold, gear, levels, habits and guild, and pick a new silhouette.`,
+    classChanged: (name) => `You are a ${name} now. Pick your silhouette.`,
     // Each class's five silhouettes, in order; the n-th is /img/silhouettes/<class>-<n>.svg.
     poses: {
       FIGHTER: ["Blade lowered", "Fists up", "Blade on the shoulders", "Foot on a rock", "Crouched lunge"],
@@ -325,7 +329,7 @@ export const copy = {
     skip: "Skip the reflection",
     auraBack: (n) => `Finishing it returns ${n} Aura. Skipping it returns none.`,
     reflected: "The reflection is written.",
-    skipped: "Skipped. The crack stays.",
+    skipped: "Skipped.",
     breathing: "Breathing",
     breathingIntro: "One minute. Breathe with the circle.",
     breatheIn: "Breathe in",

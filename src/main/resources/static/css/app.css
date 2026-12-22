@@ -220,6 +220,9 @@ fieldset.classes legend { padding: 0; margin-bottom: 6px; font-size: 0.85rem; co
 .pick strong { font-family: var(--serif); font-size: 1.05rem; letter-spacing: 0.04em; }
 .pick small { color: var(--muted); font-size: 0.85rem; }
 .pick .main-stat { display: flex; gap: 6px; align-items: center; font-size: 0.78rem; color: var(--muted); }
+/* A class to change to on the Aura Farm: the same card as at registration, as a button. */
+button.pick { width: 100%; text-align: left; font: inherit; }
+button.pick:hover { border-color: var(--accent); }
 
 /* ---- The top bar: the places, Aura, gold, logout ---- */
 
@@ -1067,8 +1070,7 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
   transform: translateX(-50%);
   z-index: 2;
 }
-.avatar .figure,
-.avatar .cracks {
+.avatar .figure {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1078,23 +1080,6 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
 .avatar .figure {
   filter: drop-shadow(0 0 calc(1.5px + var(--power) * 9.5px)
     color-mix(in srgb, var(--rim, #fff) calc(35% + var(--power) * 65%), transparent));
-}
-.avatar .cracks {
-  -webkit-mask: var(--shape) center / 100% 100% no-repeat;
-  mask: var(--shape) center / 100% 100% no-repeat;
-}
-/* A crack is barely there: a hairline you notice only when you look for it. */
-.crack {
-  fill: none;
-  stroke: rgba(150, 160, 185, 0.3);
-  stroke-width: 0.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.crack.gilded {
-  stroke: rgba(255, 211, 106, 0.7);
-  stroke-width: 0.6;
-  filter: drop-shadow(0 0 1px rgba(255, 182, 39, 0.6));
 }
 .avatar .glow {
   position: absolute;
@@ -1286,20 +1271,22 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
 
 .gear { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .gear li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; font-size: 0.88rem; }
+.gear li.empty { display: block; color: var(--muted); }
 .gear .item-art { width: 44px; height: 44px; }
 .gear .slot { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
 
-/* Picked once on the first visit; afterwards it folds away behind "Change silhouette". */
-details.silhouette-picker > summary {
+/* Picked once on the first visit; afterwards it folds away behind "Change silhouette". The class
+   change folds the same way. */
+:is(details.silhouette-picker, details.class-change) > summary {
   display: flex;
   align-items: center;
   gap: 10px;
   list-style: none;
   cursor: pointer;
 }
-details.silhouette-picker > summary::-webkit-details-marker { display: none; }
-details.silhouette-picker > summary h3 { margin: 0; }
-details.silhouette-picker > summary::after {
+:is(details.silhouette-picker, details.class-change) > summary::-webkit-details-marker { display: none; }
+:is(details.silhouette-picker, details.class-change) > summary h3 { margin: 0; }
+:is(details.silhouette-picker, details.class-change) > summary::after {
   content: "";
   flex: none;
   width: 7px;
@@ -1309,8 +1296,11 @@ details.silhouette-picker > summary::after {
   transform: rotate(45deg) translate(-2px, -2px);
   transition: transform 0.15s;
 }
-details.silhouette-picker[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+:is(details.silhouette-picker, details.class-change)[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
 details.silhouette-picker { margin-top: 16px; }
+details.class-change { margin-top: 16px; }
+details.class-change[open] > summary { margin-bottom: 8px; }
+details.class-change > p { margin: 0 0 10px; font-size: 0.85rem; }
 details.silhouette-picker[open] > summary { margin-bottom: 8px; }
 
 .silhouettes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; max-width: 460px; }
