@@ -88,9 +88,9 @@ class DemoDataLoader implements ApplicationRunner {
         AppUser mate = register("mate", "mate123", "mate", "BARD");
         addHistory(mate, "DDPDD", false);
 
-        // The first fall, 8 days ago, was gilded with a reflection the day after. The second one,
+        // The first fall, 8 days ago, got its reflection the day after. The second one,
         // 4 days ago, is still open, so the Monastery shows the reflection form.
-        gildFall(demo.getId(), today.minusDays(8),
+        reflectOnFall(demo.getId(), today.minusDays(8),
                 "Worked late and went to bed without doing anything. Next time the habits come in the morning, before work can take the evening.",
                 "Steel your body and overcome any obstacle.");
 
@@ -298,7 +298,7 @@ class DemoDataLoader implements ApplicationRunner {
     }
 
     /** The reflection written the day after the fall, and the Aura it won back. */
-    private void gildFall(long userId, LocalDate fallDay, String lesson, String reminder) {
+    private void reflectOnFall(long userId, LocalDate fallDay, String lesson, String reminder) {
         OffsetDateTime at = fallDay.plusDays(1).atTime(21, 0).atZone(PRAGUE).toOffsetDateTime();
         jdbc.sql("""
                 INSERT INTO reflection (user_id, fall_day, lesson, reminder, created_at)

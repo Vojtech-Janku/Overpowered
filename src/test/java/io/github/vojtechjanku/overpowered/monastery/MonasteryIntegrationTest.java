@@ -111,8 +111,8 @@ class MonasteryIntegrationTest {
                 .andExpect(jsonPath("$.reflections.length()").value(1))
                 .andExpect(jsonPath("$.reflections[0].reminder").value("Why I started."));
         mvc.perform(get("/api/me/status").session(player.session()))
-                .andExpect(jsonPath("$.cracks").value(1))
-                .andExpect(jsonPath("$.gilded").value(1))
+                .andExpect(jsonPath("$.cracks").doesNotExist())
+                .andExpect(jsonPath("$.gilded").doesNotExist())
                 .andExpect(jsonPath("$.fallenDay").doesNotExist());
     }
 
@@ -165,10 +165,10 @@ class MonasteryIntegrationTest {
         mvc.perform(get("/api/monastery").session(player.session()))
                 .andExpect(jsonPath("$.fallenDay").doesNotExist())
                 .andExpect(jsonPath("$.reflections.length()").value(0));
-        // The crack stays without gold.
+        // The Monastery stops asking, on the status too.
         mvc.perform(get("/api/me/status").session(player.session()))
-                .andExpect(jsonPath("$.cracks").value(1))
-                .andExpect(jsonPath("$.gilded").value(0))
+                .andExpect(jsonPath("$.cracks").doesNotExist())
+                .andExpect(jsonPath("$.gilded").doesNotExist())
                 .andExpect(jsonPath("$.fallenDay").doesNotExist());
         // Skipped is final: no reflection afterwards, and no second skip.
         reflect(player, fallDay).andExpect(status().isConflict());

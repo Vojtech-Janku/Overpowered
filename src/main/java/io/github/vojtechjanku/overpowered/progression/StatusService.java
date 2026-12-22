@@ -45,13 +45,12 @@ public class StatusService {
     }
 
     /**
-     * {@code cracks} counts the falls, {@code gilded} the falls atoned for: the avatar's armour
-     * shows both. {@code fallenDay} and {@code guild} are null when there is none, and
-     * {@code silhouette} until the player has picked one. {@code today} is the player's own day, in
-     * their time zone, for a page that counts from it.
+     * {@code fallenDay} and {@code guild} are null when there is none, and {@code silhouette}
+     * until the player has picked one. {@code today} is the player's own day, in their time zone,
+     * for a page that counts from it.
      */
     public record StatusResponse(String displayName, String classCode, String className, Stat mainStat,
-                                 Integer silhouette, long aura, long gold, long cracks, long gilded,
+                                 Integer silhouette, long aura, long gold,
                                  LocalDate fallenDay, int dayNumber, LocalDate today, boolean marketOpen,
                                  List<StatLevel> stats,
                                  List<EquippedItem> equipped, GuildResponse guild) { }
@@ -60,8 +59,6 @@ public class StatusService {
                             long xpForNextLevel) { }
 
     private record StatTotal(String code, String name, long totalXp) { }
-
-    private record AuraTotals(long aura, long cracks, long gilded) { }
 
     @Transactional(readOnly = true)
     public StatusResponse status(long userId) {
@@ -89,20 +86,18 @@ public class StatusService {
                 })
                 .toList();
 
-        AuraTotals aura = jdbc.sql("""
-                SELECT COALESCE(SUM(amount), 0) AS aura,
-                       COUNT(*) FILTER (WHERE source = 'MISSED_DAY') AS cracks,
-                       COUNT(*) FILTER (WHERE source = 'ATONEMENT') AS gilded
+        long aura = jdbc.sql("""
+                SELECT COALESCE(SUM(amount), 0)
                 FROM xp_event
                 WHERE user_id = :userId AND stat = 'AURA'
                 """)
                 .param("userId", userId)
-                .query(AuraTotals.class)
+                .query(Long.class)
                 .single();
 
         return new StatusResponse(user.getDisplayName(), playerClass.getCode(), playerClass.getName(),
-                playerClass.getMainStat(), user.getSilhouette(), aura.aura(), market.goldOf(userId),
-                aura.cracks(), aura.gilded(), monastery.fallenDay(userId, today).orElse(null), dayNumber, today,
+                playerClass.getMainStat(), user.getSilhouette(), aura, market.goldOf(userId),
+                monastery.fallenDay(userId, today).orElse(null), dayNumber, today,
                 MarketService.isOpen(dayNumber), stats, market.equipped(userId),
                 guilds.findGuildOf(userId).orElse(null));
     }

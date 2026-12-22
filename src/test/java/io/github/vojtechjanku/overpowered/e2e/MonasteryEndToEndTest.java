@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.regex.Pattern;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
@@ -16,8 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The Monastery: after a fall, a reflection wins some Aura back and fills a crack with gold, or
- * the player skips it for nothing; without a fall, breathing and staring into a wall, of which the
+ * The Monastery: after a fall, a reflection wins some Aura back, or the player skips it
+ * for nothing; without a fall, breathing and staring into a wall, of which the
  * first of the day brings a little Aura.
  */
 class MonasteryEndToEndTest extends EndToEndTest {
@@ -32,7 +33,7 @@ class MonasteryEndToEndTest extends EndToEndTest {
         fellYesterday(username);
         page.reload();
 
-        // The fall cost 5 Aura and left a crack; the top bar marks the Monastery.
+        // The fall cost 5 Aura and the top bar marks the Monastery.
         assertThat(page.locator("[data-aura]")).hasText("-5");
         Locator monastery = page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Monastery, a fall to reflect on"));
         assertThat(monastery).isVisible();
@@ -52,10 +53,10 @@ class MonasteryEndToEndTest extends EndToEndTest {
         // With the fall atoned, the Monastery offers its quiet practices instead.
         assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Breathing"))).isVisible();
 
-        // On the Aura Farm, once the avatar has a silhouette, the crack is gilded.
+        // On the Aura Farm, once the avatar has a silhouette, the fall has left no mark on it.
         goTo(page, "Aura Farm");
         pickFirstSilhouette(page);
-        assertThat(page.locator(".avatar .crack.gilded")).hasCount(1);
+        assertNoMarkOfTheFall(page);
     }
 
     @Test
@@ -68,18 +69,17 @@ class MonasteryEndToEndTest extends EndToEndTest {
         assertThat(page.locator("form.reflection")).containsText("Skipping it returns none.");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Skip the reflection")).click();
 
-        assertThat(toast(page)).hasText("Skipped. The crack stays.");
+        assertThat(toast(page)).hasText("Skipped.");
         assertThat(page.locator("[data-aura]")).hasText("-5");
         assertThat(page.locator(".places .marker")).hasCount(0);
         assertThat(page.locator("form.reflection")).hasCount(0);
         assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Breathing"))).isVisible();
         assertThat(page.locator("#reflections")).containsText("No reflections yet.");
 
-        // The crack stays plain, without gold.
+        // A skipped fall leaves no mark on the avatar either.
         goTo(page, "Aura Farm");
         pickFirstSilhouette(page);
-        assertThat(page.locator(".avatar .crack")).hasCount(1);
-        assertThat(page.locator(".avatar .crack.gilded")).hasCount(0);
+        assertNoMarkOfTheFall(page);
     }
 
     /**
@@ -163,5 +163,12 @@ class MonasteryEndToEndTest extends EndToEndTest {
     private static void pickFirstSilhouette(Page page) {
         page.locator("#silhouettes").getByRole(AriaRole.BUTTON).first().click();
         assertThat(page.locator(".avatar")).isVisible();
+    }
+
+    /** Neither the picture, the line below it nor its spoken name shows the fall. */
+    private static void assertNoMarkOfTheFall(Page page) {
+        assertThat(page.locator(".avatar .crack")).hasCount(0);
+        assertThat(page.locator("#caption")).not().containsText("crack");
+        assertThat(page.locator(".avatar")).not().hasAttribute("aria-label", Pattern.compile("crack"));
     }
 }

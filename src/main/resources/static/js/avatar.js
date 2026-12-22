@@ -1,11 +1,9 @@
 // The avatar on the Aura Farm: one of the class's five figures wearing what was bought in the
-// Agora, the class's aura around it, and the gilded cracks over its armour.
+// Agora, and the class's aura around it.
 //
 // Spec, Aura: "Aura shows directly on your avatar: brighter flames around a Fighter, more
 // rotating magic circles around a Sorcerer, cool illusions around a Bard." The effect is
 // pure CSS animation (app.css, section Avatar); prefers-reduced-motion stops it but keeps it.
-//
-// Cracks: every fall is a crack in the armour, every reflection fills one with gold.
 
 import { el } from "/js/ui.js";
 
@@ -27,7 +25,7 @@ export function silhouetteSrc(classCode, n) {
 /**
  * The avatar as one picture: the pose wearing the equipped items, put together by the server
  * (AvatarController). A bought weapon takes the place of the figure's own sword, staff or fiddle.
- * Without {@code effects}, the outline the aura and the cracks are cut to.
+ * Without {@code effects}, the outline the aura is cut to.
  */
 export function avatarSrc(classCode, silhouette, equipped = [], effects = true) {
   // Item names are lower case words and hyphens: safe in a URL as they are.
@@ -41,39 +39,12 @@ export function itemPicture(item) {
   return item.art ? el("img", { className: "item-art", src: `/img/items/${item.art}.svg`, alt: "" }) : null;
 }
 
-/**
- * Where the chest and belly are on each silhouette, in the 200 x 300 viewBox the silhouette SVGs
- * share, measured from the figure's own shoulders and hips (torso.json from
- * tools/silhouettes/generate.py). The cracks are drawn inside this box, then clipped to the
- * figure's outline.
- */
-const TORSO = {
-  "fighter-1": { x: 84, y: 114, w: 32, h: 44 },
-  "fighter-2": { x: 89, y: 94, w: 42, h: 63 },
-  "fighter-3": { x: 81, y: 58, w: 31, h: 67 },
-  "fighter-4": { x: 58, y: 82, w: 60, h: 78 },
-  "fighter-5": { x: 103, y: 149, w: 26, h: 41 },
-  "sorcerer-1": { x: 60, y: 77, w: 33, h: 53 },
-  "sorcerer-2": { x: 71, y: 69, w: 31, h: 72 },
-  "sorcerer-3": { x: 66, y: 100, w: 38, h: 47 },
-  "sorcerer-4": { x: 76, y: 86, w: 38, h: 52 },
-  "sorcerer-5": { x: 96, y: 90, w: 22, h: 52 },
-  "bard-1": { x: 102, y: 49, w: 39, h: 83 },
-  "bard-2": { x: 108, y: 97, w: 22, h: 54 },
-  "bard-3": { x: 76, y: 50, w: 29, h: 71 },
-  "bard-4": { x: 73, y: 126, w: 32, h: 46 },
-  "bard-5": { x: 82, y: 81, w: 33, h: 60 },
-};
-
-/** A number for a class's silhouette, so each of the fifteen gets its own cracks and its own aura. */
+/** A number for a class's silhouette, so each of the fifteen gets its own aura. */
 function seedOf(classCode, n) {
   return ["FIGHTER", "SORCERER", "BARD"].indexOf(classCode) * 5 + n;
 }
 
-/** Drawn at most; the caption still says the real number. */
-const MAX_CRACKS = 12;
-
-/** A small seeded random generator (mulberry32): the same crack looks the same on every load. */
+/** A small seeded random generator (mulberry32): the same aura looks the same on every load. */
 function seeded(seed) {
   let a = seed >>> 0;
   return () => {
@@ -83,43 +54,6 @@ function seeded(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/** One crack: a jagged line running down the armour, with a short branch. */
-function crackPath(box, rand) {
-  const clampX = (x) => Math.min(box.x + box.w, Math.max(box.x, x));
-  let x = box.x + box.w * (0.15 + rand() * 0.7);
-  let y = box.y + box.h * rand() * 0.45;
-  const points = [[x, y]];
-  const steps = 3 + Math.floor(rand() * 3);
-  for (let i = 0; i < steps; i++) {
-    x = clampX(x + (rand() - 0.5) * 16);
-    y = Math.min(box.y + box.h, y + 5 + rand() * 9);
-    points.push([x, y]);
-  }
-  const [bx, by] = points[1 + Math.floor(rand() * (points.length - 1))];
-  const side = rand() < 0.5 ? -1 : 1;
-  const branch = [[bx, by], [clampX(bx + side * (5 + rand() * 6)), by + 3 + rand() * 5],
-    [clampX(bx + side * (9 + rand() * 7)), by + 8 + rand() * 6]];
-  const line = (list) => list.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`).join(" ");
-  return `${line(points)} ${line(branch)}`;
-}
-
-function cracksLayer(classCode, silhouette, cracks, gilded, shape) {
-  const box = TORSO[`${classCode.toLowerCase()}-${silhouette}`] ?? TORSO["fighter-1"];
-  const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", "0 0 200 300");
-  svg.setAttribute("class", "cracks");
-  // Clipped to the figure, so a crack never runs off into the air.
-  svg.style.setProperty("--shape", `url("${shape}")`);
-  const shown = Math.min(cracks, MAX_CRACKS);
-  for (let i = 0; i < shown; i++) {
-    const path = document.createElementNS(SVG, "path");
-    path.setAttribute("d", crackPath(box, seeded(seedOf(classCode, silhouette) * 1000 + i * 7919 + 1)));
-    path.setAttribute("class", i < gilded ? "crack gilded" : "crack");
-    svg.append(path);
-  }
-  return svg;
 }
 
 /** A random number from {@code rand} between lo and hi, rounded for a tidy style attribute. */
@@ -256,10 +190,10 @@ function illusions(power, src, rand) {
 }
 
 /**
- * The avatar stage for a status: { classCode, silhouette, aura, cracks, gilded, equipped }.
+ * The avatar stage for a status: { classCode, silhouette, aura, equipped }.
  * {@code label} is what a screen reader hears instead of the picture.
  */
-export function avatarStage({ classCode, silhouette, aura, cracks, gilded, equipped = [] }, label) {
+export function avatarStage({ classCode, silhouette, aura, equipped = [] }, label) {
   const power = auraPower(aura);
   const src = avatarSrc(classCode, silhouette, equipped);
   // The aura follows the figure with what it wears, but not its glowing eyes or sparks.
@@ -271,7 +205,6 @@ export function avatarStage({ classCode, silhouette, aura, cracks, gilded, equip
 
   const body = el("div", { className: "body" },
     el("img", { className: "figure", src, alt: "" }));
-  body.append(cracksLayer(classCode, silhouette, cracks, gilded, shape));
 
   return el("div", {
     className: "avatar",

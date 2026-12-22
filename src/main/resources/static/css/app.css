@@ -1076,8 +1076,7 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
   transform: translateX(-50%);
   z-index: 2;
 }
-.avatar .figure,
-.avatar .cracks {
+.avatar .figure {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1087,23 +1086,6 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
 .avatar .figure {
   filter: drop-shadow(0 0 calc(1.5px + var(--power) * 9.5px)
     color-mix(in srgb, var(--rim, #fff) calc(35% + var(--power) * 65%), transparent));
-}
-.avatar .cracks {
-  -webkit-mask: var(--shape) center / 100% 100% no-repeat;
-  mask: var(--shape) center / 100% 100% no-repeat;
-}
-/* A crack is barely there: a hairline you notice only when you look for it. */
-.crack {
-  fill: none;
-  stroke: rgba(150, 160, 185, 0.3);
-  stroke-width: 0.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.crack.gilded {
-  stroke: rgba(255, 211, 106, 0.7);
-  stroke-width: 0.6;
-  filter: drop-shadow(0 0 1px rgba(255, 182, 39, 0.6));
 }
 .avatar .glow {
   position: absolute;
