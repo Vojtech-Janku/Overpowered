@@ -19,3 +19,6 @@ out/
 # Local notes
 CLAUDE.md
 docs/*.md
+
+# The silhouette tool's compiled Python
+__pycache__/

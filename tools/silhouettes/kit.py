@@ -86,7 +86,8 @@ def torso(f, chest=1.0, waist=0.78, hips=1.0, neck=6.5):
         pts += part
         if sgn == -1:
             pts.append(add(c_h, mul(up, -12)))
-    f.body.append(outline(pts))
+    f.torso_shape = outline(pts)
+    f.body.append(f.torso_shape)
 
 
 def transform(f, k, origin=(100, 290), dx=0.0, dy=0.0):
@@ -99,13 +100,29 @@ def transform(f, k, origin=(100, 290), dx=0.0, dy=0.0):
         return affinity.translate(affinity.scale(shape, k, k, origin=(ox, oy, 0)), dx, dy)
     def p(pt):
         return (ox + (pt[0] - ox) * k + dx, oy + (pt[1] - oy) * k + dy)
+    moved = {}
     for name in ("back", "body", "front", "weapon", "lines", "weapon_lines"):
-        setattr(f, name, [g(s) for s in getattr(f, name)])
+        new = []
+        for s in getattr(f, name):
+            new.append(g(s))
+            moved[id(s)] = id(new[-1])
+        setattr(f, name, new)
     f.hand_shapes = {s: g(h) for s, h in f.hand_shapes.items() if h is not None}
+    if getattr(f, "torso_shape", None) is not None:
+        f.torso_shape = g(f.torso_shape)
     for key, val in list(f.j.items()):
         if isinstance(val, tuple) and len(val) == 2 and key not in ("up",):
             f.j[key] = p(val)
-    f.accents = [(kind, p(c), r * k) if not isinstance(c, BaseGeometry) else (kind, g(c), r) for kind, c, r in f.accents]
+    accents = []
+    for a in f.accents:
+        kind, c, r = a
+        accents.append((kind, g(c), r) if isinstance(c, BaseGeometry) else (kind, p(c), r * k))
+        moved[id(a)] = id(accents[-1])
+    f.accents = accents
+    f.parts = {name: {moved.get(i, i) for i in ids} for name, ids in f.parts.items()}
+    f.scale = k
+    # Items drawn on the figure later are measured from its head, so the head shrinks with it.
+    f.b = dict(f.b, head=tuple(x * k for x in f.b["head"]))
     if f.grip:
         f.grip["x"], f.grip["y"] = p((f.grip["x"], f.grip["y"]))
     return f

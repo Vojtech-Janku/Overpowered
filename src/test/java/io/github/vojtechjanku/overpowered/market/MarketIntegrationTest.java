@@ -108,6 +108,9 @@ class MarketIntegrationTest {
         }
         assertThat(groups.keySet()).containsExactly("GEAR", "CLOTHES", "HEAD", "SHIELD", "WEAPON", "ARMOUR", "EFFECT");
         assertThat(groups.values()).containsOnly(5);
+        // Each item names its drawing: its picture here and the layer the avatar wears.
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].art")).hasSize(35).doesNotContainNull()
+                .doesNotHaveDuplicates().contains("lantern-pole", "horned-helmet", "drifting-sparks");
     }
 
     @Test
@@ -220,7 +223,8 @@ class MarketIntegrationTest {
         mvc.perform(get("/api/me/status").session(player.session()))
                 .andExpect(jsonPath("$.equipped.length()").value(1))
                 .andExpect(jsonPath("$.equipped[0].itemId").value(other))
-                .andExpect(jsonPath("$.equipped[0].slot").value("GEAR"));
+                .andExpect(jsonPath("$.equipped[0].slot").value("GEAR"))
+                .andExpect(jsonPath("$.equipped[0].art").value(artOf(other)));
 
         mvc.perform(post("/api/market/items/{id}/unequip", other).session(player.session()).with(csrf()))
                 .andExpect(status().isOk())
@@ -253,6 +257,10 @@ class MarketIntegrationTest {
         for (int i = 0; i < hardQuests; i++) {
             players.doQuest(player, "HARD", "[\"STR\"]").andExpect(status().isOk());
         }
+    }
+
+    private String artOf(int itemId) {
+        return jdbc.sql("SELECT art FROM item WHERE id = :id").param("id", itemId).query(String.class).single();
     }
 
     /** The n-th item of the GEAR slot for sale; they all cost 50. */

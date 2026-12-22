@@ -1,5 +1,5 @@
-// The avatar on the Aura Farm: one of the class's four silhouettes until a real avatar is
-// generated, the class's aura around it, and the gilded cracks over its armour.
+// The avatar on the Aura Farm: one of the class's four poses wearing what was bought in the
+// Agora, the class's aura around it, and the gilded cracks over its armour.
 //
 // Spec, Aura: "Aura shows directly on your avatar: brighter flames around a Fighter, more
 // rotating magic circles around a Sorcerer, cool illusions around a Bard." The effect is
@@ -19,9 +19,26 @@ export function auraPower(aura) {
   return Math.min(1, Math.log10(1 + Math.max(0, aura)) / 3);
 }
 
-/** The file of a class's {@code n}-th silhouette, 1 to 4. */
+/** The file of a class's {@code n}-th silhouette, 1 to 4, as the pose picker shows it. */
 export function silhouetteSrc(classCode, n) {
   return `/img/silhouettes/${classCode.toLowerCase()}-${n}.svg`;
+}
+
+/**
+ * The avatar as one picture: the pose wearing the equipped items, put together by the server
+ * (AvatarController). A bought helmet takes the place of the pose's own hat, a bought sword that
+ * of its blade. Without {@code effects}, the outline the aura and the cracks are cut to.
+ */
+export function avatarSrc(classCode, silhouette, equipped = [], effects = true) {
+  // Item names are lower case words and hyphens: safe in a URL as they are.
+  const wear = equipped.map((item) => item.art).filter(Boolean).sort();
+  const query = [wear.length ? `wear=${wear.join(",")}` : "", effects ? "" : "effects=false"].filter(Boolean);
+  return `/avatar/${classCode.toLowerCase()}-${silhouette}.svg${query.length ? `?${query.join("&")}` : ""}`;
+}
+
+/** An item's picture, as the Agora and the gear list show it; nothing for an item without one. */
+export function itemPicture(item) {
+  return item.art ? el("img", { className: "item-art", src: `/img/items/${item.art}.svg`, alt: "" }) : null;
 }
 
 /**
@@ -84,13 +101,13 @@ function crackPath(box, rand) {
   return `${line(points)} ${line(branch)}`;
 }
 
-function cracksLayer(classCode, silhouette, cracks, gilded) {
+function cracksLayer(classCode, silhouette, cracks, gilded, shape) {
   const box = TORSO[`${classCode.toLowerCase()}-${silhouette}`] ?? TORSO["fighter-1"];
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 200 300");
   svg.setAttribute("class", "cracks");
   // Clipped to the figure, so a crack never runs off into the air.
-  svg.style.setProperty("--shape", `url("${silhouetteSrc(classCode, silhouette)}")`);
+  svg.style.setProperty("--shape", `url("${shape}")`);
   const shown = Math.min(cracks, MAX_CRACKS);
   for (let i = 0; i < shown; i++) {
     const path = document.createElementNS(SVG, "path");
@@ -235,20 +252,22 @@ function illusions(power, src, rand) {
 }
 
 /**
- * The avatar stage for a status: { classCode, silhouette, aura, cracks, gilded }.
+ * The avatar stage for a status: { classCode, silhouette, aura, cracks, gilded, equipped }.
  * {@code label} is what a screen reader hears instead of the picture.
  */
-export function avatarStage({ classCode, silhouette, aura, cracks, gilded }, label) {
+export function avatarStage({ classCode, silhouette, aura, cracks, gilded, equipped = [] }, label) {
   const power = auraPower(aura);
-  const src = silhouetteSrc(classCode, silhouette);
+  const src = avatarSrc(classCode, silhouette, equipped);
+  // The aura follows the figure with what it wears, but not its glowing eyes or sparks.
+  const shape = avatarSrc(classCode, silhouette, equipped, false);
   const rand = seeded(seedOf(classCode, silhouette) * 31 + 7);
   const effect = classCode === "SORCERER" ? circles(power)
-    : classCode === "BARD" ? illusions(power, src, rand)
-    : envelope(power, src, rand);
+    : classCode === "BARD" ? illusions(power, shape, rand)
+    : envelope(power, shape, rand);
 
   const body = el("div", { className: "body" },
     el("img", { className: "figure", src, alt: "" }));
-  body.append(cracksLayer(classCode, silhouette, cracks, gilded));
+  body.append(cracksLayer(classCode, silhouette, cracks, gilded, shape));
 
   return el("div", {
     className: "avatar",

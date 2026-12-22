@@ -5,6 +5,8 @@ pieces worn over it (a pauldron, a belt, a hood): their edges, where they lie ov
 become thin dark-grey lines, so the figure reads as more than a flat blot. {weapon} is the
 pose's default weapon, kept apart so a bought weapon can take its place.
 """
+from contextlib import contextmanager
+from copy import copy
 
 from shapely.geometry import box
 from shapely.ops import unary_union
@@ -13,6 +15,9 @@ from geo import (add, ang, angle_of, blob, circ, curve, dist, ell, hull2, ik, le
                  perp, poly, rot, tapered, v)
 
 GROUND = 290.0
+
+# The lists a figure's pieces are kept in.
+PIECES = ("back", "body", "front", "weapon", "lines", "weapon_lines", "accents")
 
 BUILD = {
     "m": dict(spine=74, neck=24.5, upper=47, fore=43, thigh=66, shin=60, sh=23.0, hip=10.5,
@@ -62,6 +67,41 @@ class Figure:
         self.grip = None         # where the hand holds the default weapon, and which way it points
         self.shield = None
         self.hand_shapes = {}    # each hand, so a hand can be drawn again over the weapon it grips
+        self.parts = {}          # the pose's own "head" gear, "cloak" and "weapon": name -> ids of their pieces
+        self.facing = 0          # -1 when the figure is seen from the side, facing left
+        self.scale = 1.0         # below 1 when the finished figure was shrunk to fit
+
+    @contextmanager
+    def part(self, name):
+        """Marks what is drawn inside the block as the pose's own {name}, so that a bought item of
+        that slot can be drawn in its place."""
+        before = {id(x) for x in self.pieces()}
+        yield
+        self.parts.setdefault(name, set()).update(id(x) for x in self.pieces() if id(x) not in before)
+
+    def pieces(self):
+        return [x for name in PIECES for x in getattr(self, name)]
+
+    def keep(self, test):
+        """A copy of the figure with only the pieces whose id {test} accepts."""
+        g = copy(self)
+        for name in PIECES:
+            setattr(g, name, [x for x in getattr(self, name) if test(id(x))])
+        return g
+
+    def only(self, part):
+        return self.keep(lambda i: i in self.parts.get(part, ()))
+
+    def full(self):
+        """The figure as it is drawn when nothing is bought: without its spare parts."""
+        return self.keep(lambda i: i not in self.parts.get("spare", ()))
+
+    def bare(self):
+        """The figure without its own head gear, cloak, weapon and spare parts."""
+        own = set().union(*self.parts.values()) if self.parts else set()
+        g = self.keep(lambda i: i not in own)
+        g.weapon, g.weapon_lines = [], []
+        return g
 
     # ------------------------------------------------------------ frames
     def u(self):
