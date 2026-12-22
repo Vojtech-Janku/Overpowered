@@ -61,6 +61,7 @@
     import { activityForm, scheduleLabel } from "/js/activity-form.js";
     import { api, ApiError, newRequestId } from "/js/api.js";
     import { bossHit, bossStage, skillEffect } from "/js/boss.js";
+    import { skillEmblem } from "/js/skills.js";
     import { copy } from "/js/copy.js";
     import { questDrag } from "/js/quest-drag.js";
     import {
@@ -492,10 +493,10 @@
       const name = copy.skills[skill.code];
       return el("div", { className: "skill", dataset: { skill: skill.code, ready: skill.ready } },
         el("button", {
-          type: "button", className: "skill-use", ariaLabel: t.useSkill(name),
+          type: "button", className: "skill-use", ariaLabel: t.useSkill(name), dataset: { skill: skill.code },
           disabled: !skill.ready || raid.status !== "ACTIVE",
           onclick: (event) => useSkill(event.currentTarget, skill.code),
-        }, name),
+        }, el("span", { className: "skill-emblem" }, skillEmblem(skill.code)), el("span", { className: "skill-name" }, name)),
         el("small", { className: "charge" },
           skill.ready ? t.skillCharged
             : skill.practicedToday ? t.skillTomorrow
