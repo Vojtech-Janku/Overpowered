@@ -6,12 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 import com.microsoft.playwright.Dialog;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.assertions.LocatorAssertions;
 import com.microsoft.playwright.options.AriaRole;
 
 import org.junit.jupiter.api.Test;
@@ -163,6 +165,70 @@ class QuestlineEndToEndTest extends EndToEndTest {
     }
 
     /**
+     * A questline folds to its head: the title, the time left, the actions and how many quests are
+     * open in it. It stays folded through a reload and the redraws after a quest is done, takes a
+     * card dropped on its head, and is forgotten once it is gone.
+     */
+    @Test
+    void aQuestlineFoldsToItsHead() {
+        Page page = register(uniqueUsername("fold"), "Bard");
+        startQuestline(page, "Learn Spanish");
+        startQuestline(page, "Run a marathon");
+        newQuest(page, "Learn 20 words");
+        newQuest(page, "Watch a film in Spanish");
+        newQuest(page, "Buy shoes");
+        dragInto(page, "Learn 20 words", "Learn Spanish");
+        dragInto(page, "Buy shoes", "Run a marathon");
+        Locator spanish = questline(page, "Learn Spanish");
+        Locator marathon = questline(page, "Run a marathon");
+        String spanishId = spanish.getAttribute("data-id");
+
+        // Open by default.
+        assertThat(foldButton(page, "Fold Learn Spanish")).hasAttribute("aria-expanded", "true");
+        assertThat(spanish.getByText("Learn 20 words")).isVisible();
+        assertThat(spanish).not().containsText("open quest", new LocatorAssertions.ContainsTextOptions().setUseInnerText(true));
+
+        foldButton(page, "Fold Learn Spanish").click();
+        Locator unfold = foldButton(page, "Unfold Learn Spanish");
+        assertThat(unfold).hasAttribute("aria-expanded", "false");
+        assertThat(spanish.getByText("Learn 20 words")).isHidden();
+        assertThat(spanish).containsText("1 open quest");
+        assertThat(spanish).containsText("7 days left");
+        assertThat(dropButton(page, "Learn Spanish")).isVisible();
+        assertThat(marathon.getByText("Buy shoes")).isVisible();
+
+        // A card dropped on the folded head goes in.
+        page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText("Watch a film in Spanish"))
+                .dragTo(spanish, new Locator.DragToOptions().setSourcePosition(60, 10));
+        saved(page);
+        assertThat(page.locator("#quests")).not().containsText("Watch a film in Spanish");
+        assertThat(spanish).containsText("2 open quests");
+
+        // Still folded after a reload, and after the lists are drawn again.
+        page.reload();
+        assertThat(unfold).hasAttribute("aria-expanded", "false");
+        assertThat(spanish.getByText("Learn 20 words")).isHidden();
+        complete(page, marathon, "Buy shoes");
+        assertThat(spanish.getByText("Learn 20 words")).isHidden();
+        assertThat(spanish).containsText("2 open quests");
+
+        // A questline that is gone is forgotten.
+        startQuestline(page, "Empty goal");
+        foldButton(page, "Fold Empty goal").click();
+        assertEquals(2, foldedIds(page).size());
+        dropButton(page, "Empty goal").click();
+        assertThat(page.locator("#questlines")).not().containsText("Empty goal");
+        assertEquals(List.of(spanishId), foldedIds(page));
+
+        // Unfolded from the keyboard: the quests are back, in the order they went in.
+        unfold.press("Enter");
+        assertThat(foldButton(page, "Fold Learn Spanish")).hasAttribute("aria-expanded", "true");
+        assertThat(spanish.locator(".row strong")).hasText(new String[] {"Learn 20 words", "Watch a film in Spanish"});
+        page.reload();
+        assertThat(spanish.getByText("Learn 20 words")).isVisible();
+    }
+
+    /**
      * The deadline picker counts from the player's own day, not the device's: a player travelling
      * west of home would otherwise pick a "today" the server calls yesterday. Kiritimati (UTC+14)
      * and Pago Pago (UTC-11) are always on different days.
@@ -217,6 +283,22 @@ class QuestlineEndToEndTest extends EndToEndTest {
     /** Waits until a dropped card is saved and the lists are drawn again. */
     private static void saved(Page page) {
         assertThat(page.locator(".panel[aria-busy=true]")).hasCount(0);
+    }
+
+    private static Locator questline(Page page, String title) {
+        return page.locator("#questlines .questline").filter(new Locator.FilterOptions().setHasText(title));
+    }
+
+    /** "Fold <title>" or "Unfold <title>". */
+    private static Locator foldButton(Page page, String name) {
+        return page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(name).setExact(true));
+    }
+
+    /** The questlines folded on this device, as their ids. */
+    @SuppressWarnings("unchecked")
+    private static List<String> foldedIds(Page page) {
+        return (List<String>) page.evaluate(
+                "() => JSON.parse(localStorage.getItem('overpowered.foldedQuestlines') ?? '[]').map(String)");
     }
 
     private static Locator dropButton(Page page, String title) {

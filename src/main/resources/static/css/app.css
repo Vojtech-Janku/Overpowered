@@ -631,6 +631,35 @@ button.task:hover .check { border-color: var(--accent); }
 .questline .overdue .hint { color: var(--muted); font-size: 0.8rem; }
 .questline-head .actions { display: flex; gap: 6px; flex: none; align-items: center; }
 .questline .rows { padding-left: 8px; }
+/* The chevron before the title folds the questline to its head, the way the Aura Farm's pickers
+   fold: pointing down while folded, up while open. Folded, the head says how many quests are open.
+   The chevron sits on the title's first line, also when a long title wraps; the actions stay centred. */
+.questline-head .goal { flex: 1 1 auto; align-self: flex-start; padding-top: 4px; }
+.questline-head button.fold {
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 3px -4px 0 0;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+}
+.questline-head button.fold::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform 0.15s;
+}
+.questline-head button.fold[aria-expanded="true"]::after { transform: rotate(-135deg) translate(-2px, -2px); }
+.questline-head button.fold:hover::after { border-color: var(--accent); }
+.questline-head .fold-count { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.questline[data-folded="true"] > .rows, .questline:not([data-folded="true"]) .fold-count { display: none; }
 
 /* ---- Quest cards: dragged into a questline, out of one, and into an order (quest-drag.js) ---- */
 
