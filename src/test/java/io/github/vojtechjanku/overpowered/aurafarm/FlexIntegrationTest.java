@@ -74,6 +74,22 @@ class FlexIntegrationTest {
                 .andExpect(jsonPath("$[*].text", contains("A stranger's")));
     }
 
+    /** The feed is the latest seven, newest first: the guild's news, not an archive. */
+    @Test
+    void theFeedShowsTheLatestSevenFlexes() throws Exception {
+        var me = players.register("FIGHTER");
+        var mate = players.register("BARD");
+        players.newGuild(me, mate);
+        for (int i = 1; i <= 9; i++) {
+            flex(i % 2 == 0 ? mate : me, "Flex " + i);
+        }
+
+        mvc.perform(get("/api/flexes").session(me.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].text",
+                        contains("Flex 9", "Flex 8", "Flex 7", "Flex 6", "Flex 5", "Flex 4", "Flex 3")));
+    }
+
     @Test
     void theFirstThreeFlexesOfTheDayPayAura() throws Exception {
         var player = players.register("BARD");
