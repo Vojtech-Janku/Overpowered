@@ -75,7 +75,7 @@ export function activityForm({ name, label, buttonLabel, buttonText, mainStat, s
   const how = withDays ? howOften(name, initial?.goal, days) : null;
 
   const form = el("form", {
-    className: withDays ? "quick with-days" : "quick",
+    className: "quick",
     ariaLabel: label,
     onsubmit: async (event) => {
       event.preventDefault();
@@ -115,12 +115,16 @@ export function activityForm({ name, label, buttonLabel, buttonText, mainStat, s
       }
     },
   },
-  el("label", { className: "quick-title" }, el("span", { className: "sr-only" }, label), title),
+  // Add sits on the title's line, so it never drops to a line of its own; an edit's Cancel and
+  // Save close the form at its end.
+  el("div", { className: "quick-line" },
+    el("label", { className: "quick-title" }, el("span", { className: "sr-only" }, label), title),
+    !cancel && button),
   difficulty,
   toggles,
   how?.element,
   days,
-  cancel ? el("span", { className: "buttons" }, cancel, button) : button);
+  cancel && el("span", { className: "buttons" }, cancel, button));
   if (onCancel) {
     form.addEventListener("keydown", (event) => {
       if (event.key === "Escape") onCancel();

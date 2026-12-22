@@ -514,6 +514,9 @@ button.task:hover .check { border-color: var(--accent); }
   margin-bottom: 14px;
 }
 .quick-title { flex: 1 1 100%; display: block; }
+/* The title and Add share the first line, as tall as each other; the choices go under them. */
+.quick-line { flex: 1 1 100%; display: flex; gap: 8px; min-width: 0; }
+.quick-line .quick-title { flex: 1 1 auto; min-width: 0; }
 .quick .seg, .quick .toggles {
   display: inline-flex;
   margin: 0;
@@ -555,9 +558,7 @@ button.task:hover .check { border-color: var(--accent); }
 }
 .quick fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quick .add { margin-left: auto; padding: 8px 16px; }
-/* A habit's days: the toggles and the quick picks on a line of their own, the buttons after them. */
-.quick.with-days { flex-wrap: wrap; }
-.quick.with-days .add, .quick.with-days .buttons { margin-left: auto; }
+.quick-line .add { flex: none; margin-left: 0; }
 .quick [hidden] { display: none !important; }
 .quick .how-often { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 /* "How often" is one menu that shows its choice; the chevron says it opens. */
@@ -573,6 +574,7 @@ button.task:hover .check { border-color: var(--accent); }
 }
 .quick .goal-times input { width: 4.5em; padding: 7px 9px; }
 .meta .goal-met { color: var(--accent); font-weight: 650; }
+/* A habit's days: the toggles and the quick picks on a line of their own. */
 .quick .day-picker { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 /* The days are not like the other toggles: round, dotted while off, a pale moon when on. */
 .quick .days { gap: 6px; }
@@ -736,18 +738,6 @@ fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left
 .stat-help p { display: grid; gap: 2px; margin: 0 0 10px; font-size: 0.85rem; line-height: 1.4; }
 .stat-help p:last-child { margin-bottom: 0; }
 .stat-help p strong { color: var(--chip, var(--text)); letter-spacing: 0.04em; }
-
-@media (min-width: 560px) {
-  .quick { flex-wrap: nowrap; }
-  .quick-title { flex: 1 1 auto; }
-  .quick .add { margin-left: 0; }
-}
-/* In a half-width column the form needs two lines again. */
-@media (min-width: 900px) {
-  .quick { flex-wrap: wrap; }
-  .quick-title { flex: 1 1 100%; }
-  .quick .add { margin-left: auto; }
-}
 
 /* ---- Dungeon ---- */
 

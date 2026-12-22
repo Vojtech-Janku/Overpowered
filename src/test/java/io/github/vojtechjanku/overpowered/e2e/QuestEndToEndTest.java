@@ -2,6 +2,7 @@ package io.github.vojtechjanku.overpowered.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.util.List;
 
@@ -9,6 +10,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.BoundingBox;
 
 import org.junit.jupiter.api.Test;
 
@@ -63,6 +65,28 @@ class QuestEndToEndTest extends EndToEndTest {
                 .locator("#questlines, #quests, #quest-form, #questline-form")
                 .evaluateAll("nodes => nodes.map((node) => node.id)");
         assertThat(order).isEqualTo(List.of("questlines", "quests", "quest-form", "questline-form"));
+    }
+
+    /**
+     * Add sits on the title's line, at its right, in the new-quest and new-habit forms alike: on a
+     * desktop's half-width column and on a phone, it never drops to a line of its own.
+     */
+    @Test
+    void addSitsBesideTheTitle() {
+        Page page = register(uniqueUsername("oneline"), "Fighter");
+        page.locator("#all-habits > summary").click();
+        for (int width : new int[] {1280, 420, 360}) {
+            page.setViewportSize(width, 900);
+            for (String kind : List.of("quest", "habit")) {
+                Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New " + kind));
+                BoundingBox title = form.getByLabel("New " + kind).boundingBox();
+                BoundingBox add = form.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Add " + kind))
+                        .boundingBox();
+                String where = "the " + kind + " form at " + width + " px";
+                assertThat(add.y + add.height / 2).as(where).isCloseTo(title.y + title.height / 2, within(2.0));
+                assertThat(add.x).as(where).isGreaterThan(title.x + title.width);
+            }
+        }
     }
 
     /** Nothing pops up over a stat; the "?" by the stat picker shows all five at once. */
