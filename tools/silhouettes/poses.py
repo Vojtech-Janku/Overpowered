@@ -46,7 +46,8 @@ def fighter_1():
     w.gorget(f, h=8)
     w.pauldron(f, "l", r=19, plates=3, spike=11)
     w.pauldron(f, "r", r=20, plates=3, spike=13)
-    w.sword(f, (61, 150), 206, blade=66, width=8.5, guard=24, handle=14, pommel=3.6, point=13, z="front")
+    with f.part("weapon"):
+        w.sword(f, (61, 150), 206, blade=66, width=8.5, guard=24, handle=14, pommel=3.6, point=13, z="front")
     f.grip["hand"] = "l"
     return kit.transform(f, 0.86, dx=-14)
 
@@ -74,11 +75,13 @@ def fighter_2():
             c = lerp(kn, an, t)
             f.lines.append(LineString([add(c, (-7, -1.5)), add(c, (7, 1.5))]))
     w.belt(f, at=0.86)
-    kit.hair(f, [(-1.05, 0.55), (-1.3, -0.3), (-1.0, -1.15), (-0.2, -1.6), (0.75, -1.75, S), (1.25, -1.0),
-                 (1.55, -0.1), (1.75, 0.9), (2.05, 1.7), (2.3, 2.6, S), (1.6, 2.4), (0.6, 2.55), (-0.5, 2.4),
-                 (-1.6, 2.6, S), (-1.4, 1.9), (-0.9, 1.25)], layer="front")
+    with f.part("head"):
+        kit.hair(f, [(-1.05, 0.55), (-1.3, -0.3), (-1.0, -1.15), (-0.2, -1.6), (0.75, -1.75, S), (1.25, -1.0),
+                     (1.55, -0.1), (1.75, 0.9), (2.05, 1.7), (2.3, 2.6, S), (1.6, 2.4), (0.6, 2.55), (-0.5, 2.4),
+                     (-1.6, 2.6, S), (-1.4, 1.9), (-0.9, 1.25)], layer="front")
     w.bracer(f, "l", w=1.6)
-    w.sword(f, (64, 172), 116, blade=100, width=6.5, guard=18, handle=13, pommel=3.0, point=10, z="front")
+    with f.part("weapon"):
+        w.sword(f, (64, 172), 116, blade=100, width=6.5, guard=18, handle=13, pommel=3.0, point=10, z="front")
     f.grip["hand"] = "l"
     return f
 
@@ -107,7 +110,8 @@ def fighter_3():
     w.bracer(f, "r", w=1.2)
     w.pauldron(f, "l", r=14, plates=3, spike=15)
     w.spikes(f, [(66, 140), (65, 148), (66, 132)], [(-1, -0.3), (-1, 0), (-1, -0.6)], size=6, width=3.5)
-    w.sword(f, (139, 138), 122, blade=128, width=6.5, guard=22, handle=13, pommel=3.2, point=10, z="back")
+    with f.part("weapon"):
+        w.sword(f, (139, 138), 122, blade=128, width=6.5, guard=22, handle=13, pommel=3.2, point=10, z="back")
     return f
 
 
@@ -125,9 +129,10 @@ def fighter_4():
     kit.hair(f, [(-0.95, -0.25, S), (-0.85, -0.85), (-0.2, -1.14), (0.7, -0.95), (1.05, -0.3), (0.9, 0.3),
                  (0.4, -0.35), (-0.35, -0.55)])
     # Torso in profile: chest forward, a straight back, the hips swaying back.
-    f.body.append(outline([(106, 94), (120, 95), (124, 106), (123, 122), (120, 136), (121, 148), (127, 160),
-                           (129, 172), (123, 182), (108, 182), (103, 172), (102, 160), (101, 148), (100, 138),
-                           (96, 128), (91, 118), (95, 108), (101, 101)]))
+    f.torso_shape = outline([(106, 94), (120, 95), (124, 106), (123, 122), (120, 136), (121, 148), (127, 160),
+                             (129, 172), (123, 182), (108, 182), (103, 172), (102, 160), (101, 148), (100, 138),
+                             (96, 128), (91, 118), (95, 108), (101, 101)])
+    f.body.append(f.torso_shape)
     kit.leg(f, "l", k=1.0, boot=2.0, toe=(1, 0.2))
     kit.leg(f, "r", k=1.0, boot=2.0, toe=(-1, 0.75))
     kit.arm(f, "l", k=1.0, hand="fist", toward=(62, 116))
@@ -144,8 +149,10 @@ def fighter_4():
     w.spikes(f, [(129, 194), (128, 206), (131, 240), (130, 252), (121, 244), (120, 256)],
              (1, 0.55), size=6.5, width=4)
     f.front.append(w.radiant((128, 284), 1.3, rays=6, long=3.6, short=3.6, seed=1))
-    w.sword(f, (68, 127), 72, blade=136, width=11, guard=30, handle=19, pommel=4.5, point=13, z="front")
+    with f.part("weapon"):
+        w.sword(f, (68, 127), 72, blade=136, width=11, guard=30, handle=19, pommel=4.5, point=13, z="front")
     f.grip["hand"] = "lr"
+    f.facing = -1
     # Seen from the side, the shoulders overlap; the cracks go on the chest instead.
     f.torso_box = dict(x=101, y=104, w=20, h=44)
     return f
@@ -173,14 +180,18 @@ def sorcerer_1():
     kit.torso(f, chest=0.9, waist=0.7, hips=0.7, neck=5.5)
     kit.arm(f, "l", k=0.8, hand="claw", toward=(46, 196), spread=1.7, curl=0.55)
     kit.arm(f, "r", k=0.8, hand="claw", toward=(154, 196), spread=1.7, curl=0.55, thumb=-1)
+    # A head under the cowl, shown only when a bought hat takes the cowl's place.
+    with f.part("spare"):
+        f.head()
     # Horned cowl with a tall crest, and a pointed chin.
-    f.body.append(outline([(*f.at_head(*p[:2]), *p[2:]) for p in
-                           [(-0.72, 0.85), (-1.0, 0.1), (-1.05, -0.55), (-1.75, -1.2, S), (-0.7, -0.86),
-                            (-0.32, -1.18), (0, -2.15, S), (0.32, -1.18), (0.7, -0.86), (1.75, -1.2, S),
-                            (1.05, -0.55), (1.0, 0.1), (0.72, 0.85), (0, 1.12, S)]]))
-    for sgn in (-1, 1):
-        eye = outline([f.at_head(sgn * 0.12, 0.05), f.at_head(sgn * 0.55, -0.2) + ("s",), f.at_head(sgn * 0.45, 0.12)])
-        f.accents.append(("glow", eye, (EYES, 0.9)))
+    with f.part("head"):
+        f.body.append(outline([(*f.at_head(*p[:2]), *p[2:]) for p in
+                               [(-0.72, 0.85), (-1.0, 0.1), (-1.05, -0.55), (-1.75, -1.2, S), (-0.7, -0.86),
+                                (-0.32, -1.18), (0, -2.15, S), (0.32, -1.18), (0.7, -0.86), (1.75, -1.2, S),
+                                (1.05, -0.55), (1.0, 0.1), (0.72, 0.85), (0, 1.12, S)]]))
+        for sgn in (-1, 1):
+            eye = outline([f.at_head(sgn * 0.12, 0.05), f.at_head(sgn * 0.55, -0.2) + ("s",), f.at_head(sgn * 0.45, 0.12)])
+            f.accents.append(("glow", eye, (EYES, 0.9)))
     # The winged collar, rising behind the head to two sharp points.
     for sgn in (-1, 1):
         f.front.append(outline([(100 + sgn * 6, 100), (100 + sgn * 15, 103), (100 + sgn * 22, 94),
@@ -213,10 +224,13 @@ def sorcerer_2():
     # The near sleeve hangs from the forearm that holds the staff.
     f.front.append(outline([(92, 126), (74, 136), (58, 130), (52, 138), (53, 160), (60, 206, S), (72, 190),
                             (84, 168), (94, 150)]))
-    w.wizard_hat(f, brim=2.9, height=4.0, bend=1.3, tilt=-2)
-    w.staff_curl(f, (47, 289), (44, 70), hand=(51, 136))
+    with f.part("head"):
+        w.wizard_hat(f, brim=2.9, height=4.0, bend=1.3, tilt=-2)
+    with f.part("weapon"):
+        w.staff_curl(f, (47, 289), (44, 70), hand=(51, 136))
     f.grip["z"] = "front"
     f.grip["hand"] = "l"
+    f.facing = -1
     for line in ([(84, 168), (110, 172), (140, 172)], [(112, 196), (110, 240), (106, 288)]):
         f.lines.append(LineString(curve(line, 4)))
     return f
@@ -229,6 +243,7 @@ def sorcerer_3():
                  lh=(96, 208), rh=(112, 208), lk=(96, 250), rk=(112, 250), la=(96, 284), ra=(112, 284))
     f.back.append(outline([(88, 158), (82, 182), (70, 228), (56, 268), (46, 289, S), (156, 289, S), (148, 262),
                            (138, 224), (128, 186), (118, 158)]))
+    f.head()
     kit.torso(f, chest=1.0, waist=0.8, hips=1.0, neck=5)
     kit.arm(f, "l", k=0.95, hand="open", toward=(44, 96), spread=1.5, curl=0.2)
     kit.arm(f, "r", k=0.95, hand="fist", toward=(178, 199))
@@ -237,15 +252,17 @@ def sorcerer_3():
                             (57, 176), (56, 146)]))
     f.front.append(outline([(126, 168), (150, 184), (170, 196), (178, 206), (172, 244, S), (160, 222),
                             (146, 204), (130, 188)]))
-    # A deep hood, darkness where the face should be.
-    f.front.append(outline([(84, 160), (86, 142), (90, 120), (98, 106), (106, 105), (116, 114), (121, 132),
-                            (120, 150), (122, 162), (102, 176, S)]))
-    f.lines.append(LineString(curve([(94, 156), (91, 138), (96, 122), (104, 118), (112, 126), (114, 142),
-                                     (110, 158)], 6)))
+    with f.part("head"):
+        # A deep hood, darkness where the face should be.
+        f.front.append(outline([(84, 160), (86, 142), (90, 120), (98, 106), (106, 105), (116, 114), (121, 132),
+                                (120, 150), (122, 162), (102, 176, S)]))
+        f.lines.append(LineString(curve([(94, 156), (91, 138), (96, 122), (104, 118), (112, 126), (114, 142),
+                                         (110, 158)], 6)))
     orb = w.radiant((38, 82), 9, rays=12, long=15, short=8, seed=5)
-    f.weapon.append(orb)
+    f.front.append(orb)
     f.accents.append(("ring", circ((38, 82), 7), "#b7a2ff"))
-    w.staff(f, (176, 289), (179, 146), head="orb", hand=(171, 199))
+    with f.part("weapon"):
+        w.staff(f, (176, 289), (179, 146), head="orb", hand=(171, 199))
     f.grip["z"] = "front"
     f.grip["hand"] = "r"
     return f
@@ -272,9 +289,10 @@ def sorcerer_4():
     # Rags hanging from the arms.
     w.wisps(f, (100, 118), (92, 106), (0.3, 1), 4, 18, width=3.5, seed=3, layer="back")
     w.wisps(f, (146, 146), (154, 140), (0.4, 1), 4, 16, width=3.5, seed=4, layer="back")
-    w.sickle_blade(f, (86, 96), -118, length=58, curve_k=-0.55, width=10, z="front")
-    f.grip["hand"] = "l"
-    w.staff_curl(f, (136, 268), (176, 50), hand=(156, 134), z="front")
+    with f.part("weapon"):
+        w.sickle_blade(f, (86, 96), -118, length=58, curve_k=-0.55, width=10, z="front")
+        f.grip["hand"] = "l"
+        w.staff_curl(f, (136, 268), (176, 50), hand=(156, 134), z="front")
     return f
 
 
@@ -291,8 +309,9 @@ def bard_1():
     f = kit.pose("m", head=(96, 80), head_tilt=-12, S=(102, 100), P=(112, 160),
                  ls=(88, 104), rs=(118, 102), le=(70, 86), re=(136, 124), lw=(80, 64), rw=(152, 142),
                  lh=(104, 162), rh=(120, 162), lk=(62, 180), rk=(110, 222), la=(52, 214), ra=(100, 266))
-    f.back.append(outline([(108, 100), (126, 92), (150, 80), (178, 64), (196, 58, S), (186, 76), (198, 86, S),
-                           (180, 96), (194, 112, S), (172, 112), (182, 132, S), (160, 124), (140, 124), (122, 120)]))
+    with f.part("cloak"):
+        f.back.append(outline([(108, 100), (126, 92), (150, 80), (178, 64), (196, 58, S), (186, 76), (198, 86, S),
+                               (180, 96), (194, 112, S), (172, 112), (182, 132, S), (160, 124), (140, 124), (122, 120)]))
     f.head()
     kit.torso(f, chest=1.05, waist=0.86, hips=0.95, neck=6)
     kit.leg(f, "l", k=1.15, boot=2.5, air=(-0.3, 1))
@@ -303,8 +322,10 @@ def bard_1():
     w.belt(f, at=0.84)
     w.puffed_sleeve(f, "l", size=0.8)
     w.puffed_sleeve(f, "r", size=0.8)
-    bard_hat(f, tilt=-12)
-    w.rapier(f, (80, 64), 16, blade=110, z="back")
+    with f.part("head"):
+        bard_hat(f, tilt=-12)
+    with f.part("weapon"):
+        w.rapier(f, (80, 64), 16, blade=110, z="back")
     f.grip["hand"] = "l"
     return f
 
@@ -314,9 +335,10 @@ def bard_2():
     f = kit.pose("f", head=(116, 78), head_tilt=12, S=(112, 100), P=(122, 168),
                  ls=(98, 104), rs=(126, 100), le=(80, 128), re=(146, 86), lw=(60, 146), rw=(162, 70),
                  lh=(114, 170), rh=(130, 170), lk=(96, 214), rk=(156, 216), la=(62, 262), ra=(152, 264))
-    f.back.append(outline([(116, 98), (134, 106), (152, 126), (172, 150), (194, 178, S), (182, 182),
-                           (196, 214, S), (176, 206), (184, 242, S), (164, 222), (160, 252, S), (148, 216),
-                           (138, 176), (124, 140), (112, 116)]))
+    with f.part("cloak"):
+        f.back.append(outline([(116, 98), (134, 106), (152, 126), (172, 150), (194, 178, S), (182, 182),
+                               (196, 214, S), (176, 206), (184, 242, S), (164, 222), (160, 252, S), (148, 216),
+                               (138, 176), (124, 140), (112, 116)]))
     w.hair_strands(f, [([(0.6, 0.2), (1.2, 0.9), (1.7, 1.2)], 9), ([(0.5, 0.6), (0.9, 1.4), (1.3, 1.9)], 7)], behind=True)
     f.head()
     kit.torso(f, chest=1.0, waist=0.72, hips=1.2, neck=4.5)
@@ -327,8 +349,10 @@ def bard_2():
     w.boot_cuffs(f, at=0.2, w=3, h=8)
     w.belt(f, at=0.84)
     w.glove(f, "l")
-    bard_hat(f, tilt=8, plume=((-0.4, -1.5), (0.6, -2.4), (1.9, -2.7), (3.1, -2.2)))
-    w.rapier(f, (60, 146), 154, blade=100, z="front")
+    with f.part("head"):
+        bard_hat(f, tilt=8, plume=((-0.4, -1.5), (0.6, -2.4), (1.9, -2.7), (3.1, -2.2)))
+    with f.part("weapon"):
+        w.rapier(f, (60, 146), 154, blade=100, z="front")
     f.grip["hand"] = "l"
     f.accents.append(("ring", circ((168, 60), 6), "#e8c878"))
     return f
@@ -359,7 +383,8 @@ def bard_3():
     f.front.append(ell(hc, 21, 7, -18))
     f.front.append(blob([add(hc, p) for p in [(-11, 0), (-10, -11), (-2, -15), (8, -13), (11, -2), (0, 3)]], 6))
     f.front.append(tapered([add(hc, p) for p in [(-4, -12), (-16, -22), (-30, -24), (-42, -18)]], 5, 0.6))
-    w.rapier(f, (58, 156), 104, blade=106, z="front")
+    with f.part("weapon"):
+        w.rapier(f, (58, 156), 104, blade=106, z="front")
     f.grip["hand"] = "l"
     return f
 
@@ -369,10 +394,11 @@ def bard_4():
     f = kit.pose("f", head=(92, 76), head_tilt=10, S=(96, 98), P=(100, 166),
                  ls=(82, 104), rs=(110, 102), le=(68, 82), re=(128, 124), lw=(62, 56), rw=(142, 146),
                  lh=(92, 168), rh=(108, 168), lk=(98, 220), rk=(84, 216), la=(110, 270), ra=(72, 262))
-    # The cape, flung out wide by the spin, its edge in deep folds.
-    f.back.append(outline([(100, 100), (132, 92), (166, 98), (192, 114, S), (184, 128), (200, 150, S), (186, 160),
-                           (196, 188, S), (176, 186), (176, 214, S), (158, 198), (144, 220, S), (136, 192),
-                           (120, 170), (108, 140)]))
+    with f.part("cloak"):
+        # The cape, flung out wide by the spin, its edge in deep folds.
+        f.back.append(outline([(100, 100), (132, 92), (166, 98), (192, 114, S), (184, 128), (200, 150, S), (186, 160),
+                               (196, 188, S), (176, 186), (176, 214, S), (158, 198), (144, 220, S), (136, 192),
+                               (120, 170), (108, 140)]))
     w.hair_strands(f, [([(0.7, -0.3), (1.5, -0.1), (2.2, 0.4)], 9), ([(0.8, 0.3), (1.5, 0.8), (2.0, 1.4)], 7)], behind=True)
     f.head()
     kit.torso(f, chest=1.0, waist=0.72, hips=1.2, neck=4.5)
@@ -383,8 +409,10 @@ def bard_4():
     w.boot_cuffs(f, at=0.2, w=3, h=9)
     w.belt(f, at=0.82)
     w.glove(f, "l")
-    bard_hat(f, tilt=10, brim=2.4, plume=((-0.5, -1.4), (-1.5, -2.2), (-2.8, -2.4), (-3.8, -1.8)))
-    w.rapier(f, (62, 56), 290, blade=96, z="front")
+    with f.part("head"):
+        bard_hat(f, tilt=10, brim=2.4, plume=((-0.5, -1.4), (-1.5, -2.2), (-2.8, -2.4), (-3.8, -1.8)))
+    with f.part("weapon"):
+        w.rapier(f, (62, 56), 290, blade=96, z="front")
     f.grip["hand"] = "l"
     return f
 

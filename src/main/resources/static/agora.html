@@ -24,6 +24,7 @@
   </main>
   <script type="module">
     import { api } from "/js/api.js";
+    import { itemPicture } from "/js/avatar.js";
     import { copy } from "/js/copy.js";
     import { applyCopy, el, messageFor, mountNav, refreshHeader, showLoadFailure, toast } from "/js/ui.js";
 
@@ -94,6 +95,7 @@
           el("button", { type: "button", className: "small ghost", onclick: (event) => act(event.currentTarget, item, "equip") }, t.equip)];
       }
       return el("li", { className: "item", dataset: { owned: item.owned, equipped: item.equipped } },
+        itemPicture(item) ?? el("span"),
         el("div", {},
           withSlot && el("span", { className: "slot-name" }, t.slot[item.slot] ?? item.slot),
           el("p", { className: "desc" }, item.description),

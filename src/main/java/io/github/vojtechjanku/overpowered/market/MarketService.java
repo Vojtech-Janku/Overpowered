@@ -42,13 +42,15 @@ public class MarketService {
     /**
      * An item as this player sees it. {@code buff} is a joke, never a number; null for most items.
      * {@code forSale} is false for an item the Agora no longer sells, which only its owners see.
+     * {@code art} names its drawing, the picture and the layer the avatar wears; null for an item
+     * no longer sold.
      */
     public record ItemView(int id, String slot, String category, String description, String buff, int price,
-                           boolean nod, boolean owned, boolean equipped, boolean forSale) { }
+                           boolean nod, boolean owned, boolean equipped, boolean forSale, String art) { }
 
     public record Purchase(long gold, ItemView item) { }
 
-    public record EquippedItem(int itemId, String slot, String description) { }
+    public record EquippedItem(int itemId, String slot, String description, String art) { }
 
     /** The slots in the order the Market and the avatar list them. */
     private static final String SLOT_ORDER =
@@ -56,7 +58,7 @@ public class MarketService {
 
     private static final String ITEMS = """
             SELECT i.id, i.slot, i.category, i.description, i.buff, i.price, i.nod,
-                   p.user_id IS NOT NULL AS owned, COALESCE(p.equipped, false) AS equipped, i.for_sale
+                   p.user_id IS NOT NULL AS owned, COALESCE(p.equipped, false) AS equipped, i.for_sale, i.art
             FROM item i
             LEFT JOIN player_item p ON p.item_id = i.id AND p.user_id = :userId
             """;
@@ -161,7 +163,7 @@ public class MarketService {
     @Transactional(readOnly = true)
     public List<EquippedItem> equipped(long userId) {
         return jdbc.sql("""
-                SELECT i.id AS item_id, i.slot, i.description
+                SELECT i.id AS item_id, i.slot, i.description, i.art
                 FROM player_item p
                 JOIN item i ON i.id = p.item_id
                 WHERE p.user_id = :userId AND p.equipped

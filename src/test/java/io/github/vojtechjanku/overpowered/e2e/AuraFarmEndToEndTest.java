@@ -33,18 +33,18 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         // The pick shows the avatar, with the Bard's aura, and folds the picker away.
         lunge.click();
         assertThat(avatar).hasAttribute("data-class", "BARD");
-        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/bard-2.svg");
+        assertThat(avatar.locator(".figure")).hasAttribute("src", "/avatar/bard-2.svg");
         assertThat(pickerTitle).hasText("Change silhouette");
         assertThat(lunge).isHidden();
 
         // It stays, folded away, and can be changed later.
         page.reload();
-        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/bard-2.svg");
+        assertThat(avatar.locator(".figure")).hasAttribute("src", "/avatar/bard-2.svg");
         assertThat(lunge).isHidden();
         pickerTitle.click();
         assertThat(lunge).hasAttribute("aria-pressed", "true");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Hat in hand")).click();
-        assertThat(avatar.locator(".figure")).hasAttribute("src", "/img/silhouettes/bard-3.svg");
+        assertThat(avatar.locator(".figure")).hasAttribute("src", "/avatar/bard-3.svg");
 
         page.getByLabel("What achievement do you want to share?").fill("Drew the view from my window.");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Flex").setExact(true)).click();
