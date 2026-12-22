@@ -22,7 +22,7 @@
     <p data-message hidden></p>
     <!-- Two columns from 900px; on a phone one list in data-order. -->
     <div class="columns">
-      <!-- On a phone only: the boss stays at the top of the screen while the list scrolls, so a
+      <!-- On a phone only: the boss stays at the bottom of the screen while the list scrolls, so a
            finished habit visibly hits it. A copy of the raid panel's, so screen readers skip it. -->
       <div class="boss-bar" id="boss-bar" aria-hidden="true" hidden></div>
       <div class="col">
@@ -724,11 +724,6 @@
         },
       }));
     }
-
-    // The boss bar sticks just under the top bar, whose height changes with the screen's width.
-    const topbar = document.querySelector(".topbar");
-    new ResizeObserver(() => document.documentElement.style
-      .setProperty("--topbar-h", `${topbar.offsetHeight}px`)).observe(topbar);
 
     try {
       const status = await mountNav("dungeon");

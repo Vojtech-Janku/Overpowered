@@ -1,12 +1,14 @@
 package io.github.vojtechjanku.overpowered.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.regex.Pattern;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.BoundingBox;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,8 +16,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * On a phone the Dungeon is one long list, with the raid panel far down. A small bar with the
- * boss stays at the top of the screen, so finishing a habit visibly hits it. The end-to-end tests
- * run at phone width (420 pixels).
+ * boss stays at the bottom of the screen, so finishing a habit visibly hits it. The end-to-end
+ * tests run at phone width (420 pixels).
  */
 class BossInViewEndToEndTest extends EndToEndTest {
 
@@ -47,17 +49,43 @@ class BossInViewEndToEndTest extends EndToEndTest {
         assertThat(bar.locator(".bar-name")).hasText("The sealed knight");
         assertThat(bar.locator(".boss-stage img[data-pose='idle']")).hasAttribute("src", "/img/bosses/sealed-knight/idle.webp");
         assertThat(bar).isInViewport();
+        assertThat(bottomGap(page, bar)).isBetween(0.0, 16.0);
 
-        // Scrolled to the bottom of the page, the bar is still on the screen.
+        // Scrolled to the end of the page, the bar is still at the bottom of the screen, and the
+        // last panel ends above it.
         page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)");
-        assertThat(bar).isInViewport();
+        assertThat(bottomGap(page, bar)).isBetween(0.0, 16.0);
+        assertThat(page.locator("#all-habits").boundingBox().y + page.locator("#all-habits").boundingBox().height)
+                .isLessThanOrEqualTo(bar.boundingBox().y);
         page.evaluate("() => window.scrollTo(0, 0)");
 
+        // The bar's boss takes the hit as the raid panel's does: the hit picture for a moment,
+        // then the resting one again.
+        Locator idle = bar.locator(".boss-stage img[data-pose='idle']");
+        Locator hit = bar.locator(".boss-stage img[data-pose='hit']");
+        assertThat(hit).hasAttribute("src", "/img/bosses/sealed-knight/hit.webp");
+        assertThat(hit).hasCSS("opacity", "0");
         String hpBefore = bar.locator(".bar-hp-text").textContent();
         openHabits(page).first().click();
         assertThat(bar.locator(".boss-stage")).hasAttribute("data-pose", "hit");
+        assertThat(hit).isVisible();
+        assertThat(hit).hasCSS("opacity", "1");
+        assertThat(idle).hasCSS("opacity", "0");
         assertThat(bar.locator(".boss-damage")).hasText(Pattern.compile("−\\d+"));
         assertThat(bar.locator(".bar-hp-text")).not().hasText(hpBefore);
+        // The reward's toast shows above the bar, not over it.
+        assertThat(toast(page)).isVisible();
+        assertThat(toast(page).boundingBox().y + toast(page).boundingBox().height).isLessThanOrEqualTo(bar.boundingBox().y);
+
+        assertThat(bar.locator(".boss-stage")).hasAttribute("data-pose", "idle");
+        assertThat(idle).hasCSS("opacity", "1");
+        assertThat(hit).hasCSS("opacity", "0");
+    }
+
+    /** From the bar's bottom edge to the bottom of the window, in CSS pixels. */
+    private static double bottomGap(Page page, Locator bar) {
+        BoundingBox box = bar.boundingBox();
+        return page.viewportSize().height - (box.y + box.height);
     }
 
     @Test

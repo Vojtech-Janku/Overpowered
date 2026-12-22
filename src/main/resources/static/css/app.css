@@ -517,6 +517,9 @@ button.task:hover .check { border-color: var(--accent); }
   margin-bottom: 14px;
 }
 .quick-title { flex: 1 1 100%; display: block; }
+/* The title and Add share the first line, as tall as each other; the choices go under them. */
+.quick-line { flex: 1 1 100%; display: flex; gap: 8px; min-width: 0; }
+.quick-line .quick-title { flex: 1 1 auto; min-width: 0; }
 .quick .seg, .quick .toggles {
   display: inline-flex;
   margin: 0;
@@ -558,9 +561,7 @@ button.task:hover .check { border-color: var(--accent); }
 }
 .quick fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quick .add { margin-left: auto; padding: 8px 16px; }
-/* A habit's days: the toggles and the quick picks on a line of their own, the buttons after them. */
-.quick.with-days { flex-wrap: wrap; }
-.quick.with-days .add, .quick.with-days .buttons { margin-left: auto; }
+.quick-line .add { flex: none; margin-left: 0; }
 .quick [hidden] { display: none !important; }
 .quick .how-often { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 /* "How often" is one menu that shows its choice; the chevron says it opens. */
@@ -576,6 +577,7 @@ button.task:hover .check { border-color: var(--accent); }
 }
 .quick .goal-times input { width: 4.5em; padding: 7px 9px; }
 .meta .goal-met { color: var(--accent); font-weight: 650; }
+/* A habit's days: the toggles and the quick picks on a line of their own. */
 .quick .day-picker { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 /* The days are not like the other toggles: round, dotted while off, a pale moon when on. */
 .quick .days { gap: 6px; }
@@ -740,18 +742,6 @@ fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left
 .stat-help p:last-child { margin-bottom: 0; }
 .stat-help p strong { color: var(--chip, var(--text)); letter-spacing: 0.04em; }
 
-@media (min-width: 560px) {
-  .quick { flex-wrap: nowrap; }
-  .quick-title { flex: 1 1 auto; }
-  .quick .add { margin-left: 0; }
-}
-/* In a half-width column the form needs two lines again. */
-@media (min-width: 900px) {
-  .quick { flex-wrap: wrap; }
-  .quick-title { flex: 1 1 100%; }
-  .quick .add { margin-left: auto; }
-}
-
 /* ---- Dungeon ---- */
 
 .mission .head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
@@ -806,14 +796,15 @@ fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left
   pointer-events: none;
   animation: boss-damage 1.4s ease-out forwards;
 }
-/* On a phone the boss stays in view: a small bar under the top bar, first in the list and
-   sticky, so a finished habit visibly hits it. Wide screens show the raid panel beside the lists. */
+/* On a phone the boss stays in view: a small bar at the bottom of the screen, by the thumb, so a
+   finished habit visibly hits it. Wide screens show the raid panel beside the lists. */
 .boss-bar { display: none; }
 @media (max-width: 899px) {
   .boss-bar:not([hidden]) {
-    order: 0;
-    position: sticky;
-    top: calc(var(--topbar-h, 56px) + 6px);
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     z-index: 15;
     display: flex;
     align-items: center;
@@ -826,6 +817,11 @@ fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
   }
+  /* The bar is 78px tall: the page ends above it, the toast shows above it, and a field or button
+     scrolled into view (by Tab, say) stops above it. */
+  body:has(.boss-bar:not([hidden])) .place { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.boss-bar:not([hidden])) .toast { bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+  html:has(.boss-bar:not([hidden])) { scroll-padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
 }
 /* The bar's boss: its head and shoulders, the pictures enlarged and cut to a rounded square. */
 .boss-bar .boss-stage {
@@ -845,11 +841,9 @@ fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left
   object-fit: cover;
   object-position: 50% 15%;
 }
-/* Several hit pictures show the boss knocked down in their lower half, out of this small frame:
-   the bar keeps the resting picture and makes it flash and shake instead. */
-.boss-bar .boss-stage img[data-pose="hit"] { display: none; }
-.boss-bar .boss-stage[data-pose="hit"] img[data-pose="idle"] { opacity: 1; }
-.boss-bar .boss-stage.struck img[data-pose="idle"] { animation: boss-shake 0.45s ease-out; }
+/* Several hit pictures show the boss knocked down in their lower half: there the frame looks at
+   the bottom of the picture, at the same size, so the boss falls into it as on the stage. */
+.boss-bar .boss-stage img[data-pose="hit"] { top: auto; bottom: -2%; object-position: 50% 100%; }
 .boss-bar .boss-damage { top: 34%; font-size: 1.15rem; animation-name: bar-damage; }
 @keyframes bar-damage {
   0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
