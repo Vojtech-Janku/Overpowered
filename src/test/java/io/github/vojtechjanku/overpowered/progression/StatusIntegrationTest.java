@@ -95,14 +95,14 @@ class StatusIntegrationTest {
     }
 
     @Test
-    void theSilhouetteIsOneOfFour() throws Exception {
+    void theSilhouetteIsOneOfFive() throws Exception {
         var player = players.register("BARD");
 
-        silhouette(player, 4).andExpect(status().isOk()).andExpect(jsonPath("$.silhouette").value(4));
+        silhouette(player, 5).andExpect(status().isOk()).andExpect(jsonPath("$.silhouette").value(5));
         silhouette(player, 0).andExpect(status().isBadRequest());
-        silhouette(player, 5).andExpect(status().isBadRequest());
+        silhouette(player, 6).andExpect(status().isBadRequest());
 
-        statusOf(player).andExpect(jsonPath("$.silhouette").value(4));
+        statusOf(player).andExpect(jsonPath("$.silhouette").value(5));
     }
 
     @Test

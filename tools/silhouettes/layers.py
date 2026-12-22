@@ -1,9 +1,8 @@
 """The avatar in layers, and a picture of every item for the Agora.
 
-Each pose is split into its bare body and its own pieces: the hat or hood, the cloak, the weapon.
-Every item is drawn to fit the pose (items.py). The app stacks the layers a player wears into
-one picture, so a bought helmet takes the place of the pose's own hat, and a bought sword that of
-its own blade.
+Each figure is split into its body and the weapon or instrument it holds, if any. Every item is
+drawn to fit the figure (items.py). The app stacks the layers a player wears into one picture, so
+a bought sword takes the place of the figure's own blade.
 
 A pose is written as one JSON file, its layers in the order they are painted, the lowest first.
 A layer is shown when one of the items in its "when" is worn (or always, when "when" is empty),
@@ -18,16 +17,14 @@ from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 import items
-from geo import ell, outline
+from geo import add, circ, ell, mul, norm, outline, tapered, v
 from render import content, fill_path, fmt, lines_path, wrap
 
 # Where each kind of layer is painted, the lowest first.
 BACK = {"CLOTHES": 10, "GEAR": 12, "SHIELD": 14, "WEAPON": 16, "HEAD": 18}
 BODY = 20
-SPARE = 21
 FRONT = {"star-robes": 28, "ARMOUR": 30, "CLOTHES": 32, "deep-hood": 34, "HEAD": 38, "GEAR": 40, "SHIELD": 42,
          "WEAPON": 44, "EFFECT": 50}
-OWN_HEAD = 36
 
 # Each class's weapon element: fire, frost, lightning.
 ELEMENT = {
@@ -102,13 +99,14 @@ def body_edge(over, body):
 
 
 def hands(f, weapon, body, body_lines):
-    """The hands that grip the weapon, painted again over it, with their fingers and their outline."""
+    """The hand that grips the weapon, painted again over it, with its outline where it lies over
+    the weapon: the silhouette's own edge, not the line it was cut from the arm along."""
     hs = [f.hand_shapes[s] for s in f.grip.get("hand", "l") if f.hand_shapes.get(s) is not None]
     if not hs:
         return None, LineString()
     h = unary_union(hs)
     lines = unary_union([body_lines.intersection(h.buffer(0.3)),
-                         h.boundary.intersection(unary_union([weapon, body]).buffer(-0.9))])
+                         h.boundary.intersection(body.boundary.buffer(0.4)).intersection(weapon.buffer(-0.9))])
     return h, lines
 
 
@@ -150,33 +148,20 @@ def replaced_by(part):
 
 
 def own_layers(p):
+    """The figure's own weapon, hidden when a bought one takes its place; bare-handed, the hands,
+    shown again over the body when the weapon's element is bought, to take the element."""
     f = p.f
-    z_grip = f.grip.get("z", "front")
-    for part in ("cloak", "head", "weapon"):
-        sub = f.only(part)
-        back = list(sub.back)
-        front = list(sub.body) + list(sub.front)
-        if part == "weapon":
-            (back if z_grip == "back" else front).extend(sub.weapon)
-        lines = list(sub.lines) + list(sub.weapon_lines)
-        unless = replaced_by(part)
-        element = "element-weapon" if part == "weapon" else None
-        back_z = {"cloak": BACK["CLOTHES"], "head": BACK["HEAD"], "weapon": BACK["WEAPON"]}[part]
-        front_z = {"cloak": FRONT["CLOTHES"], "head": OWN_HEAD, "weapon": FRONT["WEAPON"]}[part]
-        p.add(back_z, f"own-{part}-back", p.back_layer(back, [] if front else lines, [] if front else sub.accents),
-              unless=unless, wrap_with=element)
-        p.add(front_z, f"own-{part}", p.front_layer(front, lines if front else [], sub.accents if front else [],
-                                                     weapon=part == "weapon"),
-              unless=unless, wrap_with=element)
-    if not f.only("weapon").weapon:
-        # Bare-handed, the element takes the hands: claws that burn, freeze or crackle.
+    own = f.only("weapon").weapon
+    unless = replaced_by("weapon")
+    if own:
+        shape = unary_union(own)
+        p.add(FRONT["WEAPON"], "own-weapon", content(shape, LineString(), [], hole=1.0), unless=unless,
+              wrap_with="element-weapon")
+    else:
+        # Claws that burn, freeze or crackle.
         bare_hands = unary_union([h for h in f.hand_shapes.values() if h is not None])
-        p.add(FRONT["WEAPON"], "own-hands", content(bare_hands, p.body_lines.intersection(bare_hands.buffer(0.3)), []),
-              when=["element-weapon"], unless=replaced_by("weapon"), wrap_with="element-weapon")
-    spare = f.only("spare")
-    if spare.body or spare.front:
-        pieces = list(spare.body) + list(spare.front)
-        p.add(SPARE, "spare-head", p.front_layer(pieces), when=replaced_by("head"))
+        p.add(FRONT["WEAPON"], "own-hands", content(bare_hands, LineString(), [], hole=1.0),
+              when=["element-weapon"], unless=unless, wrap_with="element-weapon")
 
 
 def item_layers(p):
@@ -199,7 +184,7 @@ def item_layers(p):
 def pose_layers(cls, n, f):
     p = Pose(cls, n, f)
     p.add(0, "element", element_filter(cls), when=["element-weapon"], fx=True)
-    p.add(BODY, "body", content(p.body, p.body_lines, p.bare.accents))
+    p.add(BODY, "body", content(p.body, p.body_lines, p.bare.accents, hole=1.0))
     own_layers(p)
     item_layers(p)
     p.add(FRONT["EFFECT"], "drifting-sparks", sparks(cls, p.body, seed=n * 31 + len(cls)),
@@ -282,10 +267,12 @@ def picture(f, art):
             dots.append(f'<circle cx="{fmt(x)}" cy="{fmt(y)}" r="{fmt(r * 2.4)}" fill="#ff9a3a" fill-opacity="0.18"/>'
                         f'<circle cx="{fmt(x)}" cy="{fmt(y)}" r="{fmt(r)}" fill="#ffd27a"/>')
         return wrap("".join(dots), "0 0 100 100")
-    g = f
+    g = f.keep(lambda i: True)
     if slot == "WEAPON":
-        g = f.keep(lambda i: True)
         g.grip = dict(x=60, y=236, angle=-58, z="front", hand="l")
+    if slot == "ARMOUR":
+        # A plain, even trunk, not the figure's own coat.
+        g.torso_shape = None
     a = items.draw(g, art, "fighter")
     context = []
     shapes = list(a.back) + list(a.front) + accent_shapes(a.accents)
@@ -294,7 +281,9 @@ def picture(f, art):
     elif art == "glowing-runes":
         le, lw = f.j["le"], f.j["lw"]
         focus = box(min(le[0], lw[0]) - 9, min(le[1], lw[1]) - 9, max(le[0], lw[0]) + 9, max(le[1], lw[1]) + 9)
-        context = [f.bare().silhouette(False).intersection(focus)]
+        # A plain forearm and fist, like the bust under a hat.
+        d = norm(v(le, lw))
+        context = [unary_union([tapered([le, lw], 8.5, 6.5), circ(add(lw, mul(d, 4)), 4.6)]).intersection(focus)]
         a.accents = [x for x in a.accents if x[1].intersects(focus)]
         shapes = [focus]
     on = a.accent_layer or ("front" if a.front else "back")

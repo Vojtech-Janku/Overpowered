@@ -3,7 +3,7 @@
 An item is drawn on a finished, posed Figure into an Art: pieces behind the body ({back}),
 pieces over it ({front}), thin lines and accents in colour. Every pose offers the same anchors,
 read from its joints: the head, the hand that holds the weapon and the free hand, the shoulders,
-the waist and the feet. So each item is drawn once, here, and fits all twelve poses.
+the waist and the feet. So each item is drawn once, here, and fits all fifteen figures.
 
 Like the figures, items are black with thin dark-grey lines; colour only where the item calls
 for it (gold trim, ice, light, embers).
@@ -141,10 +141,34 @@ def take_weapon(art, t, z):
     art.accents += t.accents
 
 
+def sword(f, grip, deg, blade=110.0, width=7.0, guard=24.0, handle=14.0, pommel=3.4, point=12.0, fuller=True,
+          guard_curve=3.0, z="back"):
+    d = ang(deg)
+    n = perp(d)
+    g0 = add(grip, mul(d, handle * 0.5 + 1))
+    base = add(g0, mul(d, 2.5))
+    tip = add(base, mul(d, blade))
+    shoulder = add(base, mul(d, blade - point))
+    blade_shape = poly([add(base, mul(n, width / 2)), add(shoulder, mul(n, width / 2 * 0.82)), tip,
+                        add(shoulder, mul(n, -width / 2 * 0.82)), add(base, mul(n, -width / 2))])
+    guard_shape = unary_union([
+        tapered([add(g0, mul(n, -guard / 2), mul(d, -guard_curve)), g0, add(g0, mul(n, guard / 2), mul(d, -guard_curve))], 4.2, 4.2),
+        circ(add(g0, mul(n, -guard / 2), mul(d, -guard_curve)), 2.6), circ(add(g0, mul(n, guard / 2), mul(d, -guard_curve)), 2.6),
+        hull2(g0, 3.8, add(g0, mul(d, 4)), 2.5)])
+    handle_shape = hull2(add(grip, mul(d, -handle * 0.5)), 2.3, g0, 2.5)
+    pommel_shape = circ(add(grip, mul(d, -handle * 0.5 - pommel)), pommel)
+    f.weapon += [blade_shape, guard_shape, handle_shape, pommel_shape]
+    if fuller:
+        f.weapon_lines.append(LineString([add(base, mul(d, 5)), add(base, mul(d, blade * 0.72))]))
+    f.weapon_lines.append(LineString([add(g0, mul(n, -guard / 2 + 2), mul(d, 2.2 - guard_curve * 0.4)),
+                                      add(g0, mul(d, 2.6)),
+                                      add(g0, mul(n, guard / 2 - 2), mul(d, 2.2 - guard_curve * 0.4))]))
+    f.grip = dict(x=grip[0], y=grip[1], angle=deg, z=z)
+
+
 def dark_iron_greatsword(a):
     f = a.f
     g, d, z = grip(f)
-    from wear import sword
     t = scratch(f)
     blade = reach(add(g, mul(d, 14)), d, 150 * f.scale)
     sword(t, g, angle_of(d), blade=blade, width=21 * f.scale, guard=34 * f.scale, handle=22 * f.scale,
@@ -344,7 +368,8 @@ def white_kite_shield(a):
 def cuirass(f):
     """A breastplate: the trunk from the shoulders down to the waist, standing a little proud of it."""
     c, across, _ = waist(f, 0.86)
-    return above(torso(f), c, across).buffer(1.2)
+    chest = above(torso(f), c, across).buffer(1.2)
+    return max(getattr(chest, "geoms", [chest]), key=lambda g: g.area)
 
 
 def shoulders(f):
@@ -538,7 +563,7 @@ def horned_helmet(a):
 
 def beast_skull_helmet(a):
     f = a.f
-    fx = -1 if f.facing else 0
+    fx = -1 if f.look else 0
     snout = (fx * 1.3, 0.75) if fx else (0, 1.15)
     skull = head_outline(f, [(-1.15, 0.35), (-1.2, -0.5), (-0.7, -1.3), (0.2, -1.42), (1.0, -1.0), (1.2, -0.2), (1.15, 0.4),
                              (snout[0] + 0.45, snout[1] - 0.05), (*snout, S), (snout[0] - 0.45, snout[1] - 0.05)])
@@ -555,7 +580,7 @@ def beast_skull_helmet(a):
 def faceless_mask(a):
     f = a.f
     rx, ry = head_r(f)
-    if f.facing:
+    if f.look:
         mask = ell(f.at_head(-0.55, 0.12), rx * 0.42, ry * 0.72, f.j["head_tilt"])
     else:
         mask = ell(f.at_head(0, 0.14), rx * 0.78, ry * 0.8, f.j["head_tilt"])
@@ -580,7 +605,7 @@ def silver_circlet(a):
     line = LineString(curve(pts, 6))
     a.front.append(line.buffer(0.9))
     a.stroke(line, SILVER, 1.5, 0.95)
-    gem = f.at_head(-0.62 if f.facing else 0, -0.62)
+    gem = f.at_head(-0.62 if f.look else 0, -0.62)
     a.glow(circ(gem, 1.6), "#bfe2ff", 0.95, halo=1.6)
 
 
@@ -699,7 +724,7 @@ HOOD = [(-1.05, 0.55), (-1.3, -0.3), (-1.0, -1.15), (-0.2, -1.6), (0.75, -1.75, 
 
 def deep_hood(a):
     f = a.f
-    flip = -1 if f.facing else 1
+    flip = -1 if f.look else 1
     hood = head_outline(f, [(x * flip, y, *rest) for x, y, *rest in HOOD])
     a.front.append(hood)
     a.lines.append(LineString(curve([f.at_head(-0.9 * flip, 1.05), f.at_head(-1.05 * flip, -0.2), f.at_head(-0.2 * flip, -1.1),
@@ -824,7 +849,7 @@ def hip_drum(a):
 def glowing_eyes(a, cls):
     f = a.f
     colour = CLASS_GLOW[cls]
-    eyes = [(-0.5, 0.02)] if f.facing else [(-0.36, 0.05), (0.36, 0.05)]
+    eyes = [(-0.5, 0.02)] if f.look else [(-0.36, 0.05), (0.36, 0.05)]
     for x, y in eyes:
         slit = outline([f.at_head(x - 0.2, y + 0.03), f.at_head(x, y - 0.09), f.at_head(x + 0.2, y + 0.03), f.at_head(x, y + 0.07)])
         a.glow(slit, colour, 1.0, halo=1.5)

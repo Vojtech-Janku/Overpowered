@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Each pose is a file in {@code src/main/resources/avatar/}, written by
  * {@code tools/silhouettes/layers.py}: its layers, the lowest first. A layer shows when an item in
  * its {@code when} is worn (always, when {@code when} is empty), and not when an item in its
- * {@code unless} is worn: a bought helmet hides the pose's own hat. Layers marked {@code fx} are
+ * {@code unless} is worn: a bought sword hides the figure's own weapon. Layers marked {@code fx} are
  * effects, left out of the outline the aura is cut to. A layer with {@code wrap} is drawn through
  * the filter of that item: the weapon's element.
  */

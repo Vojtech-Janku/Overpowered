@@ -1,39 +1,36 @@
-"""Draws the twelve class silhouettes, the avatar's layers and the Agora's item pictures.
+"""Fits the items to the fifteen traced figures: the avatar's layers and the Agora's pictures.
 
-Not part of the app: it writes files the app serves, which are committed. To change a pose or an
-item, edit poses.py or items.py and run, from the repository root:
+Not part of the app: it writes files the app serves, which are committed. The figures come from
+the owner's sheet: trace.py traces them into static/img/silhouettes once. To change where an item
+sits on a figure, edit the figure's joints in poses.py or the item in items.py, and run from the
+repository root:
 
     python3 -m venv /tmp/silhouettes-venv
-    /tmp/silhouettes-venv/bin/pip install shapely==2.2.0 numpy==2.5.5
+    /tmp/silhouettes-venv/bin/pip install shapely==2.2.0 numpy==2.5.5 pillow==13.0.0
     /tmp/silhouettes-venv/bin/python tools/silhouettes/generate.py /tmp/figures
 
 It writes, in place under src/main/resources:
-- static/img/silhouettes/<class>-<n>.svg, each pose as the silhouette picker shows it;
-- avatar/<class>-<n>.json, each pose in layers with every item fitted to it (layers.py), which
+- avatar/<class>-<n>.json, each figure in layers with every item fitted to it (layers.py), which
   AvatarArt stacks into the picture of a dressed avatar;
 - static/img/items/<item>.svg, each item's picture for the Agora.
-And into the folder it is given: sheet.html (the twelve side by side), dressed.html (every pose in
-a few outfits), items.html (the pictures), and torso.json, the box on each figure's chest where
-the cracks are drawn: copy it into TORSO in static/js/avatar.js when a pose changes. With these
-versions (shapely 2.2.0 on GEOS 3.14.1, Python 3.13) it writes the committed files byte for byte.
+And into the folder it is given: dressed.html (every figure in a few outfits), items.html (the
+pictures), and torso.json, the box on each figure's chest where the cracks are drawn: copy it into
+TORSO in static/js/avatar.js when a figure's joints change.
 
-The files: geo.py (vectors and curves), figure.py (a figure's parts and how they are joined),
-kit.py (body parts with muscled contours), wear.py (armour, cloth, hats, weapons), poses.py,
-items.py (the Agora's items, drawn to fit any pose), layers.py (the avatar in layers, and the
-item pictures), render.py (SVG).
+The files: trace.py (the sheet into outlines), poses.py (each figure's joints), figure.py,
+geo.py (vectors and curves), items.py (the Agora's items, drawn to fit any figure), layers.py (the
+avatar in layers, and the item pictures), render.py (SVG).
 """
 import json
 import sys
 from pathlib import Path
 
 import layers
-from poses import POSES
-from render import svg
+from poses import NAMES, figure
+
 
 def torso_box(fig):
     """The box for the cracks: across the chest between the shoulders, down to above the hips."""
-    if hasattr(fig, "torso_box"):
-        return fig.torso_box
     j = fig.j
     left, right = min(j["ls"][0], j["rs"][0]), max(j["ls"][0], j["rs"][0])
     top = min(j["ls"][1], j["rs"][1])
@@ -69,22 +66,17 @@ def main(out_dir):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     root = Path(__file__).resolve().parents[2] / "src/main/resources"
-    figures = Path(root / "static/img/silhouettes")
-    cells, boxes, posed = [], {}, []
-    for cls, fns in POSES.items():
-        for i, fn in enumerate(fns, 1):
-            fig = fn()
-            name = f"{cls}-{i}"
-            (figures / f"{name}.svg").write_text(svg(fig.full()))
-            boxes[name] = torso_box(fig)
-            posed.append((cls, i, fig))
-            cells.append(f'<figure><img src="{figures.as_uri()}/{name}.svg"><figcaption>{name}</figcaption></figure>')
-    (out / "sheet.html").write_text(sheet(cells, 4))
+    boxes, posed = {}, []
+    for name in NAMES:
+        cls, n = name.rsplit("-", 1)
+        fig = figure(name)
+        boxes[name] = torso_box(fig)
+        posed.append((cls, int(n), fig))
     (out / "torso.json").write_text(json.dumps(boxes, indent=1) + "\n")
 
-    # The avatar in layers, and the Agora's pictures, drawn on the Bard in his long coat.
+    # The avatar in layers, and the Agora's pictures, drawn on the sorcerer in the high collar.
     all_layers = layers.write(root / "avatar", posed)
-    layers.pictures(root / "static/img/items", POSES["bard"][2]())
+    layers.pictures(root / "static/img/items", figure("sorcerer-2"))
     dressed = out / "dressed"
     dressed.mkdir(exist_ok=True)
     cells = []
