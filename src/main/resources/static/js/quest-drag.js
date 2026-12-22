@@ -9,6 +9,9 @@
 //
 // From the keyboard: focus the card, then arrow up and down, through the questlines and on to
 // the loose list.
+//
+// A folded questline (data-folded="true") shows its head alone: a card dropped on it goes in last,
+// and the keyboard passes it by, as its cards can't be seen.
 
 /** Pixels the pointer travels before a press becomes a drag. */
 const THRESHOLD = 6;
@@ -29,7 +32,7 @@ const SCROLL_STEP = 14;
 export function questDrag(panel, loose, move) {
   let drag = null;
 
-  const lists = () => [...panel.querySelectorAll(".questline > ul.rows"), loose];
+  const lists = () => [...panel.querySelectorAll(".questline:not([data-folded='true']) > ul.rows"), loose];
   const questlineOf = (list) => (list === loose ? null : Number(list.closest(".questline").dataset.id));
   /**
    * The cards a dragged one can sit between. On the loose list the done quests come after the
@@ -138,7 +141,8 @@ export function questDrag(panel, loose, move) {
 
     // Before the first card whose middle is below the pointer. The slot is in the list while this
     // is measured, which is what keeps it still: a card pushed down by the slot stays below it.
-    const cards = cardsOf(list, card);
+    // A folded questline's cards are hidden: the card goes last.
+    const cards = line?.dataset.folded === "true" ? [] : cardsOf(list, card);
     const before = cards.find((row) => {
       const box = row.getBoundingClientRect();
       return y < box.top + box.height / 2;

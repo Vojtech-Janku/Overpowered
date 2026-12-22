@@ -225,6 +225,7 @@
 
     async function loadQuests() {
       const [quests, lines] = await Promise.all([api.get("/api/me/quests"), api.get("/api/me/questlines")]);
+      forgetFolds(lines);
       document.getElementById("questlines").replaceChildren(...lines.map(questlineCard));
       const list = document.getElementById("quests");
       list.replaceChildren(...quests.map(questRow));
@@ -238,18 +239,22 @@
 
     /**
      * A questline: the goal and its time left, its quests stacked under it, open and done. No
-     * count: the stack is the progress. Finish shows once a quest is done and none is open. Once
-     * the deadline has passed (daysLeft below 0) the card asks instead, and can't be dropped.
+     * progress count: the stack is the progress. Finish shows once a quest is done and none is
+     * open. Once the deadline has passed (daysLeft below 0) the card asks instead, and can't be
+     * dropped. The chevron folds it to its head (see showFold).
      */
     function questlineCard(line) {
-      const finishable = line.quests.some((quest) => quest.status === "DONE")
-        && !line.quests.some((quest) => quest.status === "OPEN");
+      const open = line.quests.filter((quest) => quest.status === "OPEN").length;
+      const finishable = open === 0 && line.quests.some((quest) => quest.status === "DONE");
       const overdue = line.daysLeft < 0;
+      const fold = el("button", { type: "button", className: "fold", onclick: () => toggleFold(card, line) });
       const head = el("div", { className: "questline-head" },
+        fold,
         el("span", { className: "goal" },
           el("strong", {}, line.title),
           !overdue && el("span", { className: "deadline", dataset: { soon: String(line.daysLeft <= 1) } },
-            t.daysLeft(line.daysLeft))),
+            t.daysLeft(line.daysLeft)),
+          el("span", { className: "fold-count" }, t.openQuests(open))),
         !overdue && el("span", { className: "actions" },
           finishable && el("button", {
             type: "button",
@@ -264,10 +269,69 @@
             title: t.drop,
             onclick: (event) => dropQuestline(event.currentTarget, line),
           }, "×")));
-      const stack = el("ul", { className: "rows" },
+      const stack = el("ul", { className: "rows", id: `questline-${line.id}-quests` },
         line.quests.length ? line.quests.map(questRow) : el("li", { className: "empty" }, t.emptyQuestline));
-      return el("li", { className: "questline", dataset: { id: String(line.id), overdue: String(overdue) } },
+      fold.setAttribute("aria-controls", stack.id);
+      const card = el("li", { className: "questline", dataset: { id: String(line.id), overdue: String(overdue) } },
         head, stack, overdue && overdueQuestion(line, finishable));
+      showFold(card, line);
+      return card;
+    }
+
+    // ---- Folding a questline to its head ----
+
+    /**
+     * The questlines folded on this device, by id. Kept in the browser, not on the server: it is
+     * how this screen is laid out, not part of the game. Open is the default, so only folds are kept.
+     */
+    const FOLDED_KEY = "overpowered.foldedQuestlines";
+    const folded = new Set(readFolds());
+
+    function readFolds() {
+      try {
+        const ids = JSON.parse(localStorage.getItem(FOLDED_KEY));
+        return Array.isArray(ids) ? ids : [];
+      } catch {
+        return []; // storage switched off, or something else under the key
+      }
+    }
+
+    /** With storage switched off, a fold still lasts until the page is closed. */
+    function saveFolds() {
+      try {
+        localStorage.setItem(FOLDED_KEY, JSON.stringify([...folded]));
+      } catch {
+        // nothing to do: the Set above still holds it
+      }
+    }
+
+    /** Drops the ids of questlines that are gone: finished, failed or dropped. */
+    function forgetFolds(lines) {
+      const ids = new Set(lines.map((line) => line.id));
+      const gone = [...folded].filter((id) => !ids.has(id));
+      gone.forEach((id) => folded.delete(id));
+      if (gone.length) saveFolds();
+    }
+
+    function toggleFold(card, line) {
+      if (folded.has(line.id)) folded.delete(line.id);
+      else folded.add(line.id);
+      saveFolds();
+      showFold(card, line);
+    }
+
+    /**
+     * Folded, the card shows its head alone, with how many quests are open in it; the overdue
+     * question stays, as it needs an answer. CSS hides the stack (data-folded), and quest-drag.js
+     * drops a card on a folded head at the end of its stack.
+     */
+    function showFold(card, line) {
+      const isFolded = folded.has(line.id);
+      const button = card.querySelector(":scope > .questline-head > .fold");
+      card.dataset.folded = String(isFolded);
+      button.ariaExpanded = String(!isFolded);
+      button.ariaLabel = isFolded ? t.unfoldLabel(line.title) : t.foldLabel(line.title);
+      button.title = isFolded ? t.unfold : t.fold;
     }
 
     /**
