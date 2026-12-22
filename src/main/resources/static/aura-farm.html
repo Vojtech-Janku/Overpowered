@@ -80,7 +80,7 @@
     // A new player has no silhouette yet: the picker stays open and the avatar appears with the
     // first pick. After that the picker folds away behind "Change silhouette".
     function renderCharacter(status) {
-      const label = `${t.avatarDescription(status.className, status.aura)}. ${t.cracks(status.cracks, status.gilded)}`;
+      const label = t.avatarDescription(status.className, status.aura);
       const picked = status.silhouette != null;
       document.getElementById("avatar").replaceChildren(...(picked ? [avatarStage(status, label)] : []));
       document.getElementById("silhouette-title").textContent = picked ? t.changeSilhouette : t.chooseSilhouette;
@@ -88,9 +88,7 @@
       document.getElementById("caption").replaceChildren(
         el("span", { className: "name" }, status.displayName),
         el("span", { className: "sub" }, status.className, " · ",
-          el("span", { className: "aura-number" }, `${status.aura} ${copy.header.aura}`)),
-        el("br"),
-        el("span", { className: "sub" }, t.cracks(status.cracks, status.gilded)));
+          el("span", { className: "aura-number" }, `${status.aura} ${copy.header.aura}`)));
 
       const gear = document.getElementById("gear");
       gear.replaceChildren(...status.equipped.map((item) => el("li", {},
