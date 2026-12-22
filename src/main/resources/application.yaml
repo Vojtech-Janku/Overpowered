@@ -25,6 +25,11 @@ server:
   # Tomcat doesn't know the PWA manifest's extension and would send application/octet-stream.
   mime-mappings:
     webmanifest: application/manifest+json
+  tomcat:
+    # Tomcat reads at most 10 languages from a browser's Accept-Language header and fails the
+    # whole request beyond that, so a browser set up with more got an error on every page. No
+    # browser sends 100; the header's size limit keeps reading them cheap either way.
+    max-locale-count: 100
 
 overpowered:
   # Signs the remember-me cookie. Fine for running it locally; the prod profile requires its own.
