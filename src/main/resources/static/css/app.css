@@ -803,6 +803,73 @@ fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left
   pointer-events: none;
   animation: boss-damage 1.4s ease-out forwards;
 }
+/* On a phone the boss stays in view: a small bar under the top bar, first in the list and
+   sticky, so a finished habit visibly hits it. Wide screens show the raid panel beside the lists. */
+.boss-bar { display: none; }
+@media (max-width: 899px) {
+  .boss-bar:not([hidden]) {
+    order: 0;
+    position: sticky;
+    top: calc(var(--topbar-h, 56px) + 6px);
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 14px 6px 6px;
+    background: rgba(10, 9, 14, 0.88);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+}
+/* The bar's boss: its head and shoulders, the pictures enlarged and cut to a rounded square. */
+.boss-bar .boss-stage {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.boss-bar .boss-stage img {
+  inset: auto;
+  left: -35%;
+  top: -6%;
+  width: 170%;
+  height: 170%;
+  object-fit: cover;
+  object-position: 50% 15%;
+}
+/* Several hit pictures show the boss knocked down in their lower half, out of this small frame:
+   the bar keeps the resting picture and makes it flash and shake instead. */
+.boss-bar .boss-stage img[data-pose="hit"] { display: none; }
+.boss-bar .boss-stage[data-pose="hit"] img[data-pose="idle"] { opacity: 1; }
+.boss-bar .boss-stage.struck img[data-pose="idle"] { animation: boss-shake 0.45s ease-out; }
+.boss-bar .boss-damage { top: 34%; font-size: 1.15rem; animation-name: bar-damage; }
+@keyframes bar-damage {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+  15% { opacity: 1; transform: translate(-50%, 0) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -18px) scale(1); }
+}
+.bar-info { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.bar-name {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-hp { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.bar-hp span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #b3261e, #ff6a3d);
+  transition: width 0.6s ease-out;
+}
+.bar-hp-text { color: var(--muted, #a9a3b5); font-variant-numeric: tabular-nums; }
 @keyframes boss-breathe { 50% { transform: scale(1.012, 1.02); } }
 @keyframes boss-shake {
   0% { transform: translateX(0); filter: brightness(2.2) saturate(0.4); }
