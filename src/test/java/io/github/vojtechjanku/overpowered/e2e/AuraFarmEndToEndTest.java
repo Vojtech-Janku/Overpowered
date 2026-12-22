@@ -56,6 +56,23 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         assertThat(page.locator("[data-aura]")).hasText("2");
     }
 
+    /**
+     * The character speaks for itself: no line under the title and no heading over the avatar on
+     * the screen. A screen reader still hears the avatar's panel called "Your character".
+     */
+    @Test
+    void theAvatarStandsWithoutHeadings() {
+        Page page = register(uniqueUsername("quiet"), "Fighter");
+        goTo(page, "Aura Farm");
+        // The texts are filled in by the page's script: wait for them before looking for one.
+        assertThat(page.locator("h1")).hasText("Aura Farm");
+
+        assertThat(page.getByText("Where you flex.")).hasCount(0);
+        assertThat(page.getByRole(AriaRole.REGION, new Page.GetByRoleOptions().setName("Your character"))).hasCount(1);
+        var heading = page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Your character"));
+        org.assertj.core.api.Assertions.assertThat(heading.boundingBox().height).isLessThanOrEqualTo(1);
+    }
+
     /** Each class has its own four poses; a Fighter sees the Fighter's. */
     @Test
     void aFighterIsOfferedFighterPoses() {
