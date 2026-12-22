@@ -56,7 +56,7 @@ class AgoraEndToEndTest extends EndToEndTest {
                 .param("username", username)
                 .update();
         goTo(page, "Aura Farm");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Wide stance")).click();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Blade lowered")).click();
         assertThat(page.locator(".avatar .figure")).hasAttribute("src", "/avatar/fighter-1.svg");
 
         goTo(page, "Agora");

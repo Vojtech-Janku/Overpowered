@@ -10,13 +10,14 @@ def fmt(x):
     return s[:-2] if s.endswith(".0") else s
 
 
-def poly_path(geom):
+def poly_path(geom, hole=40.0):
+    """{hole}: the smallest hole kept; smaller ones are gaps where two drawn parts nearly meet. The
+    traced figures keep theirs, down to the gap between an arm and the body."""
     geom = geom.simplify(0.12)
     polys = [geom] if isinstance(geom, Polygon) else [g for g in getattr(geom, "geoms", []) if isinstance(g, Polygon)]
     out = []
     for p in polys:
-        # Small holes are gaps where two parts nearly meet, not holes in the figure.
-        for ring in [p.exterior, *[r for r in p.interiors if Polygon(r).area > 40]]:
+        for ring in [p.exterior, *[r for r in p.interiors if Polygon(r).area > hole]]:
             pts = list(ring.coords)[:-1]
             out.append("M" + " ".join(f"{fmt(x)} {fmt(y)}" for x, y in pts) + "Z")
     return "".join(out)
@@ -41,8 +42,8 @@ def line_path(geom):
     return "".join(out)
 
 
-def fill_path(geom, color=FILL):
-    d = poly_path(geom)
+def fill_path(geom, color=FILL, hole=40.0):
+    d = poly_path(geom, hole)
     return f'<path fill="{color}" d="{d}"/>' if d else ""
 
 
@@ -78,9 +79,9 @@ def accent(kind, c, r):
     raise ValueError(kind)
 
 
-def content(fill, lines, accents):
+def content(fill, lines, accents, hole=40.0):
     """A layer: the black shape, its thin inner lines, and its accents on top."""
-    return fill_path(fill) + lines_path(lines) + "".join(accent(*a) for a in accents)
+    return fill_path(fill, hole=hole) + lines_path(lines) + "".join(accent(*a) for a in accents)
 
 
 def wrap(body, view="0 0 200 300"):

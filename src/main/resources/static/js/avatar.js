@@ -1,4 +1,4 @@
-// The avatar on the Aura Farm: one of the class's four poses wearing what was bought in the
+// The avatar on the Aura Farm: one of the class's five figures wearing what was bought in the
 // Agora, the class's aura around it, and the gilded cracks over its armour.
 //
 // Spec, Aura: "Aura shows directly on your avatar: brighter flames around a Fighter, more
@@ -19,15 +19,15 @@ export function auraPower(aura) {
   return Math.min(1, Math.log10(1 + Math.max(0, aura)) / 3);
 }
 
-/** The file of a class's {@code n}-th silhouette, 1 to 4, as the pose picker shows it. */
+/** The file of a class's {@code n}-th silhouette, 1 to 5, as the pose picker shows it. */
 export function silhouetteSrc(classCode, n) {
   return `/img/silhouettes/${classCode.toLowerCase()}-${n}.svg`;
 }
 
 /**
  * The avatar as one picture: the pose wearing the equipped items, put together by the server
- * (AvatarController). A bought helmet takes the place of the pose's own hat, a bought sword that
- * of its blade. Without {@code effects}, the outline the aura and the cracks are cut to.
+ * (AvatarController). A bought weapon takes the place of the figure's own sword, staff or fiddle.
+ * Without {@code effects}, the outline the aura and the cracks are cut to.
  */
 export function avatarSrc(classCode, silhouette, equipped = [], effects = true) {
   // Item names are lower case words and hyphens: safe in a URL as they are.
@@ -43,27 +43,31 @@ export function itemPicture(item) {
 
 /**
  * Where the chest and belly are on each silhouette, in the 200 x 300 viewBox the silhouette SVGs
- * share, measured from the figure's own shoulders and hips. The cracks are drawn inside this box,
- * then clipped to the figure's outline.
+ * share, measured from the figure's own shoulders and hips (torso.json from
+ * tools/silhouettes/generate.py). The cracks are drawn inside this box, then clipped to the
+ * figure's outline.
  */
 const TORSO = {
-  "fighter-1": { x: 92, y: 128, w: 37, h: 42 },
-  "fighter-2": { x: 77, y: 101, w: 25, h: 47 },
-  "fighter-3": { x: 87, y: 99, w: 29, h: 50 },
-  "fighter-4": { x: 101, y: 104, w: 20, h: 44 },
-  "sorcerer-1": { x: 87, y: 110, w: 27, h: 36 },
-  "sorcerer-2": { x: 101, y: 132, w: 14, h: 42 },
-  "sorcerer-3": { x: 91, y: 160, w: 23, h: 35 },
-  "sorcerer-4": { x: 114, y: 129, w: 20, h: 36 },
-  "bard-1": { x: 92, y: 104, w: 21, h: 42 },
-  "bard-2": { x: 102, y: 102, w: 20, h: 49 },
-  "bard-3": { x: 85, y: 103, w: 25, h: 47 },
-  "bard-4": { x: 86, y: 104, w: 20, h: 46 },
+  "fighter-1": { x: 84, y: 114, w: 32, h: 44 },
+  "fighter-2": { x: 89, y: 94, w: 42, h: 63 },
+  "fighter-3": { x: 81, y: 58, w: 31, h: 67 },
+  "fighter-4": { x: 58, y: 82, w: 60, h: 78 },
+  "fighter-5": { x: 103, y: 149, w: 26, h: 41 },
+  "sorcerer-1": { x: 60, y: 77, w: 33, h: 53 },
+  "sorcerer-2": { x: 71, y: 69, w: 31, h: 72 },
+  "sorcerer-3": { x: 66, y: 100, w: 38, h: 47 },
+  "sorcerer-4": { x: 76, y: 86, w: 38, h: 52 },
+  "sorcerer-5": { x: 96, y: 90, w: 22, h: 52 },
+  "bard-1": { x: 102, y: 49, w: 39, h: 83 },
+  "bard-2": { x: 108, y: 97, w: 22, h: 54 },
+  "bard-3": { x: 76, y: 50, w: 29, h: 71 },
+  "bard-4": { x: 73, y: 126, w: 32, h: 46 },
+  "bard-5": { x: 82, y: 81, w: 33, h: 60 },
 };
 
-/** A number for a class's silhouette, so each of the twelve gets its own cracks and its own aura. */
+/** A number for a class's silhouette, so each of the fifteen gets its own cracks and its own aura. */
 function seedOf(classCode, n) {
-  return ["FIGHTER", "SORCERER", "BARD"].indexOf(classCode) * 4 + n;
+  return ["FIGHTER", "SORCERER", "BARD"].indexOf(classCode) * 5 + n;
 }
 
 /** Drawn at most; the caption still says the real number. */

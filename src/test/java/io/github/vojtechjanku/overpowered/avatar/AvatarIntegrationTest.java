@@ -26,7 +26,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * The avatar as one picture: the pose's own hat, cloak and weapon until an item bought in the
+ * The avatar as one picture: the figure's own weapon until an item bought in the
  * Agora takes their place, the items worn on top, and the outline the aura is cut to without the
  * effects.
  */
@@ -36,9 +36,9 @@ import org.springframework.test.web.servlet.MockMvc;
 class AvatarIntegrationTest {
 
     private static final List<String> POSES = List.of(
-            "fighter-1", "fighter-2", "fighter-3", "fighter-4",
-            "sorcerer-1", "sorcerer-2", "sorcerer-3", "sorcerer-4",
-            "bard-1", "bard-2", "bard-3", "bard-4");
+            "fighter-1", "fighter-2", "fighter-3", "fighter-4", "fighter-5",
+            "sorcerer-1", "sorcerer-2", "sorcerer-3", "sorcerer-4", "sorcerer-5",
+            "bard-1", "bard-2", "bard-3", "bard-4", "bard-5");
 
     @Autowired
     MockMvc mvc;
@@ -57,23 +57,31 @@ class AvatarIntegrationTest {
     }
 
     @Test
-    void withNothingBoughtTheFigureWearsItsOwnGear() throws Exception {
-        mvc.perform(get("/avatar/bard-2.svg").session(player.session()))
+    void withNothingBoughtTheFigureHoldsItsOwnWeapon() throws Exception {
+        mvc.perform(get("/avatar/fighter-1.svg").session(player.session()))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", containsString("image/svg+xml")))
                 .andExpect(content().string(containsString("<g class=\"body\">")))
-                .andExpect(content().string(containsString("<g class=\"own-head\">")))
-                .andExpect(content().string(containsString("<g class=\"own-cloak-back\">")))
                 .andExpect(content().string(containsString("<g class=\"own-weapon\">")));
     }
 
     @Test
-    void aBoughtHelmetTakesThePlaceOfTheOwnHat() throws Exception {
-        mvc.perform(get("/avatar/bard-2.svg").param("wear", "horned-helmet").session(player.session()))
+    void aBoughtWeaponTakesThePlaceOfTheOwnOne() throws Exception {
+        mvc.perform(get("/avatar/fighter-1.svg").param("wear", "broken-sword,horned-helmet").session(player.session()))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<g class=\"broken-sword\">")))
                 .andExpect(content().string(containsString("<g class=\"horned-helmet\">")))
-                .andExpect(content().string(not(containsString("<g class=\"own-head\">"))))
-                .andExpect(content().string(containsString("<g class=\"own-weapon\">")));
+                .andExpect(content().string(not(containsString("own-weapon"))));
+    }
+
+    @Test
+    void aBareHandedFigureTakesTheElementInItsHands() throws Exception {
+        mvc.perform(get("/avatar/bard-2.svg").session(player.session()))
+                .andExpect(content().string(containsString("<g class=\"body\">")))
+                .andExpect(content().string(not(containsString("own-weapon"))))
+                .andExpect(content().string(not(containsString("own-hands"))));
+        mvc.perform(get("/avatar/bard-2.svg").param("wear", "element-weapon").session(player.session()))
+                .andExpect(content().string(containsString("<g class=\"own-hands\">")));
     }
 
     @Test
@@ -102,7 +110,7 @@ class AvatarIntegrationTest {
         mvc.perform(get("/avatar/necromancer-1.svg").session(player.session())).andExpect(status().isNotFound());
         mvc.perform(get("/avatar/bard-1.svg").param("wear", "../../etc/passwd").session(player.session()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("<g class=\"own-head\">")));
+                .andExpect(content().string(containsString("<g class=\"body\">")));
     }
 
     @Test
