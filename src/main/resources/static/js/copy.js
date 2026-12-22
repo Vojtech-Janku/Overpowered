@@ -215,7 +215,6 @@ export const copy = {
   },
   auraFarm: {
     title: "Aura Farm",
-    subtitle: "Where you flex.",
     avatar: "Your character",
     avatarDescription: (className, aura) => `${className} with ${aura} Aura`,
     cracks: (cracks, gilded) =>

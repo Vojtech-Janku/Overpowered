@@ -11,19 +11,19 @@
   <meta name="theme-color" content="#070b14">
   <script type="module" src="/js/pwa.js"></script>
 </head>
-<!-- The Aura Farm: where the character lives and where you flex. Also the guild. -->
+<!-- The Aura Farm: where the character lives and where you flex. Also the guild. The avatar
+     stands without a heading on screen; screen readers still hear "Your character". -->
 <body data-place="aura-farm">
   <header class="topbar"></header>
   <main class="place">
     <div class="place-head">
       <h1 data-copy="title"></h1>
-      <p data-copy="subtitle"></p>
     </div>
     <p data-message hidden></p>
     <div class="columns">
       <div class="col">
         <section class="panel" aria-labelledby="avatar-title">
-          <h2 id="avatar-title" data-copy="avatar"></h2>
+          <h2 id="avatar-title" class="sr-only" data-copy="avatar"></h2>
           <div id="avatar"></div>
           <p class="avatar-caption" id="caption"></p>
           <details class="silhouette-picker" id="silhouette-picker">
