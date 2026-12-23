@@ -147,6 +147,19 @@ class RaidHitIntegrationTest {
     }
 
     @Test
+    void aHitNamesWhatDealtItSoTheGuildSeesWhatOthersAreUpTo() throws Exception {
+        var alice = players.register("FIGHTER");
+        var bob = players.register("FIGHTER");
+        long guildId = players.newGuild(alice, bob);
+        long questId = players.newQuest(alice, "Paint the fence", "HARD", "[\"STR\"]");
+
+        players.completeQuest(alice, questId);
+
+        mvc.perform(get("/api/guilds/{id}/raid", guildId).session(bob.session()))
+                .andExpect(jsonPath("$.hits[0].title").value("Paint the fence"));
+    }
+
+    @Test
     void theMissionHitsTooButAPracticeDoesNot() throws Exception {
         var alice = players.register("FIGHTER");
         long guildId = players.newGuild(alice);

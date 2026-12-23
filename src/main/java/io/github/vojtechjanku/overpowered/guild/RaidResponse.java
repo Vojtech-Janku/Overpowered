@@ -15,10 +15,12 @@ public record RaidResponse(Long id, LocalDate weekStart, String bossCode, String
                            Buff buff) {
 
     /**
-     * One hit on the boss. {@code skillCode} names the skill that landed it, null for a finished
-     * habit or quest. OffsetDateTime, not Instant: what the Postgres driver reads a timestamptz as.
+     * One hit on the boss and what dealt it: {@code skillCode} for a skill, {@code title} for a
+     * finished habit, quest or mission; the other one is null. The guild sees the title, so it
+     * knows what its members are up to. OffsetDateTime, not Instant: what the Postgres driver
+     * reads a timestamptz as.
      */
-    public record Hit(String displayName, String skillCode, int damage, boolean killingBlow,
+    public record Hit(String displayName, String skillCode, String title, int damage, boolean killingBlow,
                       OffsetDateTime createdAt) { }
 
     /** An Inspiring Shout: who shouted, until when it lasts, and how much harder every hit lands. */

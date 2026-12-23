@@ -260,9 +260,10 @@ public class RaidService {
                 .single();
 
         List<RaidResponse.Hit> hits = jdbc.sql("""
-                SELECT u.display_name, s.skill_code, h.damage, h.killing_blow, h.created_at
+                SELECT u.display_name, s.skill_code, a.title, h.damage, h.killing_blow, h.created_at
                 FROM raid_hit h
                 JOIN app_user u ON u.id = h.user_id
+                LEFT JOIN activity a ON a.id = h.activity_id
                 LEFT JOIN skill_use s ON s.id = h.skill_use_id
                 WHERE h.raid_id = :raidId
                 ORDER BY h.created_at, h.id

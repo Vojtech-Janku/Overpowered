@@ -534,12 +534,14 @@
           ? el("p", { className: "empty" }, t.noHits)
           : el("ul", { className: "rows hits" }, hits.map((hit) =>
               el("li", { className: hit.killingBlow ? "row kill" : "row" },
-                // A skill's hit leads with the skill; a habit's or a quest's with the player.
+                // Who, what they did it with (a class skill or a habit, quest or mission), and when.
                 el("span", { className: "main" },
-                  hit.skillCode ? [el("strong", {}, copy.skills[hit.skillCode]), ` ${hit.displayName}`]
-                    : el("strong", {}, hit.displayName),
+                  el("strong", {}, hit.displayName),
+                  el("span", { className: hit.skillCode ? "hit-title skill-hit" : "hit-title" },
+                    hit.skillCode ? copy.skills[hit.skillCode] : hit.title),
                   el("small", {}, timeAgo(hit.createdAt))),
-                el("span", {}, t.hitDamage(hit.damage), hit.killingBlow ? ` · ${t.killingBlow}` : "")))));
+                el("span", { className: "hit-damage" }, t.hitDamage(hit.damage),
+                  hit.killingBlow && el("strong", {}, t.killingBlow))))));
       return stage;
     }
 

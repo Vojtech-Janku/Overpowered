@@ -408,6 +408,7 @@ class ClassSkillIntegrationTest {
         String raid = raid(player);
         assertThat(JsonPath.<Integer>read(raid, "$.hpRemaining")).isEqualTo(before - expected);
         assertThat(JsonPath.<String>read(raid, "$.hits[-1].skillCode")).isEqualTo(skillCode);
+        assertThat(JsonPath.<String>read(raid, "$.hits[-1].title")).isNull();
 
         players.doQuest(player, "HARD", "[\"%s\"]".formatted(stat)).andExpect(status().isOk());
         players.doQuest(player, "HARD", "[\"%s\"]".formatted(stat)).andExpect(status().isOk());
