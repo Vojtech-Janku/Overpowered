@@ -56,6 +56,21 @@ public final class Rewards {
     /** Most questlines a player can have open at once. */
     public static final int MAX_OPEN_QUESTLINES = 5;
 
+    // --- Wagers -------------------------------------------------------------------------------
+
+    /** The least gold a player can stake on a quest to make it a wager. */
+    public static final int MIN_WAGER_STAKE = 10;
+    /** Days a wager stands before the guild; after them nobody can win it. */
+    public static final int WAGER_DAYS = 7;
+    /** What comes back of the stake when nobody won it, in percent: a wager always costs something. */
+    public static final int WAGER_BACK_PERCENT = 50;
+    /** Most wagers of one player that can be open at once. */
+    public static final int MAX_OPEN_WAGERS = 3;
+    /** Aura for winning a wager, on top of the stake and what the quest pays. */
+    public static final int WAGER_AURA = 1;
+    /** Won wagers that pay Aura per player's day, so that friends can't trade them for Aura. */
+    public static final int PAID_WAGERS_PER_DAY = 3;
+
     // --- Today's mission and the Monastery ----------------------------------------------------
 
     /** XP of today's mission, all of it to the mission's stat. */

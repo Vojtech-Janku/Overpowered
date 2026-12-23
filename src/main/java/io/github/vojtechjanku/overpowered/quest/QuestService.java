@@ -9,6 +9,7 @@ import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -161,6 +162,33 @@ public class QuestService {
     }
 
     /**
+     * Takes an open quest off the player's lists, out of its questline too, to stand as a wager.
+     * Called under the player's lock by the wager that takes it; a done quest is 409.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void giveAway(long userId, long questId) {
+        Quest quest = ownQuest(userId, questId);
+        if (!quest.isOpen()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A finished quest cannot be wagered");
+        }
+        quest.giveAway();
+        quests.flush();
+    }
+
+    /** The quest behind a wager, for the guildmate who finished it. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Quest givenAway(long questId) {
+        return quests.findById(questId).filter(Quest::isWagered).orElseThrow();
+    }
+
+    /** Nobody won the wager: the quest is open again, last on its player's loose list. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void handBack(long questId) {
+        Quest quest = givenAway(questId);
+        quest.handBack(quests.maxPosition(quest.getUserId()) + 1);
+    }
+
+    /**
      * Checks that a quest may go into this questline: null (the loose list) always may; someone
      * else's questline is 404 like one that doesn't exist; a finished one takes no more: 409.
      */
@@ -175,9 +203,16 @@ public class QuestService {
         }
     }
 
-    /** Someone else's quest is 404, the same as one that doesn't exist: no hint that it does. */
+    /**
+     * Someone else's quest is 404, the same as one that doesn't exist: no hint that it does. One
+     * the player gave away as a wager is no longer theirs to touch: 409.
+     */
     private Quest ownQuest(long userId, long questId) {
-        return quests.findById(questId).filter(q -> q.getUserId().equals(userId))
+        Quest quest = quests.findById(questId).filter(q -> q.getUserId().equals(userId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such quest"));
+        if (quest.isWagered()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This quest is a wager now");
+        }
+        return quest;
     }
 }

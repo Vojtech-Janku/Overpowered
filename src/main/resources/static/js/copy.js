@@ -177,6 +177,9 @@ export const copy = {
       400: "At most 5 questlines can be open at once.",
       409: "That questline has changed. Here it is as it is now.",
     },
+    wager: "Wager",
+    wagers: "Wagers",
+    wagerHint: "Drag a quest onto the coin to wager on it. The first guildmate to finish it takes the gold.",
     raid: "Boss of the week",
     vice: "Vice",
     hp: (left, max) => `${left} / ${max} HP`,
@@ -216,6 +219,32 @@ export const copy = {
     },
     habitEditErrors: {
       409: "You already have a habit with that name.",
+    },
+  },
+  // A quest with gold staked on it, for the first guildmate to finish.
+  wagers: {
+    none: "No wagers right now.",
+    // Read out for the dot on the folded panel.
+    fresh: "Something new",
+    stake: (n) => `${n} gold`,
+    by: (name) => `by ${name}`,
+    yours: "Yours",
+    won: (name) => `${name} finished it first and took the gold.`,
+    wonByMe: "You finished it first and took the gold.",
+    lapsed: "Nobody took it.",
+    lapsedMine: "Nobody took it. Half the gold and the quest are back with you.",
+    ask: "Make it a wager?",
+    terms: (days, aura) => `The first guildmate to finish it takes your stake, what the quest pays and ${aura} Aura. `
+      + `If nobody does in ${days} days, half the stake and the quest come back to you.`,
+    stakeLabel: "Stake",
+    purse: (gold) => `of your ${gold} gold`,
+    tooPoor: (least, gold) => `A stake is at least ${least} gold. You have ${gold}.`,
+    place: "Wager it",
+    close: "Close",
+    placed: "Wagered. Your guild can see it.",
+    finishErrors: {
+      404: "That wager is not in your guild any more.",
+      409: "Too late: that wager is closed.",
     },
   },
   auraFarm: {

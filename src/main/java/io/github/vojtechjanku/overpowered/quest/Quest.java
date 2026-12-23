@@ -42,7 +42,7 @@ public class Quest {
     @Column
     private Difficulty difficulty;
 
-    /** OPEN or DONE. */
+    /** OPEN, DONE, or WAGERED while it stands as a wager before the guild and once it is won there. */
     @Column
     private String status;
 
@@ -86,6 +86,18 @@ public class Quest {
         this.completedAt = at;
     }
 
+    /** Off the player's lists: it is a wager now. */
+    void giveAway() {
+        this.status = "WAGERED";
+        this.questlineId = null;
+    }
+
+    /** Nobody won the wager: open again on the loose list, at this position. */
+    void handBack(int position) {
+        this.status = "OPEN";
+        this.position = position;
+    }
+
     /** Into a questline, or back to the loose list with null, at this position. */
     public void moveTo(Long questlineId, int position) {
         this.questlineId = questlineId;
@@ -102,6 +114,10 @@ public class Quest {
 
     public boolean isOpen() {
         return status.equals("OPEN");
+    }
+
+    boolean isWagered() {
+        return status.equals("WAGERED");
     }
 
     public Long getId() {

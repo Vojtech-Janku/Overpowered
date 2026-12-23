@@ -13,6 +13,7 @@ import io.github.vojtechjanku.overpowered.habit.HabitService;
 import io.github.vojtechjanku.overpowered.progression.StatusService;
 import io.github.vojtechjanku.overpowered.quest.QuestService;
 import io.github.vojtechjanku.overpowered.skill.SkillService;
+import io.github.vojtechjanku.overpowered.wager.WagerService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +49,9 @@ class DemoDataLoaderIntegrationTest {
 
     @Autowired
     SkillService skillService;
+
+    @Autowired
+    WagerService wagerService;
 
     @Autowired
     JdbcClient jdbc;
@@ -108,6 +112,15 @@ class DemoDataLoaderIntegrationTest {
     }
 
     @Test
+    void aGuildmatesWagerWaitsForTheDemoPlayer() {
+        assertThat(wagerService.list(idOf("demo")).wagers()).singleElement().satisfies(wager -> {
+            assertThat(wager.status()).isEqualTo("OPEN");
+            assertThat(wager.mine()).isFalse();
+            assertThat(wager.fresh()).isTrue();
+        });
+    }
+
+    @Test
     void theFeedHasFlexesWithKudos() {
         var feed = flexService.feed(idOf("demo"));
 
@@ -129,7 +142,7 @@ class DemoDataLoaderIntegrationTest {
 
     private List<Long> rowCounts() {
         return List.of("app_user", "habit", "habit_instance", "quest", "activity", "xp_event", "gold_event",
-                        "player_item", "flex", "kudos", "reflection", "guild", "raid_hit").stream()
+                        "player_item", "wager", "flex", "kudos", "reflection", "guild", "raid_hit").stream()
                 .map(table -> count("SELECT COUNT(*) FROM " + table))
                 .toList();
     }

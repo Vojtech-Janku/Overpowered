@@ -348,6 +348,7 @@ button.pick:hover { border-color: var(--accent); }
   [data-order="3"] { order: 3; }
   [data-order="4"] { order: 4; }
   [data-order="5"] { order: 5; }
+  [data-order="6"] { order: 6; }
 }
 
 .panel {
@@ -690,6 +691,83 @@ button.task:hover .check { border-color: var(--accent); }
 /* Where the card would land. */
 .drop-slot { list-style: none; border: 1px dashed var(--accent); border-radius: 10px; background: rgba(233, 169, 72, 0.08); }
 .questline.drop-target { border-color: var(--accent); }
+
+/* ---- Wagers: the coin a quest is dropped on, the prompt, and the folded panel (wagers.js) ---- */
+
+/* At the content's right edge, by the thumb, over the dragged card; on a phone above the boss's bar. */
+.wager-coin {
+  position: fixed;
+  right: max(20px, calc((100vw - 1120px) / 2 + 16px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 14px 8px;
+  color: var(--gold);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: rgba(10, 9, 14, 0.9);
+  border: 1px dashed var(--gold);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.wager-coin[hidden] { display: none; }
+.wager-coin svg { width: 52px; height: 52px; }
+.wager-coin .edge { fill: #8a6114; }
+.wager-coin .face { fill: var(--gold); }
+.wager-coin .rim { fill: none; stroke: #a87920; stroke-width: 1.5; }
+.wager-coin .mark { fill: #a87920; }
+.wager-coin.drop-target {
+  transform: scale(1.14);
+  border-style: solid;
+  box-shadow: 0 0 26px rgba(242, 193, 78, 0.6);
+}
+@media (max-width: 899px) {
+  body:has(.boss-bar:not([hidden])) .wager-coin { bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Something new in the folded panel: a small still dot by its name. */
+.fresh-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: auto;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 6px rgba(242, 193, 78, 0.7);
+}
+.fresh-dot[hidden] { display: none; }
+#wagers > .hint { margin: 0 0 12px; }
+.wager .terms, .wager .outcome { font-size: 0.85rem; color: var(--muted); }
+.wager .stake { color: var(--gold); }
+.wager .badge { color: var(--muted); }
+.wager:not([data-status="OPEN"]) { opacity: 0.72; }
+
+.ask {
+  width: min(380px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  color: var(--text);
+  background: #0b0b11;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+.ask::backdrop { background: rgba(0, 0, 0, 0.55); }
+.ask form { display: grid; gap: 12px; padding: 18px; }
+.ask p { margin: 0; font-size: 0.88rem; line-height: 1.45; color: var(--muted); }
+.ask-title { font-size: 0.75rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); }
+.ask .ask-quest { font-size: 1.05rem; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.ask-stake { display: flex; align-items: center; gap: 10px; }
+.ask-stake input { width: 96px; }
+.ask-stake small { color: var(--muted); }
+.ask .buttons { display: flex; gap: 8px; }
 /* An empty questline says "drag one here"; with the slot in it, the slot says it. */
 .questline .rows .empty:not(:only-child) { display: none; }
 /* The questline form: its own box, shaped like the questline it makes, so it isn't taken for a

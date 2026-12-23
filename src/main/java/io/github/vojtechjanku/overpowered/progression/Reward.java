@@ -13,4 +13,9 @@ public record Reward(List<StatXp> xp, int aura, int gold, int damage, boolean ki
     public static Reward aura(int aura) {
         return new Reward(List.of(), aura, 0, 0, false);
     }
+
+    /** The same reward with more gold in it. */
+    public Reward plusGold(int more) {
+        return new Reward(xp, aura, gold + more, damage, killingBlow);
+    }
 }

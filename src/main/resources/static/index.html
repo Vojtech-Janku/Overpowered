@@ -34,7 +34,7 @@
           <h2 id="today-title" data-copy="today"></h2>
           <ul class="rows" id="today"></ul>
         </section>
-        <details class="panel" id="all-habits" data-order="5">
+        <details class="panel" id="all-habits" data-order="6">
           <summary><h2 data-copy="allHabits"></h2></summary>
           <div id="habit-form"></div>
           <ul class="rows" id="habits"></ul>
@@ -50,13 +50,31 @@
             <div id="questline-form"></div>
           </div>
         </section>
-        <section class="panel raid" data-order="4" aria-labelledby="raid-title">
+        <details class="panel" id="wagers" data-order="4" hidden>
+          <summary>
+            <h2 data-copy="wagers"></h2>
+            <span class="fresh-dot" role="img" hidden></span>
+          </summary>
+          <p class="hint" data-copy="wagerHint"></p>
+          <ul class="rows"></ul>
+        </details>
+        <section class="panel raid" data-order="5" aria-labelledby="raid-title">
           <h2 id="raid-title" data-copy="raid"></h2>
           <div id="raid"></div>
         </section>
       </div>
     </div>
   </main>
+  <!-- In sight only while a quest is dragged: dropped on it, the quest becomes a wager. -->
+  <div class="wager-coin" id="wager-coin" aria-hidden="true" hidden>
+    <svg viewBox="0 0 48 48">
+      <ellipse class="edge" cx="24" cy="27" rx="19" ry="19"/>
+      <circle class="face" cx="24" cy="23" r="19"/>
+      <circle class="rim" cx="24" cy="23" r="14.5"/>
+      <path class="mark" d="M24 13.5l2.7 6 6.5.7-4.8 4.4 1.3 6.4-5.7-3.2-5.7 3.2 1.3-6.4-4.8-4.4 6.5-.7Z"/>
+    </svg>
+    <span data-copy="wager"></span>
+  </div>
   <script type="module">
     import { activityForm, scheduleLabel } from "/js/activity-form.js";
     import { api, ApiError, newRequestId } from "/js/api.js";
@@ -68,6 +86,7 @@
       applyCopy, bar, difficultyTag, el, formatDay, messageFor, mountNav, plusDays, refreshHeader,
       rewardText, showLoadFailure, showReward, statChips, timeAgo, toast,
     } from "/js/ui.js";
+    import { wagerPanel } from "/js/wagers.js";
 
     const t = copy.dungeon;
     applyCopy("dungeon");
@@ -414,7 +433,16 @@
     }
 
     const questPanel = document.getElementById("quests").closest(".panel");
-    questDrag(questPanel, document.getElementById("quests"), moveQuest);
+
+    // ---- Wagers: a quest dropped on the coin ----
+
+    const wagers = wagerPanel({ panel: document.getElementById("wagers"), complete, reloadQuests: loadQuests });
+
+    questDrag(questPanel, document.getElementById("quests"), moveQuest, {
+      node: document.getElementById("wager-coin"),
+      ready: wagers.canPlace,
+      drop: wagers.ask,
+    });
 
     /**
      * A quest is a card. An open one is dragged into a questline, out of one, or up and down its
@@ -794,7 +822,7 @@
     try {
       const status = await mountNav("dungeon");
       mountForms(status);
-      await Promise.all([loadMission(), loadToday(), loadQuests(), loadRaid(), loadHabits()]);
+      await Promise.all([loadMission(), loadToday(), loadQuests(), wagers.load(), loadRaid(), loadHabits()]);
     } catch (error) {
       showLoadFailure(error);
     }
