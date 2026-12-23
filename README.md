@@ -62,7 +62,7 @@ lasts 30 days, and with nightly backups.
 - **Guilds and raids.** Friends join a guild with an invite code and fight a weekly boss whose HP
   grows with the guild.
 - **Wagers.** A player drags a quest onto a coin and stakes gold on it, more for a harder quest.
-  The first guildmate to finish it within a week takes the stake, the quest's pay and a little Aura.
+  The first guildmate to finish it within a week takes the stake, the quest's pay and some Aura.
 - **Class skills.** Each class has one skill against the boss, charged by the day's first
   exercise in the Monastery: the Fighter's Devastating Blow and the Sorcerer's Astral Bolt hit
   harder as their stat levels up, and the Bard's Inspiring Shout makes every guildmate's hit land

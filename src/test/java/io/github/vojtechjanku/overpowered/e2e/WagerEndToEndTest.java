@@ -40,6 +40,7 @@ class WagerEndToEndTest extends EndToEndTest {
         assertThat(prompt).containsText("Swim a kilometre");
         // The stake is the quest's difficulty's: nothing to type.
         assertThat(prompt).containsText("10 of your 40 gold");
+        assertThat(prompt).containsText("and 2 Aura");
         assertThat(prompt.locator("input")).hasCount(0);
         prompt.getByRole(AriaRole.BUTTON, named("Cancel")).click();
         assertThat(prompt).isHidden();
@@ -70,7 +71,7 @@ class WagerEndToEndTest extends EndToEndTest {
         assertThat(wager(bob, "Swim a kilometre")).isHidden();
         open(bob);
         assertThat(wager(bob, "Swim a kilometre")).isVisible();
-        assertThat(wager(bob, "Swim a kilometre")).containsText(Pattern.compile("10 gold.*" + aliceName + ".*7 days left"));
+        assertThat(wager(bob, "Swim a kilometre")).containsText(Pattern.compile("10 gold \\+ 2 Aura.*" + aliceName + ".*7 days left"));
         assertThat(dot(bob)).isHidden();
         assertThat(placeDot(bob)).hasCount(0);
         bob.reload();
@@ -81,12 +82,12 @@ class WagerEndToEndTest extends EndToEndTest {
         open(bob);
         wager(bob, "Swim a kilometre").getByRole(AriaRole.BUTTON, named("Complete Swim a kilometre")).click();
         // An easy quest drops 5 gold; the stake comes on top.
-        assertThat(toast(bob)).containsText("+1 Aura");
+        assertThat(toast(bob)).containsText("+2 Aura");
         assertThat(toast(bob)).containsText("+15 gold");
         assertThat(bob.locator("[data-gold]")).hasText("15");
         assertThat(wager(bob, "Swim a kilometre")).containsText("You finished it first");
         // The character on the same page has the Aura too.
-        assertThat(bob.locator("#caption")).containsText("1 Aura");
+        assertThat(bob.locator("#caption")).containsText("2 Aura");
 
         // News for Alice: her wager was won, and the boss's hits say by whom.
         alice.reload();

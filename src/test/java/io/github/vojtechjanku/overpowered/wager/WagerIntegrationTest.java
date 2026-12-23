@@ -214,12 +214,12 @@ class WagerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reward.xp[0].amount").value(50))
                 .andExpect(jsonPath("$.reward.gold").value(20 + 40))
-                .andExpect(jsonPath("$.reward.aura").value(1))
+                .andExpect(jsonPath("$.reward.aura").value(6))
                 .andExpect(jsonPath("$.reward.damage").value(50))
                 .andExpect(jsonPath("$.wager.status").value("WON"));
 
         assertThat(players.gold(bob)).isEqualTo(60);
-        assertThat(players.totalXp(bob, "AURA")).isEqualTo(1);
+        assertThat(players.totalXp(bob, "AURA")).isEqualTo(6);
         assertThat(players.gold(alice)).isZero();
         // Everyone sees who won, Alice too, and the boss's hits name Bob and what he did.
         wagers(alice)
@@ -234,6 +234,19 @@ class WagerIntegrationTest {
     }
 
     @Test
+    void aHarderWagerPaysMoreAura() throws Exception {
+        wagers(bob)
+                .andExpect(jsonPath("$.winnerAura.EASY").value(2))
+                .andExpect(jsonPath("$.winnerAura.MEDIUM").value(4))
+                .andExpect(jsonPath("$.winnerAura.HARD").value(6));
+
+        finish(bob, newWager(alice, "Easy", "EASY")).andExpect(jsonPath("$.reward.aura").value(2));
+        finish(bob, newWager(alice, "Medium", "MEDIUM")).andExpect(jsonPath("$.reward.aura").value(4));
+
+        assertThat(players.totalXp(bob, "AURA")).isEqualTo(2 + 4);
+    }
+
+    @Test
     void aRepeatFromTheWinnerGetsTheSameAnswerAndPaysOnce() throws Exception {
         long wagerId = newWager(alice, "Twice", "HARD");
 
@@ -242,7 +255,7 @@ class WagerIntegrationTest {
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEqualTo(first));
 
         assertThat(players.gold(bob)).isEqualTo(60);
-        assertThat(players.totalXp(bob, "AURA")).isEqualTo(1);
+        assertThat(players.totalXp(bob, "AURA")).isEqualTo(6);
     }
 
     @Test
@@ -299,10 +312,10 @@ class WagerIntegrationTest {
     void theAuraIsPaidForThreeWinsADay() throws Exception {
         for (int i = 0; i < 4; i++) {
             finish(bob, newWager(alice, "Wager " + i, "EASY"))
-                    .andExpect(jsonPath("$.reward.aura").value(i < 3 ? 1 : 0))
+                    .andExpect(jsonPath("$.reward.aura").value(i < 3 ? 2 : 0))
                     .andExpect(jsonPath("$.reward.gold").value(5 + 10));
         }
-        assertThat(players.totalXp(bob, "AURA")).isEqualTo(3);
+        assertThat(players.totalXp(bob, "AURA")).isEqualTo(3 * 2);
     }
 
     // --- Nobody took it -----------------------------------------------------------------------

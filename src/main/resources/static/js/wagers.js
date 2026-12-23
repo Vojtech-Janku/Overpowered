@@ -35,7 +35,7 @@ export function wagerPrompt({ reloadQuests }) {
     const box = el("dialog", { className: "ask", ariaLabel: t.ask, onclose: () => box.remove() },
       el("strong", { className: "ask-title" }, t.ask),
       el("p", { className: "ask-quest" }, quest.title, " ", difficultyTag(quest.difficulty)),
-      el("p", {}, t.terms(rules.days, rules.winnerAura)),
+      el("p", {}, t.terms(rules.days, rules.winnerAura[quest.difficulty])),
       el("p", { className: affordable ? "ask-stake" : "ask-poor" },
         affordable ? t.cost(stake, status.gold) : t.tooPoor(stake, status.gold)),
       el("div", { className: "buttons" },
@@ -77,10 +77,10 @@ export function wagerPanel({ panel, onWin }) {
   dot.title = t.fresh;
 
   async function load() {
-    const { canPlace, wagers } = await api.get("/api/me/wagers");
+    const { canPlace, wagers, winnerAura } = await api.get("/api/me/wagers");
     // Without a guildmate there is nothing to do here, unless something is still on the table.
     panel.hidden = !canPlace && wagers.length === 0;
-    list.replaceChildren(...wagers.map(wagerRow));
+    list.replaceChildren(...wagers.map((wager) => wagerRow(wager, winnerAura[wager.difficulty])));
     if (wagers.length === 0) list.append(el("li", { className: "empty" }, t.none));
     dot.hidden = !wagers.some((wager) => wager.fresh);
     if (panel.open) await seen();
@@ -97,7 +97,7 @@ export function wagerPanel({ panel, onWin }) {
     if (panel.open) seen();
   });
 
-  function wagerRow(wager) {
+  function wagerRow(wager, aura) {
     const open = wager.status === "OPEN";
     return el("li", { className: "row wager", dataset: { status: wager.status } },
       el("span", { className: "main" },
@@ -105,7 +105,9 @@ export function wagerPanel({ panel, onWin }) {
         el("span", { className: "meta" }, difficultyTag(wager.difficulty), statChips(wager.stats)),
         el("span", { className: "terms" },
           el("strong", { className: "stake" }, t.stake(wager.stake)),
-          ` ${t.by(wager.by)}`, open && ` · ${copy.dungeon.daysLeft(wager.daysLeft)}`),
+          open && [" + ", el("strong", { className: "prize-aura" }, t.aura(aura))]),
+        el("span", { className: "terms" },
+          t.by(wager.by), open && ` · ${copy.dungeon.daysLeft(wager.daysLeft)}`),
         !open && el("span", { className: "outcome" }, outcome(wager))),
       open && wager.mine && el("span", { className: "badge" }, t.yours),
       open && !wager.mine && el("button", {

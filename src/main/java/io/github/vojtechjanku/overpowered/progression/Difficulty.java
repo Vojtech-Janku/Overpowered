@@ -29,6 +29,15 @@ public enum Difficulty {
         return Rewards.WAGER_STAKE_TIMES * gold();
     }
 
+    /** The Aura for winning a wager of this difficulty. */
+    public int wagerAura() {
+        return switch (this) {
+            case EASY -> Rewards.WAGER_AURA_EASY;
+            case MEDIUM -> Rewards.WAGER_AURA_MEDIUM;
+            case HARD -> Rewards.WAGER_AURA_HARD;
+        };
+    }
+
     /**
      * This difficulty's XP split evenly across the stats. What does not divide evenly goes one
      * point at a time to the earlier stats, so MEDIUM over STR and TEN is 13 + 12. The total is

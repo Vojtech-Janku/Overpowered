@@ -66,8 +66,12 @@ public final class Rewards {
     public static final int WAGER_BACK_PERCENT = 50;
     /** Most wagers of one player that can be open at once. */
     public static final int MAX_OPEN_WAGERS = 3;
-    /** Aura for winning a wager, on top of the stake and what the quest pays. */
-    public static final int WAGER_AURA = 1;
+    /** Aura for winning an EASY wager, on top of the stake and what the quest pays. */
+    public static final int WAGER_AURA_EASY = 2;
+    /** Aura for winning a MEDIUM wager. */
+    public static final int WAGER_AURA_MEDIUM = 4;
+    /** Aura for winning a HARD wager. */
+    public static final int WAGER_AURA_HARD = 6;
     /** Won wagers that pay Aura per player's day, so that friends can't trade them for Aura. */
     public static final int PAID_WAGERS_PER_DAY = 3;
 

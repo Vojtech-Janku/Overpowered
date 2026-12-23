@@ -33,7 +33,7 @@ import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
 /**
  * Wagers: a player's own quest with gold staked on it, open to the whole guild for a week. The
- * first guildmate to finish it takes the stake, what the quest pays and a little Aura. If nobody
+ * first guildmate to finish it takes the stake, what the quest pays and Aura. If nobody
  * does, half the stake and the quest come back, so a wager always costs its player something and
  * the guild isn't flooded with them.
  *
@@ -45,6 +45,8 @@ public class WagerService {
 
     private static final Map<Difficulty, Integer> STAKES = Arrays.stream(Difficulty.values())
             .collect(Collectors.toUnmodifiableMap(Function.identity(), Difficulty::wagerStake));
+    private static final Map<Difficulty, Integer> WINNER_AURA = Arrays.stream(Difficulty.values())
+            .collect(Collectors.toUnmodifiableMap(Function.identity(), Difficulty::wagerAura));
 
     private final QuestService quests;
     private final ActivityService activities;
@@ -78,7 +80,8 @@ public class WagerService {
      * The guild's wagers and what the player needs to know to place one. {@code canPlace} is
      * false without a guildmate to take it; the stakes and the numbers are the rules the page shows.
      */
-    public record WagersView(boolean canPlace, Map<Difficulty, Integer> stakes, int days, int winnerAura, List<WagerView> wagers) { }
+    public record WagersView(boolean canPlace, Map<Difficulty, Integer> stakes, int days,
+                             Map<Difficulty, Integer> winnerAura, List<WagerView> wagers) { }
 
     /** What the winner gets: the quest's own pay with the stake and the Aura in it. */
     public record WagerWin(WagerView wager, Reward reward) { }
@@ -92,7 +95,7 @@ public class WagerService {
                 AND (w.status = 'OPEN' AND w.ends_at > :now OR w.closed_at > :dayAgo)
                 """, id)).orElse(List.of());
         return new WagersView(guildId.isPresent() && hasGuildmate(guildId.get()), STAKES,
-                Rewards.WAGER_DAYS, Rewards.WAGER_AURA, wagers);
+                Rewards.WAGER_DAYS, WINNER_AURA, wagers);
     }
 
     /** Whether anything among the wagers is new to the player: the dot by the Aura Farm's name. */
@@ -172,7 +175,7 @@ public class WagerService {
                     .param("id", wagerId)
                     .update();
             moveGold(userId, wager.stake(), "WAGER_WON", wagerId, now);
-            payAura(userId, activityId, today, now);
+            payAura(userId, quest.getDifficulty().wagerAura(), activityId, today, now);
         }
         // Read back with the Aura in it: that event names the activity. The stake's names the wager.
         return new WagerWin(view(userId, wagerId), activities.rewardOf(activityId).plusGold(wager.stake()));
@@ -254,7 +257,7 @@ public class WagerService {
     }
 
     /** The winner's Aura, for the first few wins of their day: two friends can't trade wagers for Aura all day. */
-    private void payAura(long userId, long activityId, LocalDate today, Instant now) {
+    private void payAura(long userId, int amount, long activityId, LocalDate today, Instant now) {
         jdbc.sql("""
                 INSERT INTO xp_event (user_id, stat, amount, source, activity_id, created_at)
                 SELECT :userId, 'AURA', :amount, 'WAGER', :activityId, :now
@@ -262,7 +265,7 @@ public class WagerService {
                        WHERE e.user_id = :userId AND e.source = 'WAGER' AND a.day = :today) < :paidPerDay
                 """)
                 .param("userId", userId)
-                .param("amount", Rewards.WAGER_AURA)
+                .param("amount", amount)
                 .param("activityId", activityId)
                 .param("now", utc(now))
                 .param("today", today)
