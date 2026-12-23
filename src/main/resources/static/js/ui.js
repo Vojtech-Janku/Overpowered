@@ -26,7 +26,7 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
-/** The places, in nav order. The Agora's lock and the Monastery's marker depend on the status. */
+/** The places, in nav order. The Agora's lock and the dots of two others depend on the status. */
 const PLACES = [
   ["dungeon", "/", "dungeon"],
   ["aura-farm", "/aura-farm.html", "auraFarm"],
@@ -71,17 +71,19 @@ function renderPlaces(status) {
     // After a fall the Monastery gets a dot, and its name says why. An aria-label, not hidden
     // text: the dot is positioned, and Chrome would read a stray space before the comma.
     const fallen = key === "monastery" && Boolean(status?.fallenDay);
+    // Something new among the guild's wagers: the same dot by the Aura Farm.
+    const news = key === "aura-farm" && Boolean(status?.wagerNews);
     // The Agora (the market) is always in the bar, so a new player knows it exists, but locked
     // until it opens on the player's third day. Its page says when.
     const locked = key === "agora" && status != null && !status.marketOpen;
-    const note = fallen ? copy.places.fallen : locked ? copy.places.locked : null;
+    const note = fallen ? copy.places.fallen : news ? copy.places.news : locked ? copy.places.locked : null;
     return el("a", {
       href,
       ...(key === current ? { ariaCurrent: "page" } : {}),
       ...(note ? { ariaLabel: `${copy.places[label]}, ${note}` } : {}),
       ...(locked ? { className: "locked" } : {}),
     }, copy.places[label],
-    fallen ? el("span", { className: "marker", ariaHidden: "true" }) : null,
+    fallen || news ? el("span", { className: "marker", ariaHidden: "true" }) : null,
     locked ? el("span", { className: "lock", ariaHidden: "true" }) : null);
   });
   document.querySelector(".topbar .places").replaceChildren(...links);

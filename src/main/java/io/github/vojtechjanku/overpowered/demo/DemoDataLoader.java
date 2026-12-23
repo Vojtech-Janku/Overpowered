@@ -137,7 +137,7 @@ class DemoDataLoader implements ApplicationRunner {
         // A guildmate's wager, waiting for the visitor.
         long dinner = questService.create(dude.getId(), "Cook dinner for someone", Difficulty.MEDIUM,
                 Set.of(Stat.DEX, Stat.CHA), null).id();
-        wagerService.place(dude.getId(), dinner, 15);
+        wagerService.place(dude.getId(), dinner);
     }
 
     /** The demo players have picked their class's first silhouette already, so the Aura Farm shows the avatar. */

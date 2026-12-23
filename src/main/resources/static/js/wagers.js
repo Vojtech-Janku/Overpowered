@@ -1,41 +1,96 @@
-// Wagers: a quest dragged onto the coin, a stake paid, and the quest stands before the whole
-// guild. They wait in a folded panel of their own; a dot on it says there is something new, and
+// Wagers. In the Dungeon a quest is dragged onto the coin, and its player asked whether to stake
+// gold on it (wagerPrompt). It then waits before the whole guild in the Aura Farm, in a folded
+// panel (wagerPanel). A dot there and one by the place's name say there is something new, and
 // nothing more: whether to look is the player's choice.
 
 import { api } from "/js/api.js";
 import { copy } from "/js/copy.js";
-import { difficultyTag, el, messageFor, refreshHeader, statChips, toast } from "/js/ui.js";
+import { difficultyTag, el, messageFor, refreshHeader, showReward, statChips, toast } from "/js/ui.js";
 
 const t = copy.wagers;
 
 /**
- * {@code panel} is the <details> with the list and the dot in it. {@code complete(button, url,
- * reload, errors)} finishes something and shows what it paid; {@code reloadQuests()} draws the
- * quest lists again. Resolves to { load, canPlace, ask }.
+ * Turning a quest into a wager. {@code reloadQuests()} draws the quest lists again once one has
+ * left them. Call {@code load()} first: it brings the rules, and whether there is a guildmate.
  */
-export function wagerPanel({ panel, complete, reloadQuests }) {
+export function wagerPrompt({ reloadQuests }) {
+  let rules = null;
+
+  async function load() {
+    rules = await api.get("/api/me/wagers");
+  }
+
+  /**
+   * Asks whether to make the quest a wager. The stake is its difficulty's, so there is only yes
+   * or no; the purse is read first, to say so when the player can't pay it.
+   */
+  async function ask(quest) {
+    const status = await refreshHeader();
+    if (!status) {
+      toast(copy.common.connectionLost, "error");
+      return;
+    }
+    const stake = rules.stakes[quest.difficulty];
+    const affordable = status.gold >= stake;
+    const box = el("dialog", { className: "ask", ariaLabel: t.ask, onclose: () => box.remove() },
+      el("strong", { className: "ask-title" }, t.ask),
+      el("p", { className: "ask-quest" }, quest.title, " ", difficultyTag(quest.difficulty)),
+      el("p", {}, t.terms(rules.days, rules.winnerAura)),
+      el("p", { className: affordable ? "ask-stake" : "ask-poor" },
+        affordable ? t.cost(stake, status.gold) : t.tooPoor(stake, status.gold)),
+      el("div", { className: "buttons" },
+        affordable && el("button", {
+          type: "button",
+          onclick: () => {
+            box.close();
+            place(quest.id);
+          },
+        }, t.place(stake)),
+        el("button", { type: "button", className: "ghost", onclick: () => box.close() },
+          affordable ? copy.dungeon.cancel : t.close)));
+    document.body.append(box);
+    box.showModal();
+  }
+
+  async function place(questId) {
+    try {
+      await api.post(`/api/me/quests/${questId}/wager`);
+      toast(t.placed);
+    } catch (error) {
+      toast(messageFor(error), "error");
+    }
+    // Either way: after an error, the lists as they really are.
+    await Promise.allSettled([reloadQuests(), load(), refreshHeader()]);
+  }
+
+  return { load, canPlace: () => rules?.canPlace === true, ask };
+}
+
+/**
+ * The guild's wagers. {@code panel} is the <details> with the list and the dot in it;
+ * {@code onWin()} redraws the rest of the page after the player won one.
+ */
+export function wagerPanel({ panel, onWin }) {
   const list = panel.querySelector(".rows");
   const dot = panel.querySelector(".fresh-dot");
   dot.ariaLabel = t.fresh;
   dot.title = t.fresh;
-  /** As last loaded: the rules the prompt shows and whether there is anyone to take a wager. */
-  let view = null;
 
   async function load() {
-    view = await api.get("/api/me/wagers");
+    const { canPlace, wagers } = await api.get("/api/me/wagers");
     // Without a guildmate there is nothing to do here, unless something is still on the table.
-    panel.hidden = !view.canPlace && view.wagers.length === 0;
-    list.replaceChildren(...view.wagers.map(wagerRow));
-    if (view.wagers.length === 0) list.append(el("li", { className: "empty" }, t.none));
-    dot.hidden = !view.wagers.some((wager) => wager.fresh);
+    panel.hidden = !canPlace && wagers.length === 0;
+    list.replaceChildren(...wagers.map(wagerRow));
+    if (wagers.length === 0) list.append(el("li", { className: "empty" }, t.none));
+    dot.hidden = !wagers.some((wager) => wager.fresh);
     if (panel.open) await seen();
   }
 
-  /** The player has looked, so the dot goes; if saving that fails, it is back on the next load. */
+  /** The player has looked, so both dots go; if saving that fails, they are back on the next load. */
   async function seen() {
     if (dot.hidden) return;
     dot.hidden = true;
-    await api.post("/api/me/wagers/seen").catch(() => {});
+    await api.post("/api/me/wagers/seen").then(refreshHeader).catch(() => {});
   }
 
   panel.addEventListener("toggle", () => {
@@ -57,7 +112,7 @@ export function wagerPanel({ panel, complete, reloadQuests }) {
         type: "button",
         className: "small",
         ariaLabel: copy.dungeon.questDoneLabel(wager.title),
-        onclick: (event) => complete(event.currentTarget, `/api/wagers/${wager.id}/complete`, load, t.finishErrors),
+        onclick: (event) => finish(event.currentTarget, wager),
       }, copy.dungeon.questDone));
   }
 
@@ -66,56 +121,20 @@ export function wagerPanel({ panel, complete, reloadQuests }) {
     return wager.wonByMe ? t.wonByMe : t.won(wager.winner);
   }
 
-  /**
-   * Asks whether to make the quest a wager, and for how much. The purse is read first, so the
-   * prompt offers no stake the player can't pay.
-   */
-  async function ask(questId, title) {
-    const status = await refreshHeader();
-    if (!status) {
-      toast(copy.common.connectionLost, "error");
-      return;
-    }
-    const affordable = status.gold >= view.minStake;
-    const stake = el("input", {
-      type: "number", name: "stake", required: true, min: view.minStake, max: status.gold, step: 1,
-      value: view.minStake, inputMode: "numeric",
-    });
-    const box = el("dialog", { className: "ask", ariaLabel: t.ask, onclose: () => box.remove() },
-      el("form", {
-        method: "dialog",
-        onsubmit: (event) => {
-          // Cancel is a submit too, so that Enter in the field and the button go one way.
-          if (event.submitter?.value === "cancel") return;
-          place(questId, stake.valueAsNumber);
-        },
-      },
-      el("strong", { className: "ask-title" }, t.ask),
-      el("p", { className: "ask-quest" }, title),
-      el("p", {}, t.terms(view.days, view.winnerAura)),
-      affordable
-        ? el("label", { className: "ask-stake" }, el("span", {}, t.stakeLabel), stake,
-            el("small", {}, t.purse(status.gold)))
-        : el("p", { className: "ask-poor" }, t.tooPoor(view.minStake, status.gold)),
-      el("div", { className: "buttons" },
-        affordable && el("button", { type: "submit", value: "place" }, t.place),
-        el("button", { type: "submit", value: "cancel", className: "ghost", formNoValidate: true },
-          affordable ? copy.dungeon.cancel : t.close))));
-    document.body.append(box);
-    box.showModal();
-    if (affordable) stake.select();
-  }
-
-  async function place(questId, stake) {
+  /** Disabled while the request is in flight; the server is the real guard, and pays once. */
+  async function finish(button, wager) {
+    button.disabled = true;
     try {
-      await api.post(`/api/me/quests/${questId}/wager`, { stake });
-      toast(t.placed);
+      const { reward } = await api.post(`/api/wagers/${wager.id}/complete`);
+      showReward(reward);
+      await Promise.allSettled([load(), onWin()]);
     } catch (error) {
-      toast(messageFor(error), "error");
+      toast(messageFor(error, t.finishErrors), "error");
+      button.disabled = false;
+      // Someone was faster, or it is over: the list on the screen is stale.
+      if (error.status in t.finishErrors) await load().catch(() => {});
     }
-    // Either way: after an error, the lists as they really are.
-    await Promise.allSettled([reloadQuests(), load(), refreshHeader()]);
   }
 
-  return { load, canPlace: () => view?.canPlace === true, ask };
+  return { load };
 }

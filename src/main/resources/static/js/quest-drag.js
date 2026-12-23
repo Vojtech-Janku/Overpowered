@@ -33,7 +33,7 @@ const SCROLL_STEP = 14;
  * questlineId is null for the loose list, beforeQuestId null for "last".
  *
  * {@code coin} is { node, ready, drop }: the element to drop on, whether it is offered now, and
- * {@code drop(questId, title)}, called with the card dropped on it.
+ * {@code drop(questId)}, called with the quest dropped on it.
  */
 export function questDrag(panel, loose, move, coin) {
   let drag = null;
@@ -181,7 +181,7 @@ export function questDrag(panel, loose, move, coin) {
   }
 
   function handOver(card) {
-    coin.drop(Number(card.dataset.id), card.querySelector(".main > strong").textContent);
+    coin.drop(Number(card.dataset.id));
   }
 
   function cancel() {

@@ -17,6 +17,7 @@ import io.github.vojtechjanku.overpowered.user.AppUser;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerClass;
 import io.github.vojtechjanku.overpowered.user.PlayerClassRepository;
+import io.github.vojtechjanku.overpowered.wager.WagerService;
 
 /**
  * The player at a glance, for the header and the navigation of every page. Every number is
@@ -30,16 +31,19 @@ public class StatusService {
     private final MarketService market;
     private final MonasteryService monastery;
     private final GuildService guilds;
+    private final WagerService wagers;
     private final JdbcClient jdbc;
     private final Clock clock;
 
     public StatusService(AppUserRepository users, PlayerClassRepository classes, MarketService market,
-                         MonasteryService monastery, GuildService guilds, JdbcClient jdbc, Clock clock) {
+                         MonasteryService monastery, GuildService guilds, WagerService wagers,
+                         JdbcClient jdbc, Clock clock) {
         this.users = users;
         this.classes = classes;
         this.market = market;
         this.monastery = monastery;
         this.guilds = guilds;
+        this.wagers = wagers;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -47,13 +51,14 @@ public class StatusService {
     /**
      * {@code fallenDay} and {@code guild} are null when there is none, and {@code silhouette}
      * until the player has picked one. {@code today} is the player's own day, in their time zone,
-     * for a page that counts from it.
+     * for a page that counts from it. {@code wagerNews} is whether the guild's wagers hold
+     * something the player hasn't seen.
      */
     public record StatusResponse(String displayName, String classCode, String className, Stat mainStat,
                                  Integer silhouette, long aura, long gold,
                                  LocalDate fallenDay, int dayNumber, LocalDate today, boolean marketOpen,
                                  List<StatLevel> stats,
-                                 List<EquippedItem> equipped, GuildResponse guild) { }
+                                 List<EquippedItem> equipped, GuildResponse guild, boolean wagerNews) { }
 
     public record StatLevel(String code, String name, long totalXp, int level, long xpIntoLevel,
                             long xpForNextLevel) { }
@@ -99,6 +104,6 @@ public class StatusService {
                 playerClass.getMainStat(), user.getSilhouette(), aura, market.goldOf(userId),
                 monastery.fallenDay(userId, today).orElse(null), dayNumber, today,
                 MarketService.isOpen(dayNumber), stats, market.equipped(userId),
-                guilds.findGuildOf(userId).orElse(null));
+                guilds.findGuildOf(userId).orElse(null), wagers.hasNews(userId));
     }
 }

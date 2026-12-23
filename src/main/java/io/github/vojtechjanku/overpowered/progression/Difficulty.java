@@ -24,6 +24,11 @@ public enum Difficulty {
         };
     }
 
+    /** The gold it takes to turn a quest of this difficulty into a wager. */
+    public int wagerStake() {
+        return Rewards.WAGER_STAKE_TIMES * gold();
+    }
+
     /**
      * This difficulty's XP split evenly across the stats. What does not divide evenly goes one
      * point at a time to the earlier stats, so MEDIUM over STR and TEN is 13 + 12. The total is

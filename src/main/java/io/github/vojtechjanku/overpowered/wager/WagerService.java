@@ -8,7 +8,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,6 +43,9 @@ import io.github.vojtechjanku.overpowered.user.PlayerLock;
 @Service
 public class WagerService {
 
+    private static final Map<Difficulty, Integer> STAKES = Arrays.stream(Difficulty.values())
+            .collect(Collectors.toUnmodifiableMap(Function.identity(), Difficulty::wagerStake));
+
     private final QuestService quests;
     private final ActivityService activities;
     private final MarketService market;
@@ -70,9 +76,9 @@ public class WagerService {
 
     /**
      * The guild's wagers and what the player needs to know to place one. {@code canPlace} is
-     * false without a guildmate to take it; the numbers are the rules the page shows.
+     * false without a guildmate to take it; the stakes and the numbers are the rules the page shows.
      */
-    public record WagersView(boolean canPlace, int minStake, int days, int winnerAura, List<WagerView> wagers) { }
+    public record WagersView(boolean canPlace, Map<Difficulty, Integer> stakes, int days, int winnerAura, List<WagerView> wagers) { }
 
     /** What the winner gets: the quest's own pay with the stake and the Aura in it. */
     public record WagerWin(WagerView wager, Reward reward) { }
@@ -85,18 +91,24 @@ public class WagerService {
                 w.guild_id = :key
                 AND (w.status = 'OPEN' AND w.ends_at > :now OR w.closed_at > :dayAgo)
                 """, id)).orElse(List.of());
-        return new WagersView(guildId.isPresent() && hasGuildmate(guildId.get()), Rewards.MIN_WAGER_STAKE,
+        return new WagersView(guildId.isPresent() && hasGuildmate(guildId.get()), STAKES,
                 Rewards.WAGER_DAYS, Rewards.WAGER_AURA, wagers);
     }
 
+    /** Whether anything among the wagers is new to the player: the dot by the Aura Farm's name. */
+    @Transactional(readOnly = true)
+    public boolean hasNews(long userId) {
+        return list(userId).wagers().stream().anyMatch(WagerView::fresh);
+    }
+
     /**
-     * Turns the player's open quest into a wager and takes the stake. Under the player's lock, so
-     * two at once cannot spend the same gold or both be the 4th open one.
+     * Turns the player's open quest into a wager and takes the stake its difficulty sets. Under
+     * the player's lock, so two at once cannot spend the same gold or both be the 4th open one.
      */
     @Transactional
-    public WagerView place(long userId, long questId, int stake) {
+    public WagerView place(long userId, long questId) {
         playerLock.lock(userId);
-        quests.giveAway(userId, questId);
+        int stake = quests.giveAway(userId, questId).getDifficulty().wagerStake();
         long guildId = guildOf(userId).filter(this::hasGuildmate)
                 .orElseThrow(() -> conflict("A wager needs a guildmate to take it"));
         int open = jdbc.sql("SELECT COUNT(*) FROM wager WHERE user_id = :userId AND status = 'OPEN'")

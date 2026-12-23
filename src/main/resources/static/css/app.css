@@ -348,7 +348,6 @@ button.pick:hover { border-color: var(--accent); }
   [data-order="3"] { order: 3; }
   [data-order="4"] { order: 4; }
   [data-order="5"] { order: 5; }
-  [data-order="6"] { order: 6; }
 }
 
 .panel {
@@ -751,7 +750,6 @@ button.task:hover .check { border-color: var(--accent); }
   width: min(380px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
-  padding: 0;
   overflow: auto;
   color: var(--text);
   background: #0b0b11;
@@ -760,13 +758,11 @@ button.task:hover .check { border-color: var(--accent); }
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
 }
 .ask::backdrop { background: rgba(0, 0, 0, 0.55); }
-.ask form { display: grid; gap: 12px; padding: 18px; }
+.ask[open] { display: grid; gap: 12px; padding: 18px; }
 .ask p { margin: 0; font-size: 0.88rem; line-height: 1.45; color: var(--muted); }
 .ask-title { font-size: 0.75rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); }
 .ask .ask-quest { font-size: 1.05rem; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
-.ask-stake { display: flex; align-items: center; gap: 10px; }
-.ask-stake input { width: 96px; }
-.ask-stake small { color: var(--muted); }
+.ask .ask-stake { color: var(--gold); }
 .ask .buttons { display: flex; gap: 8px; }
 /* An empty questline says "drag one here"; with the slot in it, the slot says it. */
 .questline .rows .empty:not(:only-child) { display: none; }

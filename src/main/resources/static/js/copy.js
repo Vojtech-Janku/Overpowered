@@ -15,6 +15,8 @@ export const copy = {
     label: "Places",
     // Read out after "Monastery" when a fall is waiting; on screen it is a small dot.
     fallen: "a fall to reflect on",
+    // Read out after "Aura Farm" when there is news among the wagers; on screen it is a small dot.
+    news: "a new wager or one that is over",
     // Read out after "Agora" before the player's day 3; on screen it is a small lock.
     locked: "not open yet",
   },
@@ -178,8 +180,6 @@ export const copy = {
       409: "That questline has changed. Here it is as it is now.",
     },
     wager: "Wager",
-    wagers: "Wagers",
-    wagerHint: "Drag a quest onto the coin to wager on it. The first guildmate to finish it takes the gold.",
     raid: "Boss of the week",
     vice: "Vice",
     hp: (left, max) => `${left} / ${max} HP`,
@@ -236,12 +236,11 @@ export const copy = {
     ask: "Make it a wager?",
     terms: (days, aura) => `The first guildmate to finish it takes your stake, what the quest pays and ${aura} Aura. `
       + `If nobody does in ${days} days, half the stake and the quest come back to you.`,
-    stakeLabel: "Stake",
-    purse: (gold) => `of your ${gold} gold`,
-    tooPoor: (least, gold) => `A stake is at least ${least} gold. You have ${gold}.`,
-    place: "Wager it",
+    cost: (stake, gold) => `It costs ${stake} of your ${gold} gold.`,
+    tooPoor: (stake, gold) => `It costs ${stake} gold. You have ${gold}.`,
+    place: (stake) => `Wager ${stake} gold`,
     close: "Close",
-    placed: "Wagered. Your guild can see it.",
+    placed: "Wagered. Your guild finds it in the Aura Farm.",
     finishErrors: {
       404: "That wager is not in your guild any more.",
       409: "Too late: that wager is closed.",
@@ -249,6 +248,8 @@ export const copy = {
   },
   auraFarm: {
     title: "Aura Farm",
+    wagers: "Wagers",
+    wagerHint: "In the Dungeon, drag a quest onto the coin to wager on it. The first guildmate to finish it takes the gold.",
     avatar: "Your character",
     avatarDescription: (className, aura) => `${className} with ${aura} Aura`,
     equipped: "Equipped",
