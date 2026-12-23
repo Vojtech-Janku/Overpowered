@@ -166,13 +166,14 @@ public class QuestService {
      * Called under the player's lock by the wager that takes it; a done quest is 409.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void giveAway(long userId, long questId) {
+    public Quest giveAway(long userId, long questId) {
         Quest quest = ownQuest(userId, questId);
         if (!quest.isOpen()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A finished quest cannot be wagered");
         }
         quest.giveAway();
         quests.flush();
+        return quest;
     }
 
     /** The quest behind a wager, for the guildmate who finished it. */

@@ -34,7 +34,7 @@
           <h2 id="today-title" data-copy="today"></h2>
           <ul class="rows" id="today"></ul>
         </section>
-        <details class="panel" id="all-habits" data-order="6">
+        <details class="panel" id="all-habits" data-order="5">
           <summary><h2 data-copy="allHabits"></h2></summary>
           <div id="habit-form"></div>
           <ul class="rows" id="habits"></ul>
@@ -50,15 +50,7 @@
             <div id="questline-form"></div>
           </div>
         </section>
-        <details class="panel" id="wagers" data-order="4" hidden>
-          <summary>
-            <h2 data-copy="wagers"></h2>
-            <span class="fresh-dot" role="img" hidden></span>
-          </summary>
-          <p class="hint" data-copy="wagerHint"></p>
-          <ul class="rows"></ul>
-        </details>
-        <section class="panel raid" data-order="5" aria-labelledby="raid-title">
+        <section class="panel raid" data-order="4" aria-labelledby="raid-title">
           <h2 id="raid-title" data-copy="raid"></h2>
           <div id="raid"></div>
         </section>
@@ -86,7 +78,7 @@
       applyCopy, bar, difficultyTag, el, formatDay, messageFor, mountNav, plusDays, refreshHeader,
       rewardText, showLoadFailure, showReward, statChips, timeAgo, toast,
     } from "/js/ui.js";
-    import { wagerPanel } from "/js/wagers.js";
+    import { wagerPrompt } from "/js/wagers.js";
 
     const t = copy.dungeon;
     applyCopy("dungeon");
@@ -242,8 +234,12 @@
 
     // ---- Quests and questlines ----
 
+    /** The open quests on the screen by id, in a questline or not. */
+    const openQuests = new Map();
+
     async function loadQuests() {
       const [quests, lines] = await Promise.all([api.get("/api/me/quests"), api.get("/api/me/questlines")]);
+      openQuests.clear();
       forgetFolds(lines);
       document.getElementById("questlines").replaceChildren(...lines.map(questlineCard));
       const list = document.getElementById("quests");
@@ -436,12 +432,12 @@
 
     // ---- Wagers: a quest dropped on the coin ----
 
-    const wagers = wagerPanel({ panel: document.getElementById("wagers"), complete, reloadQuests: loadQuests });
+    const wagers = wagerPrompt({ reloadQuests: loadQuests });
 
     questDrag(questPanel, document.getElementById("quests"), moveQuest, {
       node: document.getElementById("wager-coin"),
       ready: wagers.canPlace,
-      drop: wagers.ask,
+      drop: (questId) => wagers.ask(openQuests.get(questId)),
     });
 
     /**
@@ -472,6 +468,7 @@
       const card = el("li", { className: "row", dataset: { id: String(quest.id), status: quest.status } },
         main, actions);
       if (open) {
+        openQuests.set(quest.id, quest);
         card.dataset.drag = "";
         card.tabIndex = 0; // the keyboard moves a focused card with the arrow keys
       }

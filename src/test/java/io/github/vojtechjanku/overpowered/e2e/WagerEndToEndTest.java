@@ -14,9 +14,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * A wager in the Dungeon: a quest dragged onto the coin, a stake paid, and the quest waits in a
- * folded panel of its own for whichever guildmate finishes it first. A dot says there is
- * something new in there; nothing opens by itself.
+ * A wager: a quest dragged onto the coin in the Dungeon, a stake paid, and the quest waits in the
+ * Aura Farm, in a folded panel by the guild, for whichever guildmate finishes it first. A dot by
+ * the place's name and one on the panel say there is something new; nothing opens by itself.
  */
 class WagerEndToEndTest extends EndToEndTest {
 
@@ -38,49 +38,64 @@ class WagerEndToEndTest extends EndToEndTest {
         dragOntoTheCoin(alice, "Swim a kilometre");
         Locator prompt = alice.getByRole(AriaRole.DIALOG);
         assertThat(prompt).containsText("Swim a kilometre");
-        assertThat(prompt.getByLabel("Stake")).hasValue("10");
+        // The stake is the quest's difficulty's: nothing to type.
+        assertThat(prompt).containsText("10 of your 40 gold");
+        assertThat(prompt.locator("input")).hasCount(0);
         prompt.getByRole(AriaRole.BUTTON, named("Cancel")).click();
         assertThat(prompt).isHidden();
         assertThat(quest(alice, "Swim a kilometre")).isVisible();
 
         dragOntoTheCoin(alice, "Swim a kilometre");
-        prompt.getByLabel("Stake").fill("25");
-        prompt.getByRole(AriaRole.BUTTON, named("Wager it")).click();
+        prompt.getByRole(AriaRole.BUTTON, named("Wager 10 gold")).click();
 
         assertThat(toast(alice)).containsText("Wagered");
         assertThat(quest(alice, "Swim a kilometre")).hasCount(0);
-        assertThat(alice.locator("[data-gold]")).hasText("15");
-        // Nothing new for her in there, and nothing for her to finish.
+        assertThat(alice.locator("[data-gold]")).hasText("30");
+        // The Dungeon has enough in it: the wagers are in the Aura Farm. Nothing new for her in
+        // there, and nothing for her to finish.
+        assertThat(alice.locator("#wagers")).hasCount(0);
+        goTo(alice, "Aura Farm");
+        assertThat(alice.locator("#wagers")).isVisible();
         assertThat(dot(alice)).isHidden();
+        assertThat(placeDot(alice)).hasCount(0);
         open(alice);
         assertThat(wager(alice, "Swim a kilometre")).containsText("Yours");
         assertThat(wager(alice, "Swim a kilometre").getByRole(AriaRole.BUTTON)).hasCount(0);
 
-        // Bob: a dot, and the panel stays folded until he opens it.
+        // Bob: a dot by the place's name, one on the panel, and it stays folded until he opens it.
         bob.reload();
+        assertThat(placeDot(bob)).isVisible();
+        goTo(bob, "Aura Farm");
         assertThat(dot(bob)).isVisible();
         assertThat(wager(bob, "Swim a kilometre")).isHidden();
         open(bob);
         assertThat(wager(bob, "Swim a kilometre")).isVisible();
-        assertThat(wager(bob, "Swim a kilometre")).containsText(Pattern.compile("25 gold.*" + aliceName + ".*7 days left"));
+        assertThat(wager(bob, "Swim a kilometre")).containsText(Pattern.compile("10 gold.*" + aliceName + ".*7 days left"));
         assertThat(dot(bob)).isHidden();
+        assertThat(placeDot(bob)).hasCount(0);
         bob.reload();
         assertThat(bob.locator("#wagers")).isVisible();
         assertThat(dot(bob)).isHidden();
+        assertThat(placeDot(bob)).hasCount(0);
 
         open(bob);
         wager(bob, "Swim a kilometre").getByRole(AriaRole.BUTTON, named("Complete Swim a kilometre")).click();
         // An easy quest drops 5 gold; the stake comes on top.
         assertThat(toast(bob)).containsText("+1 Aura");
-        assertThat(toast(bob)).containsText("+30 gold");
-        assertThat(bob.locator("[data-gold]")).hasText("30");
+        assertThat(toast(bob)).containsText("+15 gold");
+        assertThat(bob.locator("[data-gold]")).hasText("15");
         assertThat(wager(bob, "Swim a kilometre")).containsText("You finished it first");
+        // The character on the same page has the Aura too.
+        assertThat(bob.locator("#caption")).containsText("1 Aura");
 
         // News for Alice: her wager was won, and the boss's hits say by whom.
         alice.reload();
+        assertThat(placeDot(alice)).isVisible();
         assertThat(dot(alice)).isVisible();
         open(alice);
         assertThat(wager(alice, "Swim a kilometre")).containsText(bobName + " finished it first");
+        assertThat(placeDot(alice)).hasCount(0);
+        goTo(alice, "Dungeon");
         assertThat(alice.locator(".hits .row").first()).containsText("Swim a kilometre");
     }
 
@@ -93,8 +108,11 @@ class WagerEndToEndTest extends EndToEndTest {
 
         assertThat(page.locator(".drag-ghost")).isVisible();
         assertThat(page.locator("#wager-coin")).isHidden();
-        assertThat(page.locator("#wagers")).isHidden();
         page.mouse().up();
+
+        goTo(page, "Aura Farm");
+        assertThat(page.locator("#guild-body")).containsText("Join");
+        assertThat(page.locator("#wagers")).isHidden();
     }
 
     /** From the keyboard: W on a focused card asks the same. With too little gold there is nothing to press. */
@@ -112,8 +130,8 @@ class WagerEndToEndTest extends EndToEndTest {
         page.keyboard().press("w");
 
         Locator prompt = page.getByRole(AriaRole.DIALOG);
-        assertThat(prompt).containsText("at least 10 gold");
-        assertThat(prompt.getByRole(AriaRole.BUTTON, named("Wager it"))).hasCount(0);
+        assertThat(prompt).containsText("10 gold. You have 0");
+        assertThat(prompt.getByRole(AriaRole.BUTTON)).hasCount(1);
         prompt.getByRole(AriaRole.BUTTON, named("Close")).click();
         assertThat(quest(page, "Sell the bike")).isVisible();
     }
@@ -134,6 +152,11 @@ class WagerEndToEndTest extends EndToEndTest {
 
     private static Locator dot(Page page) {
         return page.locator("#wagers .fresh-dot");
+    }
+
+    /** The dot by the Aura Farm's name, on every page. */
+    private static Locator placeDot(Page page) {
+        return page.locator(".places a[href='/aura-farm.html'] .marker");
     }
 
     private static void open(Page page) {

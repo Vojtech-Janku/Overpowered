@@ -87,10 +87,10 @@ class WagerIntegrationTest {
     void aQuestBecomesAWagerForTheWholeGuild() throws Exception {
         long questId = players.newQuest(alice, "Swim a kilometre", "HARD", "[\"STR\", \"TEN\"]");
 
-        place(alice, questId, 30).andExpect(status().isCreated());
+        place(alice, questId).andExpect(status().isCreated());
 
         // Paid at once, and off her own list.
-        assertThat(players.gold(alice)).isEqualTo(10);
+        assertThat(players.gold(alice)).isZero();
         assertThat(openQuests(alice)).isEmpty();
         wagers(bob)
                 .andExpect(jsonPath("$.wagers", hasSize(1)))
@@ -98,7 +98,7 @@ class WagerIntegrationTest {
                 .andExpect(jsonPath("$.wagers[0].difficulty").value("HARD"))
                 .andExpect(jsonPath("$.wagers[0].stats", contains("STR", "TEN")))
                 .andExpect(jsonPath("$.wagers[0].by").value(nameOf(alice)))
-                .andExpect(jsonPath("$.wagers[0].stake").value(30))
+                .andExpect(jsonPath("$.wagers[0].stake").value(40))
                 .andExpect(jsonPath("$.wagers[0].status").value("OPEN"))
                 .andExpect(jsonPath("$.wagers[0].daysLeft").value(7))
                 .andExpect(jsonPath("$.wagers[0].mine").value(false));
@@ -107,11 +107,11 @@ class WagerIntegrationTest {
 
     @Test
     void aWageredQuestIsNoLongerTheirsToTouch() throws Exception {
-        long questId = players.newQuest(alice, "Given away", "HARD", "[\"STR\"]");
-        place(alice, questId, 10).andExpect(status().isCreated());
+        long questId = players.newQuest(alice, "Given away", "EASY", "[\"STR\"]");
+        place(alice, questId).andExpect(status().isCreated());
 
         players.completeQuest(alice, questId).andExpect(status().isConflict());
-        place(alice, questId, 10).andExpect(status().isConflict());
+        place(alice, questId).andExpect(status().isConflict());
         mvc.perform(delete("/api/me/quests/{id}", questId).session(alice.session()).with(csrf()))
                 .andExpect(status().isConflict());
         mvc.perform(patch("/api/me/quests/{id}", questId).session(alice.session()).with(csrf())
@@ -121,16 +121,32 @@ class WagerIntegrationTest {
         assertThat(players.gold(alice)).isEqualTo(30);
     }
 
+    /** Nothing to choose: twice the gold the quest pays, so a harder quest is a bigger prize. */
     @Test
-    void theStakeIsAtLeastTenAndNoMoreThanTheyHave() throws Exception {
-        long questId = players.newQuest(alice, "Cheap", "EASY", "[\"STR\"]");
+    void theStakeFollowsTheDifficulty() throws Exception {
+        wagers(alice)
+                .andExpect(jsonPath("$.stakes.EASY").value(10))
+                .andExpect(jsonPath("$.stakes.MEDIUM").value(20))
+                .andExpect(jsonPath("$.stakes.HARD").value(40));
 
-        place(alice, questId, 9).andExpect(status().isBadRequest());
-        place(alice, questId, 41).andExpect(status().isConflict())
+        place(alice, players.newQuest(alice, "Easy", "EASY", "[\"STR\"]"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.stake").value(10));
+        place(alice, players.newQuest(alice, "Medium", "MEDIUM", "[\"STR\"]"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.stake").value(20));
+
+        assertThat(players.gold(alice)).isEqualTo(40 - 10 - 20);
+    }
+
+    @Test
+    void withoutTheGoldForItTheQuestStays() throws Exception {
+        newWager(alice, "First", "EASY");
+        long questId = players.newQuest(alice, "Too dear", "HARD", "[\"STR\"]");
+
+        place(alice, questId).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Not enough gold"));
 
-        assertThat(players.gold(alice)).isEqualTo(40);
-        assertThat(openQuests(alice)).containsExactly("Cheap");
+        assertThat(players.gold(alice)).isEqualTo(30);
+        assertThat(openQuests(alice)).containsExactly("Too dear");
     }
 
     @Test
@@ -138,17 +154,17 @@ class WagerIntegrationTest {
         long bobsQuest = players.newQuest(bob, "Bob's", "EASY", "[\"STR\"]");
         long done = players.newQuest(alice, "Done", "EASY", "[\"STR\"]");
         players.completeQuest(alice, done);
-        place(alice, bobsQuest, 10).andExpect(status().isNotFound());
-        place(alice, done, 10).andExpect(status().isConflict());
+        place(alice, bobsQuest).andExpect(status().isNotFound());
+        place(alice, done).andExpect(status().isConflict());
 
         long questId = players.newQuest(alice, "Alone", "EASY", "[\"STR\"]");
         wagers(alice).andExpect(jsonPath("$.canPlace").value(true));
         leaveGuild(bob);
         wagers(alice).andExpect(jsonPath("$.canPlace").value(false));
-        place(alice, questId, 10).andExpect(status().isConflict());
+        place(alice, questId).andExpect(status().isConflict());
         leaveGuild(alice);
         wagers(alice).andExpect(status().isOk()).andExpect(jsonPath("$.canPlace").value(false));
-        place(alice, questId, 10).andExpect(status().isConflict());
+        place(alice, questId).andExpect(status().isConflict());
 
         assertThat(openQuests(alice)).containsExactly("Alone");
     }
@@ -156,11 +172,11 @@ class WagerIntegrationTest {
     @Test
     void atMostThreeAreOpenAtOnce() throws Exception {
         for (int i = 0; i < 3; i++) {
-            newWager(alice, "Wager " + i, 10);
+            newWager(alice, "Wager " + i, "EASY");
         }
         long fourth = players.newQuest(alice, "One too many", "EASY", "[\"STR\"]");
 
-        place(alice, fourth, 10).andExpect(status().isConflict())
+        place(alice, fourth).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail", containsString("At most 3")));
 
         assertThat(players.gold(alice)).isEqualTo(10);
@@ -181,7 +197,7 @@ class WagerIntegrationTest {
                         .content("{\"questlineId\": %d}".formatted(questlineId)))
                 .andExpect(status().isOk());
 
-        place(alice, questId, 10).andExpect(status().isCreated());
+        place(alice, questId).andExpect(status().isCreated());
 
         mvc.perform(get("/api/me/questlines").session(alice.session()))
                 .andExpect(jsonPath("$[0].quests", empty()));
@@ -191,20 +207,20 @@ class WagerIntegrationTest {
 
     @Test
     void theFirstToFinishTakesTheStakeTheQuestsPayAndAnAura() throws Exception {
-        long wagerId = newWager(alice, "Swim a kilometre", 30);
+        long wagerId = newWager(alice, "Swim a kilometre", "HARD");
 
         // HARD pays 50 XP and 20 gold; the stake comes on top.
         finish(bob, wagerId)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reward.xp[0].amount").value(50))
-                .andExpect(jsonPath("$.reward.gold").value(20 + 30))
+                .andExpect(jsonPath("$.reward.gold").value(20 + 40))
                 .andExpect(jsonPath("$.reward.aura").value(1))
                 .andExpect(jsonPath("$.reward.damage").value(50))
                 .andExpect(jsonPath("$.wager.status").value("WON"));
 
-        assertThat(players.gold(bob)).isEqualTo(50);
+        assertThat(players.gold(bob)).isEqualTo(60);
         assertThat(players.totalXp(bob, "AURA")).isEqualTo(1);
-        assertThat(players.gold(alice)).isEqualTo(10);
+        assertThat(players.gold(alice)).isZero();
         // Everyone sees who won, Alice too, and the boss's hits name Bob and what he did.
         wagers(alice)
                 .andExpect(jsonPath("$.wagers[0].status").value("WON"))
@@ -219,19 +235,19 @@ class WagerIntegrationTest {
 
     @Test
     void aRepeatFromTheWinnerGetsTheSameAnswerAndPaysOnce() throws Exception {
-        long wagerId = newWager(alice, "Twice", 30);
+        long wagerId = newWager(alice, "Twice", "HARD");
 
         String first = finish(bob, wagerId).andReturn().getResponse().getContentAsString();
         finish(bob, wagerId).andExpect(status().isOk())
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEqualTo(first));
 
-        assertThat(players.gold(bob)).isEqualTo(50);
+        assertThat(players.gold(bob)).isEqualTo(60);
         assertThat(players.totalXp(bob, "AURA")).isEqualTo(1);
     }
 
     @Test
     void theOneWhoStakedCannotWinItAndAStrangerCannotSeeIt() throws Exception {
-        long wagerId = newWager(alice, "Not for me", 30);
+        long wagerId = newWager(alice, "Not for me", "EASY");
         var stranger = players.register("FIGHTER");
         players.newGuild(stranger);
 
@@ -239,7 +255,7 @@ class WagerIntegrationTest {
         finish(stranger, wagerId).andExpect(status().isNotFound());
         wagers(stranger).andExpect(jsonPath("$.wagers", empty()));
 
-        assertThat(players.gold(alice)).isEqualTo(10);
+        assertThat(players.gold(alice)).isEqualTo(30);
     }
 
     @Test
@@ -255,7 +271,7 @@ class WagerIntegrationTest {
                     .andExpect(status().isOk());
             racers.add(racer);
         }
-        long wagerId = newWager(alice, "The race", 30);
+        long wagerId = newWager(alice, "The race", "HARD");
 
         List<Integer> answers = new ArrayList<>();
         try (var pool = Executors.newFixedThreadPool(racers.size())) {
@@ -275,16 +291,16 @@ class WagerIntegrationTest {
 
         assertThat(answers).containsExactlyInAnyOrder(200, 409, 409, 409, 409, 409);
         long goldOfAll = racers.stream().mapToLong(players::gold).sum();
-        assertThat(goldOfAll).isEqualTo(50);
+        assertThat(goldOfAll).isEqualTo(60);
         assertThat(racers.stream().mapToLong(racer -> players.totalXp(racer, "STR")).sum()).isEqualTo(50);
     }
 
     @Test
     void theAuraIsPaidForThreeWinsADay() throws Exception {
         for (int i = 0; i < 4; i++) {
-            finish(bob, newWager(alice, "Wager " + i, 10))
+            finish(bob, newWager(alice, "Wager " + i, "EASY"))
                     .andExpect(jsonPath("$.reward.aura").value(i < 3 ? 1 : 0))
-                    .andExpect(jsonPath("$.reward.gold").value(20 + 10));
+                    .andExpect(jsonPath("$.reward.gold").value(5 + 10));
         }
         assertThat(players.totalXp(bob, "AURA")).isEqualTo(3);
     }
@@ -293,11 +309,11 @@ class WagerIntegrationTest {
 
     @Test
     void unwonAfterAWeekHalfTheStakeAndTheQuestComeBack() throws Exception {
-        long wagerId = newWager(alice, "Too hard", 25);
+        long wagerId = newWager(alice, "Too hard", "HARD");
 
         clock.set(NOON.plus(A_WEEK).minusSeconds(1));
         job.closeOverdue();
-        assertThat(players.gold(alice)).isEqualTo(15);
+        assertThat(players.gold(alice)).isZero();
         wagers(bob).andExpect(jsonPath("$.wagers[0].daysLeft").value(1));
 
         // Over at the minute, whether the job has run or not.
@@ -306,8 +322,8 @@ class WagerIntegrationTest {
         job.closeOverdue();
         job.closeOverdue();
 
-        // Half of 25, rounded down, once.
-        assertThat(players.gold(alice)).isEqualTo(15 + 12);
+        // Half of 40, once.
+        assertThat(players.gold(alice)).isEqualTo(20);
         assertThat(players.gold(bob)).isZero();
         assertThat(openQuests(alice)).containsExactly("Too hard");
         wagers(alice).andExpect(jsonPath("$.wagers[0].status").value("LAPSED"));
@@ -316,22 +332,22 @@ class WagerIntegrationTest {
 
     @Test
     void theQuestThatCameBackIsAnOrdinaryOneAgain() throws Exception {
-        long questId = players.newQuest(alice, "Second try", "HARD", "[\"STR\"]");
-        place(alice, questId, 10).andExpect(status().isCreated());
+        long questId = players.newQuest(alice, "Second try", "MEDIUM", "[\"STR\"]");
+        place(alice, questId).andExpect(status().isCreated());
         clock.set(NOON.plus(A_WEEK));
         job.closeOverdue();
 
-        place(alice, questId, 10).andExpect(status().isCreated());
+        place(alice, questId).andExpect(status().isCreated());
         clock.set(NOON.plus(A_WEEK).plus(A_WEEK));
         job.closeOverdue();
         players.completeQuest(alice, questId).andExpect(status().isOk())
-                .andExpect(jsonPath("$.reward.gold").value(20));
+                .andExpect(jsonPath("$.reward.gold").value(10));
     }
 
     @Test
     void theQuestThatCameBackCanBeDeleted() throws Exception {
-        long questId = players.newQuest(alice, "Never mind", "HARD", "[\"STR\"]");
-        place(alice, questId, 10).andExpect(status().isCreated());
+        long questId = players.newQuest(alice, "Never mind", "EASY", "[\"STR\"]");
+        place(alice, questId).andExpect(status().isCreated());
         clock.set(NOON.plus(A_WEEK));
         job.closeOverdue();
 
@@ -346,15 +362,15 @@ class WagerIntegrationTest {
 
     @Test
     void aStakeStaysOnTheTableWhenItsOwnerLeavesTheGuild() throws Exception {
-        long wagerId = newWager(alice, "Left behind", 30);
+        long wagerId = newWager(alice, "Left behind", "HARD");
         leaveGuild(alice);
 
-        finish(bob, wagerId).andExpect(status().isOk()).andExpect(jsonPath("$.reward.gold").value(50));
+        finish(bob, wagerId).andExpect(status().isOk()).andExpect(jsonPath("$.reward.gold").value(60));
     }
 
     @Test
     void aClosedOneIsShownForADay() throws Exception {
-        finish(bob, newWager(alice, "Yesterday's news", 10)).andExpect(status().isOk());
+        finish(bob, newWager(alice, "Yesterday's news", "EASY")).andExpect(status().isOk());
 
         clock.set(NOON.plus(Duration.ofHours(23)));
         wagers(alice).andExpect(jsonPath("$.wagers", hasSize(1)));
@@ -366,33 +382,37 @@ class WagerIntegrationTest {
 
     @Test
     void somethingNewIsMarkedUntilThePlayerLooks() throws Exception {
-        long wagerId = newWager(alice, "Fresh", 10);
+        long wagerId = newWager(alice, "Fresh", "EASY");
         // New to Bob, not to Alice, who made it.
         wagers(bob).andExpect(jsonPath("$.wagers[0].fresh").value(true));
         wagers(alice).andExpect(jsonPath("$.wagers[0].fresh").value(false));
+        // Every page's navigation says so too, from the status.
+        assertThat(newsFor(bob)).isTrue();
+        assertThat(newsFor(alice)).isFalse();
 
         clock.set(NOON.plusSeconds(60));
         mvc.perform(post("/api/me/wagers/seen").session(bob.session()).with(csrf())).andExpect(status().isNoContent());
         wagers(bob).andExpect(jsonPath("$.wagers[0].fresh").value(false));
+        assertThat(newsFor(bob)).isFalse();
 
         // Won: news to Alice, not to Bob, who won it.
         clock.set(NOON.plusSeconds(120));
         finish(bob, wagerId).andExpect(status().isOk());
         wagers(alice).andExpect(jsonPath("$.wagers[0].fresh").value(true));
         wagers(bob).andExpect(jsonPath("$.wagers[0].fresh").value(false));
+        assertThat(newsFor(alice)).isTrue();
+        assertThat(newsFor(bob)).isFalse();
     }
 
     // --- Helpers ------------------------------------------------------------------------------
 
-    private ResultActions place(Player player, long questId, int stake) throws Exception {
-        return mvc.perform(post("/api/me/quests/{id}/wager", questId).session(player.session()).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"stake\": %d}".formatted(stake)));
+    private ResultActions place(Player player, long questId) throws Exception {
+        return mvc.perform(post("/api/me/quests/{id}/wager", questId).session(player.session()).with(csrf()));
     }
 
-    /** A HARD Strength quest of the player's, turned into a wager. */
-    private long newWager(Player player, String title, int stake) throws Exception {
-        var created = place(player, players.newQuest(player, title, "HARD", "[\"STR\"]"), stake)
+    /** A Strength quest of the player's, turned into a wager. EASY stakes 10 gold, HARD 40. */
+    private long newWager(Player player, String title, String difficulty) throws Exception {
+        var created = place(player, players.newQuest(player, title, difficulty, "[\"STR\"]"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(created, "$.id")).longValue();
@@ -404,6 +424,11 @@ class WagerIntegrationTest {
 
     private ResultActions wagers(Player player) throws Exception {
         return mvc.perform(get("/api/me/wagers").session(player.session())).andExpect(status().isOk());
+    }
+
+    private boolean newsFor(Player player) throws Exception {
+        return JsonPath.read(mvc.perform(get("/api/me/status").session(player.session()))
+                .andReturn().getResponse().getContentAsString(), "$.wagerNews");
     }
 
     private void leaveGuild(Player player) throws Exception {

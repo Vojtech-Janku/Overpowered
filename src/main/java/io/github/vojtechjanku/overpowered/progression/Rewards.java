@@ -58,8 +58,8 @@ public final class Rewards {
 
     // --- Wagers -------------------------------------------------------------------------------
 
-    /** The least gold a player can stake on a quest to make it a wager. */
-    public static final int MIN_WAGER_STAKE = 10;
+    /** The stake on a wager, as a multiple of the gold its quest pays: a harder one is a bigger prize. */
+    public static final int WAGER_STAKE_TIMES = 2;
     /** Days a wager stands before the guild; after them nobody can win it. */
     public static final int WAGER_DAYS = 7;
     /** What comes back of the stake when nobody won it, in percent: a wager always costs something. */

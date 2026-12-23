@@ -55,6 +55,14 @@
           <h3 data-copy="feed"></h3>
           <ul class="feed" id="feed"></ul>
         </section>
+        <details class="panel" id="wagers" hidden>
+          <summary>
+            <h2 data-copy="wagers"></h2>
+            <span class="fresh-dot" role="img" hidden></span>
+          </summary>
+          <p class="hint" data-copy="wagerHint"></p>
+          <ul class="rows"></ul>
+        </details>
         <section class="panel" id="guild" aria-labelledby="guild-title">
           <h2 id="guild-title"></h2>
           <div id="guild-body"></div>
@@ -70,6 +78,7 @@
       applyCopy, bar, copyTextOf, el, messageFor, mountNav, refreshHeader, showLoadFailure, statChips,
       statHelpButton, timeAgo, toast, updateHeader,
     } from "/js/ui.js";
+    import { wagerPanel } from "/js/wagers.js";
 
     const t = copy.auraFarm;
     const g = copy.guild;
@@ -239,7 +248,9 @@
       }
     }
 
-    // ---- The guild ----
+    // ---- Wagers and the guild ----
+
+    const wagers = wagerPanel({ panel: document.getElementById("wagers"), onWin: refreshAndRender });
 
     async function renderGuild(guild) {
       const body = document.getElementById("guild-body");
@@ -280,7 +291,7 @@
             if (!confirm(g.leaveConfirm)) return;
             try {
               await api.post("/api/guilds/leave");
-              await Promise.allSettled([refreshAndRender(), loadFeed()]);
+              await Promise.allSettled([refreshAndRender(), loadFeed(), wagers.load()]);
             } catch (error) {
               toast(messageFor(error), "error");
             }
@@ -298,7 +309,7 @@
           button.disabled = true;
           try {
             await send(input.value.trim());
-            await Promise.allSettled([refreshAndRender(), loadFeed()]);
+            await Promise.allSettled([refreshAndRender(), loadFeed(), wagers.load()]);
           } catch (error) {
             toast(messageFor(error, errors), "error");
             button.disabled = false;
@@ -326,7 +337,7 @@
       let status;
       [status, classes] = await Promise.all([mountNav("aura-farm"), api.get("/api/classes")]);
       classNames = Object.fromEntries(classes.map((c) => [c.code, c.name]));
-      await Promise.all([render(status), loadFeed()]);
+      await Promise.all([render(status), loadFeed(), wagers.load()]);
       // The Dungeon links here with #guild; the panel only has its height now.
       if (location.hash === "#guild") document.getElementById("guild").scrollIntoView();
     } catch (error) {
