@@ -56,13 +56,13 @@ public class RaidService {
         if (!isMember) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such guild");
         }
-        return view(currentRaid(guildId));
+        return view(currentRaid(guildId), userId);
     }
 
     /** The raid of the player's guild, created if nobody has needed it yet this week; empty without a guild. */
     @Transactional
     public Optional<RaidResponse> raidOf(long userId) {
-        return members.findById(userId).map(m -> view(currentRaid(m.getGuildId())));
+        return members.findById(userId).map(m -> view(currentRaid(m.getGuildId()), userId));
     }
 
     /**
@@ -246,7 +246,8 @@ public class RaidService {
                 .single();
     }
 
-    private RaidResponse view(long raidId) {
+    /** The raid as this player sees it: their own hits say what dealt them, the others' don't. */
+    private RaidResponse view(long raidId, long viewerId) {
         RaidRow raid = jdbc.sql("""
                 SELECT r.id, r.guild_id, r.week_start, b.code AS boss_code, b.name AS boss_name, b.tagline AS boss_tagline,
                        b.vice AS boss_vice,
@@ -260,7 +261,8 @@ public class RaidService {
                 .single();
 
         List<RaidResponse.Hit> hits = jdbc.sql("""
-                SELECT u.display_name, s.skill_code, a.title, h.damage, h.killing_blow, h.created_at
+                SELECT u.display_name, s.skill_code,
+                       CASE WHEN h.user_id = :viewerId THEN a.title END AS title, h.damage, h.killing_blow, h.created_at
                 FROM raid_hit h
                 JOIN app_user u ON u.id = h.user_id
                 LEFT JOIN activity a ON a.id = h.activity_id
@@ -269,6 +271,7 @@ public class RaidService {
                 ORDER BY h.created_at, h.id
                 """)
                 .param("raidId", raidId)
+                .param("viewerId", viewerId)
                 .query(RaidResponse.Hit.class)
                 .list();
 

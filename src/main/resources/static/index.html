@@ -559,11 +559,12 @@
           ? el("p", { className: "empty" }, t.noHits)
           : el("ul", { className: "rows hits" }, hits.map((hit) =>
               el("li", { className: hit.killingBlow ? "row kill" : "row" },
-                // Who, what they did it with (a class skill or a habit, quest or mission), and when.
+                // Who, with what (a class skill, or on the player's own hits the thing done), and when.
                 el("span", { className: "main" },
                   el("strong", {}, hit.displayName),
-                  el("span", { className: hit.skillCode ? "hit-title skill-hit" : "hit-title" },
-                    hit.skillCode ? copy.skills[hit.skillCode] : hit.title),
+                  (hit.skillCode || hit.title) && el("span", {
+                    className: hit.skillCode ? "hit-title skill-hit" : "hit-title",
+                  }, hit.skillCode ? copy.skills[hit.skillCode] : hit.title),
                   el("small", {}, timeAgo(hit.createdAt))),
                 el("span", { className: "hit-damage" }, t.hitDamage(hit.damage),
                   hit.killingBlow && el("strong", {}, t.killingBlow))))));
