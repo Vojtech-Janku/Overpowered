@@ -31,6 +31,7 @@ import io.github.vojtechjanku.overpowered.user.AppUser;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.RegistrationRequest;
 import io.github.vojtechjanku.overpowered.user.RegistrationService;
+import io.github.vojtechjanku.overpowered.wager.WagerService;
 
 /**
  * The demo player (demo / demo123) and two guildmates, so that every place has something to
@@ -53,12 +54,14 @@ class DemoDataLoader implements ApplicationRunner {
     private final MissionService missionService;
     private final FlexService flexService;
     private final GuildService guildService;
+    private final WagerService wagerService;
     private final JdbcClient jdbc;
     private final Clock clock;
 
     DemoDataLoader(AppUserRepository users, RegistrationService registration, HabitRepository habits,
                    HabitService habitService, QuestService questService, MissionService missionService,
-                   FlexService flexService, GuildService guildService, JdbcClient jdbc, Clock clock) {
+                   FlexService flexService, GuildService guildService, WagerService wagerService,
+                   JdbcClient jdbc, Clock clock) {
         this.users = users;
         this.registration = registration;
         this.habits = habits;
@@ -67,6 +70,7 @@ class DemoDataLoader implements ApplicationRunner {
         this.missionService = missionService;
         this.flexService = flexService;
         this.guildService = guildService;
+        this.wagerService = wagerService;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -129,6 +133,11 @@ class DemoDataLoader implements ApplicationRunner {
         flexService.kudos(dude.getId(), demoFlex);
         flexService.kudos(mate.getId(), demoFlex);
         flexService.kudos(demo.getId(), dudeFlex);
+
+        // A guildmate's wager, waiting for the visitor.
+        long dinner = questService.create(dude.getId(), "Cook dinner for someone", Difficulty.MEDIUM,
+                Set.of(Stat.DEX, Stat.CHA), null).id();
+        wagerService.place(dude.getId(), dinner, 15);
     }
 
     /** The demo players have picked their class's first silhouette already, so the Aura Farm shows the avatar. */

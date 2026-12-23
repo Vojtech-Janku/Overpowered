@@ -10,6 +10,9 @@
 // From the keyboard: focus the card, then arrow up and down, through the questlines and on to
 // the loose list.
 //
+// Besides the lists there can be a coin: hidden until a card is in the air, and a card dropped on
+// it is handed over instead of moved. From the keyboard: W.
+//
 // A folded questline (data-folded="true") shows its head alone: a card dropped on it goes in last,
 // and the keyboard passes it by, as its cards can't be seen.
 
@@ -28,8 +31,11 @@ const SCROLL_STEP = 14;
  *
  * {@code move(questId, questlineId, beforeQuestId)} saves the move and draws the lists again;
  * questlineId is null for the loose list, beforeQuestId null for "last".
+ *
+ * {@code coin} is { node, ready, drop }: the element to drop on, whether it is offered now, and
+ * {@code drop(questId, title)}, called with the card dropped on it.
  */
-export function questDrag(panel, loose, move) {
+export function questDrag(panel, loose, move, coin) {
   let drag = null;
 
   const lists = () => [...panel.querySelectorAll(".questline:not([data-folded='true']) > ul.rows"), loose];
@@ -90,6 +96,7 @@ export function questDrag(panel, loose, move) {
     const { card } = drag;
     const box = card.getBoundingClientRect();
     drag.active = true;
+    coin.node.hidden = !coin.ready();
     drag.offsetX = drag.startX - box.left;
     drag.offsetY = drag.startY - box.top;
     drag.ghost = card.cloneNode(true);
@@ -113,7 +120,8 @@ export function questDrag(panel, loose, move) {
     // The top bar stays on screen over the page: the top edge starts under it.
     const bar = document.querySelector(".topbar");
     const top = bar && getComputedStyle(bar).position !== "static" ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
-    const by = drag.y < top + EDGE ? -SCROLL_STEP : drag.y > innerHeight - EDGE ? SCROLL_STEP : 0;
+    // Resting on the coin is not asking for the page to scroll.
+    const by = drag.onCoin ? 0 : drag.y < top + EDGE ? -SCROLL_STEP : drag.y > innerHeight - EDGE ? SCROLL_STEP : 0;
     if (by) {
       scrollBy(0, by);
       place();
@@ -128,6 +136,8 @@ export function questDrag(panel, loose, move) {
 
     // Over a questline: into it. Anywhere else in the panel: the loose list. Outside: nowhere.
     const under = document.elementFromPoint(x, y);
+    drag.onCoin = coin.node.contains(under);
+    coin.node.classList.toggle("drop-target", drag.onCoin);
     const line = under?.closest(".questline");
     const list = line && panel.contains(line) ? line.querySelector(":scope > ul.rows")
       : under && panel.contains(under) ? loose : null;
@@ -162,11 +172,16 @@ export function questDrag(panel, loose, move) {
 
   function onUp(event) {
     if (event.pointerId !== drag.pointerId) return;
-    const { card, slot, target, active } = drag;
+    const { card, slot, target, active, onCoin } = drag;
     // The card takes the slot's place at once, so it doesn't jump back while the move is saved.
     if (active && target && slot.parentNode) slot.replaceWith(card);
     end();
-    if (active && target) move(Number(card.dataset.id), target.questlineId, target.beforeId);
+    if (active && onCoin) handOver(card);
+    else if (active && target) move(Number(card.dataset.id), target.questlineId, target.beforeId);
+  }
+
+  function handOver(card) {
+    coin.drop(Number(card.dataset.id), card.querySelector(".main > strong").textContent);
   }
 
   function cancel() {
@@ -187,6 +202,8 @@ export function questDrag(panel, loose, move) {
     clearTimeout(drag.hold);
     if (drag.active) {
       cancelAnimationFrame(drag.frame);
+      coin.node.hidden = true;
+      coin.node.classList.remove("drop-target");
       drag.ghost.remove();
       drag.slot.remove();
       drag.card.classList.remove("dragging");
@@ -198,9 +215,14 @@ export function questDrag(panel, loose, move) {
 
   // The keyboard's way: arrows on a focused card step it through its list, then into the next one.
   panel.addEventListener("keydown", async (event) => {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     const card = event.target;
     if (!card.matches?.(".row[data-drag]") || drag) return;
+    if (event.key.toLowerCase() === "w" && !event.ctrlKey && !event.metaKey && !event.altKey && coin.ready()) {
+      event.preventDefault();
+      handOver(card);
+      return;
+    }
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     event.preventDefault();
     const all = lists();
     const list = card.parentNode;
