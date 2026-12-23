@@ -743,6 +743,7 @@ button.task:hover .check { border-color: var(--accent); }
 #wagers > .hint { margin: 0 0 12px; }
 .wager .terms, .wager .outcome { font-size: 0.85rem; color: var(--muted); }
 .wager .stake { color: var(--gold); }
+.wager .prize-aura { color: var(--aura); }
 .wager .badge { color: var(--muted); }
 .wager:not([data-status="OPEN"]) { opacity: 0.72; }
 

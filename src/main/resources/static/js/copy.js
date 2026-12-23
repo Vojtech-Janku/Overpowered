@@ -227,6 +227,8 @@ export const copy = {
     // Read out for the dot on the folded panel.
     fresh: "Something new",
     stake: (n) => `${n} gold`,
+    // What the winner gets on top of the stake and the quest's own pay.
+    aura: (n) => `${n} Aura`,
     by: (name) => `by ${name}`,
     yours: "Yours",
     won: (name) => `${name} finished it first and took the gold.`,
