@@ -221,13 +221,12 @@ class WagerIntegrationTest {
         assertThat(players.gold(bob)).isEqualTo(60);
         assertThat(players.totalXp(bob, "AURA")).isEqualTo(6);
         assertThat(players.gold(alice)).isZero();
-        // Everyone sees who won, Alice too, and the boss's hits name Bob and what he did.
+        // Everyone sees who won, Alice too, and the boss's hits name Bob.
         wagers(alice)
                 .andExpect(jsonPath("$.wagers[0].status").value("WON"))
                 .andExpect(jsonPath("$.wagers[0].winner").value(nameOf(bob)));
         mvc.perform(get("/api/me/raid").session(alice.session()))
-                .andExpect(jsonPath("$.hits[-1].displayName").value(nameOf(bob)))
-                .andExpect(jsonPath("$.hits[-1].title").value("Swim a kilometre"));
+                .andExpect(jsonPath("$.hits[-1].displayName").value(nameOf(bob)));
         // It is Bob's deed: not back on Alice's list, not among what she did today.
         mvc.perform(get("/api/me/quests").session(alice.session()))
                 .andExpect(jsonPath("$[?(@.title == 'Swim a kilometre')]", empty()));

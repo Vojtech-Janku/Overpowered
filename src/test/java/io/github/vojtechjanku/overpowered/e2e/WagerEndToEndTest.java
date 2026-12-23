@@ -97,7 +97,7 @@ class WagerEndToEndTest extends EndToEndTest {
         assertThat(wager(alice, "Swim a kilometre")).containsText(bobName + " finished it first");
         assertThat(placeDot(alice)).hasCount(0);
         goTo(alice, "Dungeon");
-        assertThat(alice.locator(".hits .row").first()).containsText("Swim a kilometre");
+        assertThat(alice.locator(".hits .row").first()).containsText(bobName);
     }
 
     @Test

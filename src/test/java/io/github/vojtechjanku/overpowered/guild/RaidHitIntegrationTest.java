@@ -1,9 +1,12 @@
 package io.github.vojtechjanku.overpowered.guild;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -147,7 +150,7 @@ class RaidHitIntegrationTest {
     }
 
     @Test
-    void aHitNamesWhatDealtItSoTheGuildSeesWhatOthersAreUpTo() throws Exception {
+    void aHitNamesWhatDealtItOnlyToThePlayerWhoDidIt() throws Exception {
         var alice = players.register("FIGHTER");
         var bob = players.register("FIGHTER");
         long guildId = players.newGuild(alice, bob);
@@ -155,8 +158,16 @@ class RaidHitIntegrationTest {
 
         players.completeQuest(alice, questId);
 
-        mvc.perform(get("/api/guilds/{id}/raid", guildId).session(bob.session()))
+        mvc.perform(get("/api/guilds/{id}/raid", guildId).session(alice.session()))
                 .andExpect(jsonPath("$.hits[0].title").value("Paint the fence"));
+        mvc.perform(get("/api/me/raid").session(alice.session()))
+                .andExpect(jsonPath("$.hits[0].title").value("Paint the fence"));
+        // What Alice does is her own business: Bob isn't sent it at all, only that she hit.
+        for (String raid : List.of("/api/guilds/" + guildId + "/raid", "/api/me/raid")) {
+            mvc.perform(get(raid).session(bob.session()))
+                    .andExpect(jsonPath("$.hits[0].damage").value(50))
+                    .andExpect(content().string(not(containsString("Paint the fence"))));
+        }
     }
 
     @Test
