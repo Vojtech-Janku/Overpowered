@@ -48,6 +48,7 @@ class GuildRaidEndToEndTest extends EndToEndTest {
 
         // Bob completes a habit in the Dungeon: that activity's XP is the damage.
         goTo(bob, "Dungeon");
+        String habit = bob.locator("#today strong").first().textContent();
         openHabits(bob).first().click();
         assertThat(toast(bob)).containsText(Pattern.compile("\\d+ damage"));
 
@@ -56,6 +57,8 @@ class GuildRaidEndToEndTest extends EndToEndTest {
         assertThat(alice.locator(".boss-name")).not().isEmpty();
         Locator hits = alice.locator(".hits .row").filter(new Locator.FilterOptions().setHasText(bobName));
         assertThat(hits).hasCount(1);
+        // The hit says what Bob did, not only how hard it landed.
+        assertThat(hits.locator(".hit-title")).hasText(habit);
         Locator hpBar = alice.locator("progress.hp");
         double max = Double.parseDouble(hpBar.getAttribute("max"));
         double left = ((Number) hpBar.evaluate("bar => bar.value")).doubleValue();

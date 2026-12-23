@@ -1047,6 +1047,17 @@ fieldset.classes legend .stat-help-open { width: 24px; height: 24px; margin-left
 .hits .row { padding: 8px 12px; font-size: 0.9rem; }
 .hits .row.kill { border-color: var(--gold); box-shadow: 0 0 12px rgba(242, 193, 78, 0.25); }
 .hits small { color: var(--muted); }
+.hit-damage { flex: none; display: grid; text-align: right; white-space: nowrap; }
+.hit-damage strong { color: var(--gold); font-weight: 600; }
+/* What dealt the hit. A mission's text can be long: two lines of it are enough here. */
+.hit-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.hit-title.skill-hit { color: var(--gold); }
 
 /* A switch: a checkbox with role="switch". */
 input[role="switch"] {
