@@ -10,18 +10,18 @@ import com.microsoft.playwright.options.BoundingBox;
 import org.junit.jupiter.api.Test;
 
 /**
- * Quests for some other day: dragged onto the moon they leave the list, and wait folded away
- * under it until the player opens that and drags them back out.
+ * Quests for some other day: dragged onto the moon they leave the quests, and nothing about them is
+ * left there. A small moon by the page's title opens them, only when the player wants to see them.
  */
 class DormantQuestEndToEndTest extends EndToEndTest {
 
     @Test
     void aQuestDraggedOntoTheMoonSleepsUntilItIsDraggedBackOut() {
-        Page page = register(uniqueUsername("sleepy"), "Bard");
-        page.setViewportSize(1280, 900); // both ends of each drag on the screen
+        Page page = widePage("sleepy");
         newQuest(page, "Restore the piano");
         newQuest(page, "Hang the shelf");
-        // With nothing asleep there is nothing to see, and the moon is there only during a drag.
+        // With nothing asleep there is no moon by the title, and the big one is there only during a drag.
+        assertThat(moon(page)).isHidden();
         assertThat(page.locator("#dormant")).isHidden();
         assertThat(page.locator("#dormant-moon")).isHidden();
 
@@ -30,18 +30,30 @@ class DormantQuestEndToEndTest extends EndToEndTest {
         assertThat(toast(page)).containsText("Restore the piano");
         assertThat(quest(page, "Restore the piano")).hasCount(0);
         assertThat(page.locator("#dormant-moon")).isHidden();
-        // Out of sight: folded, with only a count.
-        assertThat(page.locator("#dormant > summary")).containsText("Dormant");
-        assertThat(page.locator("#dormant > summary")).containsText("1");
-        assertThat(asleep(page, "Restore the piano")).isHidden();
+        // Out of sight: only the moon by the title says there is something, and not how much.
+        assertThat(moon(page)).isVisible();
+        assertThat(moon(page)).hasText("");
+        assertThat(moon(page)).hasAttribute("aria-expanded", "false");
+        assertThat(page.locator("#dormant")).isHidden();
+        assertThat(questPanel(page)).not().containsText("Dormant");
 
-        page.reload();
-        assertThat(asleep(page, "Restore the piano")).isHidden();
-        page.locator("#dormant > summary").click();
+        moon(page).click();
+        assertThat(moon(page)).hasAttribute("aria-expanded", "true");
         assertThat(asleep(page, "Restore the piano")).isVisible();
-        // It can be dropped for good or dragged, but not done.
-        assertThat(asleep(page, "Restore the piano").getByRole(AriaRole.BUTTON)).hasCount(1);
-        assertThat(asleep(page, "Restore the piano").getByRole(AriaRole.BUTTON)).hasAccessibleName("Drop Restore the piano");
+        moon(page).click();
+        assertThat(page.locator("#dormant")).isHidden();
+        // Opened is for now only: the page starts with it closed.
+        moon(page).click();
+        assertThat(page.locator("#dormant")).isVisible();
+        page.reload();
+        assertThat(moon(page)).isVisible();
+        assertThat(page.locator("#dormant")).isHidden();
+
+        // It can be woken, dropped for good or dragged, but not done.
+        moon(page).click();
+        assertThat(asleep(page, "Restore the piano").getByRole(AriaRole.BUTTON)).hasCount(2);
+        assertThat(button(asleep(page, "Restore the piano"), "Wake Restore the piano")).isVisible();
+        assertThat(button(asleep(page, "Restore the piano"), "Drop Restore the piano")).isVisible();
 
         // Already asleep: no moon for it, and no coin.
         pickUp(page, asleep(page, "Restore the piano"));
@@ -54,44 +66,43 @@ class DormantQuestEndToEndTest extends EndToEndTest {
 
         assertThat(page.locator("#quests .row strong")).hasText(new String[] {"Restore the piano", "Hang the shelf"});
         assertThat(page.locator("#dormant")).isHidden();
-        quest(page, "Restore the piano").getByRole(AriaRole.BUTTON,
-                new Locator.GetByRoleOptions().setName("Complete Restore the piano")).click();
+        assertThat(moon(page)).isHidden();
+        button(quest(page, "Restore the piano"), "Complete Restore the piano").click();
         assertThat(toast(page)).containsText("+10 CHA");
     }
 
-    /** Once something is asleep, a card can also be dropped on the folded section itself. */
+    /** While they are open, a card can also be dropped among the dormant quests, at a chosen place. */
     @Test
-    void theFoldedSectionTakesACardToo() {
-        Page page = register(uniqueUsername("dozy"), "Bard");
-        page.setViewportSize(1280, 900); // both ends of each drag on the screen
+    void theOpenDormantQuestsTakeACardToo() {
+        Page page = widePage("dozy");
         newQuest(page, "Learn to sail");
         newQuest(page, "Build a kayak");
         dragOnto(page, quest(page, "Learn to sail"), "#dormant-moon");
-        assertThat(page.locator("#dormant > summary")).containsText("1");
+        moon(page).click();
 
-        dragOnto(page, quest(page, "Build a kayak"), "#dormant > summary");
+        pickUp(page, quest(page, "Build a kayak"));
+        BoundingBox sail = asleep(page, "Learn to sail").boundingBox();
+        page.mouse().move(sail.x + 60, sail.y + 3);
+        page.mouse().up();
 
-        assertThat(page.locator("#dormant > summary")).containsText("2");
+        assertThat(page.locator("#dormant .row strong")).hasText(new String[] {"Build a kayak", "Learn to sail"});
         assertThat(quest(page, "Build a kayak")).hasCount(0);
-        page.locator("#dormant > summary").click();
-        assertThat(page.locator("#dormant .row strong")).hasText(new String[] {"Learn to sail", "Build a kayak"});
     }
 
-    /** On a phone the list may be out of sight: let go anywhere outside the section, and it wakes up last. */
+    /** On a phone the quests are further down than a drag is comfortable: one tap wakes it. */
     @Test
-    void onAPhoneItIsEnoughToDragItOutOfTheSection() {
+    void onAPhoneATapWakesIt() {
         Page page = register(uniqueUsername("phone"), "Bard");
         page.setViewportSize(375, 700);
         newQuest(page, "Learn to sail");
         newQuest(page, "Build a kayak");
         dragOnto(page, quest(page, "Learn to sail"), "#dormant-moon");
-        page.locator("#dormant > summary").click();
+        assertThat(quest(page, "Learn to sail")).hasCount(0);
 
-        pickUp(page, asleep(page, "Learn to sail"));
-        BoundingBox section = page.locator("#dormant").boundingBox();
-        page.mouse().move(section.x + 60, section.y - 30);
-        page.mouse().up();
+        moon(page).click();
+        button(asleep(page, "Learn to sail"), "Wake Learn to sail").click();
 
+        assertThat(toast(page)).containsText("back on your quests");
         assertThat(page.locator("#quests .row strong")).hasText(new String[] {"Build a kayak", "Learn to sail"});
         assertThat(page.locator("#dormant")).isHidden();
     }
@@ -105,15 +116,34 @@ class DormantQuestEndToEndTest extends EndToEndTest {
         quest(page, "Learn to sail").focus();
         page.keyboard().press("d");
         assertThat(quest(page, "Learn to sail")).hasCount(0);
-        page.locator("#dormant > summary").click();
+        moon(page).click();
 
         asleep(page, "Learn to sail").focus();
         page.keyboard().press("d");
-        assertThat(quest(page, "Learn to sail")).isVisible();
+        assertThat(quest(page, "Learn to sail")).isFocused();
         assertThat(page.locator("#dormant")).isHidden();
     }
 
     // --- Helpers ------------------------------------------------------------------------------
+
+    /** Both ends of each drag on the screen. */
+    private Page widePage(String name) {
+        Page page = register(uniqueUsername(name), "Bard");
+        page.setViewportSize(1280, 1000);
+        return page;
+    }
+
+    private static Locator moon(Page page) {
+        return page.locator(".place-head #dormant-toggle");
+    }
+
+    private static Locator questPanel(Page page) {
+        return page.locator(".panel").filter(new Locator.FilterOptions().setHas(page.locator("#quests")));
+    }
+
+    private static Locator button(Locator within, String name) {
+        return within.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(name).setExact(true));
+    }
 
     private static Locator quest(Page page, String title) {
         return page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText(title));

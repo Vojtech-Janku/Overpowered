@@ -2,21 +2,21 @@
 // How a card is picked up and carried is in drag.js; here is where a quest can go. A slot shows
 // where it would land.
 //
-// From the keyboard: focus the card, then arrow up and down, through the questlines, on to the
-// loose list and into the dormant quests.
+// From the keyboard: focus the card, then arrow up and down, through the dormant quests if they
+// are open, the questlines and the loose list.
 //
 // Besides the lists there are spots (the wager's coin, the moon): hidden until a card is in the
 // air, and a card dropped on one is handed over instead of moved. From the keyboard: its key.
 //
-// A folded questline (data-folded="true") and the closed dormant quests show their head alone: a
-// card dropped on it goes in last, and the keyboard passes it by, as its cards can't be seen.
+// A folded questline (data-folded="true") shows its head alone: a card dropped on it goes in last,
+// and the keyboard passes it by, as its cards can't be seen.
 
 import { dragCards } from "/js/drag.js";
 
 /**
- * {@code panel} holds the questlines ({@code .questline > ul.rows}, the questline's id in its
- * data-id), {@code loose}, the list of quests in no questline, and {@code dormant}, a <details>
- * with the list of dormant ones. A card is a {@code .row[data-drag]} with its quest's id in
+ * {@code root} holds it all. {@code panel} has the questlines ({@code .questline > ul.rows}, the
+ * questline's id in its data-id) and {@code loose}, the list of quests in no questline.
+ * {@code dormant} is the panel with the list of dormant ones, hidden while it is closed. A card is a {@code .row[data-drag]} with its quest's id in
  * data-id and its status in data-status.
  *
  * {@code move(questId, to, beforeQuestId)} saves the move and draws the lists again; {@code to}
@@ -26,13 +26,12 @@ import { dragCards } from "/js/drag.js";
  * offered for a card of this status now, and {@code drop(questId)}, called with the quest dropped
  * on it.
  */
-export function questDrag({ panel, loose, dormant, move, spots }) {
+export function questDrag({ root, panel, loose, dormant, move, spots }) {
   const dormantList = dormant.querySelector(":scope > ul.rows");
-  const lists = () => [...panel.querySelectorAll(".questline:not([data-folded='true']) > ul.rows"), loose,
-    ...(dormant.open && !dormant.hidden ? [dormantList] : [])];
+  const lists = () => [...(dormant.hidden ? [] : [dormantList]),
+    ...panel.querySelectorAll(".questline:not([data-folded='true']) > ul.rows"), loose];
   const homeOf = (list) => (list === dormantList ? { dormant: true }
     : { questlineId: list === loose ? null : Number(list.closest(".questline").dataset.id) });
-  const isFolded = (box) => (box === dormant ? !dormant.open : box?.dataset.folded === "true");
   /**
    * The cards a dragged one can sit between. On the loose list the done quests come after the
    * open ones whatever their order, so only the open ones count.
@@ -48,7 +47,7 @@ export function questDrag({ panel, loose, dormant, move, spots }) {
   const slot = document.createElement("li");
   slot.className = "drop-slot";
 
-  const isDragging = dragCards(panel, {
+  const isDragging = dragCards(root, {
     // On a button, a press is the button's.
     pick: (pressed) => (pressed.closest("button, a, input, select") ? null : pressed.closest(".row[data-drag]")),
 
@@ -57,7 +56,7 @@ export function questDrag({ panel, loose, dormant, move, spots }) {
       target = null;
       for (const { node, ready } of spots) node.hidden = !ready(card.dataset.status);
       slot.style.height = `${card.getBoundingClientRect().height}px`;
-      panel.classList.add("dragging-quest");
+      root.classList.add("dragging-quest");
     },
 
     over(card, under, y) {
@@ -75,8 +74,8 @@ export function questDrag({ panel, loose, dormant, move, spots }) {
         node.hidden = true;
         node.classList.remove("drop-target");
       }
-      panel.classList.remove("dragging-quest");
-      for (const marked of panel.querySelectorAll(".drop-target")) marked.classList.remove("drop-target");
+      root.classList.remove("dragging-quest");
+      for (const marked of root.querySelectorAll(".drop-target")) marked.classList.remove("drop-target");
       if (dropped && spot) spot.drop(Number(card.dataset.id));
       else if (dropped && target) move(Number(card.dataset.id), target.home, target.beforeId);
     },
@@ -84,12 +83,12 @@ export function questDrag({ panel, loose, dormant, move, spots }) {
 
   /** Finds the list under the pointer and moves the slot to where the card would land in it. */
   function aim(card, under, y) {
-    // Over a questline or the dormant quests: into them. Anywhere else in the panel: the loose
-    // list. Outside: nowhere.
+    // Over a questline or the dormant quests: into them. Anywhere else in the quests' panel: the
+    // loose list. Outside: nowhere.
     const inPanel = under !== null && panel.contains(under);
-    const box = inPanel ? under.closest(".questline, .dormant") : null;
+    const box = under !== null && dormant.contains(under) ? dormant : inPanel ? under.closest(".questline") : null;
     const list = box ? box.querySelector(":scope > ul.rows") : inPanel ? loose : null;
-    for (const marked of panel.querySelectorAll(".drop-target")) marked.classList.remove("drop-target");
+    for (const marked of root.querySelectorAll(".drop-target")) marked.classList.remove("drop-target");
     if (!list) {
       slot.remove();
       target = null;
@@ -99,8 +98,8 @@ export function questDrag({ panel, loose, dormant, move, spots }) {
 
     // Before the first card whose middle is below the pointer. The slot is in the list while this
     // is measured, which is what keeps it still: a card pushed down by the slot stays below it.
-    // In a folded box the cards are hidden: the card goes last.
-    const cards = isFolded(box) ? [] : cardsOf(list, card);
+    // In a folded questline the cards are hidden: the card goes last.
+    const cards = box?.dataset.folded === "true" ? [] : cardsOf(list, card);
     const before = cards.find((row) => {
       const { top, height } = row.getBoundingClientRect();
       return y < top + height / 2;
@@ -119,7 +118,7 @@ export function questDrag({ panel, loose, dormant, move, spots }) {
   }
 
   // The keyboard's way: arrows on a focused card step it through its list, then into the next one.
-  panel.addEventListener("keydown", async (event) => {
+  root.addEventListener("keydown", async (event) => {
     const card = event.target;
     if (!card.matches?.(".row[data-drag]") || isDragging()) return;
     const byKey = !event.ctrlKey && !event.metaKey && !event.altKey
@@ -153,6 +152,6 @@ export function questDrag({ panel, loose, dormant, move, spots }) {
     if (!to) return;
     const id = card.dataset.id;
     await move(Number(id), homeOf(to), before ? Number(before.dataset.id) : null);
-    panel.querySelector(`.row[data-id="${id}"]`)?.focus();
+    root.querySelector(`.row[data-id="${id}"]`)?.focus();
   });
 }

@@ -175,10 +175,15 @@ export const copy = {
     questErrors: {
       400: "At most 30 quests can be open at once.",
     },
-    // Quests put off for some other day: dragged onto the moon, waiting folded under the quests.
+    // Quests put off for some other day: dragged onto the moon, seen again only when the small
+    // moon by the page's title is pressed.
     dormant: "Dormant",
-    dormantHint: "Quests for some other day. Drag one out to wake it.",
-    fellAsleep: (title) => `"${title}" is dormant now.`,
+    dormantToggle: "Dormant quests",
+    dormantHint: "Quests for some other day. Wake one, or drag it to your quests.",
+    fellAsleep: (title) => `"${title}" is dormant. The moon at the top of the page brings it back.`,
+    wake: "Wake",
+    wakeLabel: (title) => `Wake ${title}`,
+    wokeUp: (title) => `"${title}" is back on your quests.`,
     newQuestline: "Start a questline",
     questlineCaption: "New questline",
     addQuestline: "Add questline",
