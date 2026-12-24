@@ -89,6 +89,7 @@
     import { bossHit, bossStage, skillEffect } from "/js/boss.js";
     import { skillEmblem } from "/js/skills.js";
     import { copy } from "/js/copy.js";
+    import { habitDrag } from "/js/habit-drag.js";
     import { questDrag } from "/js/quest-drag.js";
     import {
       applyCopy, bar, difficultyTag, el, formatDay, messageFor, mountNav, plusDays, refreshHeader,
@@ -144,22 +145,29 @@
           difficultyTag(habit.difficulty),
           statChips(habit.stats),
           ...streakParts(habit)));
-      if (habit.goal && (habit.status === "OPEN" || habit.status === "DONE")) return tapRow(habit, main);
+      // Dragged onto a questline, or ticked: the row's button is its handle as well (habit-drag.js).
+      const row = (content) => el("li", { dataset: { habit: String(habit.habitId) } }, content);
+      if (habit.goal && (habit.status === "OPEN" || habit.status === "DONE")) return row(tapButton(habit, main));
       const check = el("span", { className: "check", ariaHidden: "true" });
       if (habit.status === "OPEN") {
-        return el("li", {}, el("button", {
+        return row(el("button", {
           type: "button",
           className: "task",
           ariaLabel: t.completeLabel(habit.title),
           dataset: { status: habit.status },
-          onclick: (event) => complete(event.currentTarget, `/api/habits/${habit.instanceId}/complete`, loadToday,
-            { 409: t.dayOver }),
+          onclick: (event) => complete(event.currentTarget, `/api/habits/${habit.instanceId}/complete`,
+            () => reloadHabit(habit), { 409: t.dayOver }),
         }, check, main));
       }
-      return el("li", {}, el("div", { className: "task", dataset: { status: habit.status } },
+      return row(el("div", { className: "task", dataset: { status: habit.status } },
         check, main,
         el("span", { className: `badge ${habit.status.toLowerCase()}` },
           habit.status === "DONE" ? t.done : t.failed)));
+    }
+
+    /** After a tick: today's list, and the questline that counts it, if it is in one. */
+    function reloadHabit(habit) {
+      return Promise.all([loadToday(), habitQuestlines.has(habit.habitId) && loadQuests()]);
     }
 
     /** How long a goal habit's row rests after a tap, so a double tap counts once. */
@@ -179,7 +187,7 @@
      * but only while the row still shows the count it was tapped at. Once the list shows more,
      * the server did count it, and the next tap is a new one.
      */
-    function tapRow(habit, main) {
+    function tapButton(habit, main) {
       const id = habit.instanceId;
       const taps = habit.tapsToday;
       const button = el("button", {
@@ -193,13 +201,13 @@
           const pending = pendingTap.get(id);
           const tapId = pending?.taps === taps ? pending.tapId : newRequestId();
           pendingTap.delete(id);
-          const settled = await complete(button, `/api/habits/${id}/complete`, loadToday,
+          const settled = await complete(button, `/api/habits/${id}/complete`, () => reloadHabit(habit),
             { 409: t.dayOver }, { tapId });
           if (!settled) pendingTap.set(id, { tapId, taps });
         },
       }, el("span", { className: "check", ariaHidden: "true" }, taps > 0 ? String(taps) : ""), main);
       coolDown(button, id);
-      return el("li", {}, button);
+      return button;
     }
 
     /** Rests the row's button until its instance's cooldown ends; nothing if it already has. */
@@ -256,10 +264,15 @@
     /** The open quests on the screen by id, in a questline or not. */
     const openQuests = new Map();
 
+    /** The habits in a questline: the questline's id by the habit's. */
+    const habitQuestlines = new Map();
+
     async function loadQuests() {
       const [quests, lines, sleeping] = await Promise.all(
         [api.get("/api/me/quests"), api.get("/api/me/questlines"), api.get("/api/me/quests/dormant")]);
       openQuests.clear();
+      habitQuestlines.clear();
+      for (const line of lines) for (const habit of line.habits) habitQuestlines.set(habit.id, line.id);
       forgetFolds(lines);
       document.getElementById("questlines").replaceChildren(...lines.map(questlineCard));
       const list = document.getElementById("quests");
@@ -278,14 +291,15 @@
     const ANSWER_DAYS = 7;
 
     /**
-     * A questline: the goal and its time left, its quests stacked under it, open and done. No
-     * progress count: the stack is the progress. Finish shows once a quest is done and none is
-     * open. Once the deadline has passed (daysLeft below 0) the card asks instead, and can't be
+     * A questline: the goal and its time left, the habits that last as long as it does, and its
+     * quests stacked under it, open and done. No progress count: the stack is the progress. Finish
+     * shows once a quest or a habit is done and no quest is open. Once the deadline has passed (daysLeft below 0) the card asks instead, and can't be
      * dropped. The chevron folds it to its head (see showFold).
      */
     function questlineCard(line) {
       const open = line.quests.filter((quest) => quest.status === "OPEN").length;
-      const finishable = open === 0 && line.quests.some((quest) => quest.status === "DONE");
+      const finishable = open === 0 && (line.quests.some((quest) => quest.status === "DONE")
+        || line.habits.some((habit) => habit.timesDone > 0));
       const overdue = line.daysLeft < 0;
       const fold = el("button", { type: "button", className: "fold", onclick: () => toggleFold(card, line) });
       const head = el("div", { className: "questline-head" },
@@ -310,12 +324,43 @@
             onclick: (event) => dropQuestline(event.currentTarget, line),
           }, "×")));
       const stack = el("ul", { className: "rows", id: `questline-${line.id}-quests` },
-        line.quests.length ? line.quests.map(questRow) : el("li", { className: "empty" }, t.emptyQuestline));
+        line.quests.length || line.habits.length
+          ? line.quests.map(questRow) : el("li", { className: "empty" }, t.emptyQuestline));
       fold.setAttribute("aria-controls", stack.id);
       const card = el("li", { className: "questline", dataset: { id: String(line.id), overdue: String(overdue) } },
-        head, stack, overdue && overdueQuestion(line, finishable));
+        head,
+        line.habits.length > 0 && el("ul", { className: "habits" },
+          line.habits.map((habit) => questlineHabitRow(habit, overdue))),
+        stack, overdue && overdueQuestion(line, finishable));
       showFold(card, line);
       return card;
+    }
+
+    /**
+     * A habit in its questline: when it is due, and how many times it was done since the day the
+     * questline started. It is done under Today's habits, not here. Dragged back there or by its
+     * button it leaves the questline, unless the deadline has passed: then it is off, and stays.
+     */
+    function questlineHabitRow(habit, overdue) {
+      const row = el("li", { className: "row" },
+        el("span", { className: "main" },
+          el("strong", {}, habit.title),
+          el("span", { className: "meta" },
+            el("span", { className: "days" }, scheduleLabel(habit) || copy.days.everyDay),
+            el("span", {}, t.timesDone(habit.timesDone)),
+            !habit.active && el("span", {}, t.habitOff))),
+        !overdue && el("span", { className: "actions" }, el("button", {
+          type: "button",
+          className: "small ghost icon",
+          ariaLabel: t.takeOutLabel(habit.title),
+          title: t.takeOut,
+          onclick: () => moveHabit(habit.id, null),
+        }, "×")));
+      if (!overdue) {
+        row.dataset.habit = String(habit.id);
+        row.tabIndex = 0; // the keyboard moves a focused habit with Q
+      }
+      return row;
     }
 
     // ---- Folding a questline to its head ----
@@ -402,16 +447,18 @@
 
     /**
      * Finishes or fails it ({@code action} is "finish" or "fail"), and shows the Aura it paid or
-     * cost. A finish that paid nothing was started today: the toast says why. On an error the list
-     * is loaded again: a 409 after a lost answer means it already happened.
+     * cost. A finish that paid nothing was started today: the toast says why. Its habits ended with
+     * it: the toast says that too. On an error the list is loaded again: a 409 after a lost answer
+     * means it already happened.
      */
     async function closeQuestline(button, line, action) {
       button.disabled = true;
       try {
         const result = await api.post(`/api/me/questlines/${line.id}/${action}`);
-        if (action === "finish" && !result.reward.aura) toast(t.finishedSameDay);
-        else showReward(result.reward);
-        await Promise.allSettled([loadQuests(), refreshHeader()]);
+        const paid = action === "finish" && !result.reward.aura ? t.finishedSameDay : rewardText(result.reward);
+        const ended = line.habits.map((habit) => habit.title);
+        toast(ended.length ? t.withHabitsEnded(paid, ended) : paid);
+        await Promise.allSettled([loadQuests(), refreshHeader(), ended.length && loadBothHabitLists()]);
       } catch (error) {
         toast(messageFor(error, t.questlineErrors), "error");
         await loadQuests();
@@ -419,11 +466,12 @@
     }
 
     /**
-     * Asks first when the questline holds quests: its done ones can't be moved back into a new
-     * one, so the stack is gone for good. An empty one just goes.
+     * Asks first when the questline holds quests or habits: its done quests can't be moved back
+     * into a new one, so the stack is gone for good, and so is the habits' count. An empty one just goes.
      */
     async function dropQuestline(button, line) {
-      if (line.quests.length > 0 && !confirm(t.dropQuestlineConfirm(line.title))) return;
+      const holds = line.quests.length + line.habits.length > 0;
+      if (holds && !confirm(t.dropQuestlineConfirm(line.title, line.habits.length > 0))) return;
       button.disabled = true;
       try {
         await api.delete(`/api/me/questlines/${line.id}`);
@@ -478,6 +526,36 @@
         ready: (status) => status === "OPEN",
         drop: (questId) => moveQuest(questId, { dormant: true }),
       }],
+    });
+
+    // ---- A habit dragged onto a questline ----
+
+    /**
+     * Puts a habit into a questline, or takes it out with null. The lists are drawn again either
+     * way: one that was off is on again, and after an error they show how it really is.
+     */
+    async function moveHabit(habitId, questlineId) {
+      const focused = document.activeElement?.closest("#today [data-habit]") !== null;
+      questPanel.setAttribute("aria-busy", "true");
+      try {
+        await api.put(`/api/me/habits/${habitId}/questline`, { questlineId });
+        toast(questlineId === null ? t.habitTakenOut : t.habitJoined);
+      } catch (error) {
+        toast(messageFor(error, t.moveHabitErrors), "error");
+      }
+      try {
+        await Promise.all([loadQuests(), loadBothHabitLists()]);
+      } finally {
+        questPanel.removeAttribute("aria-busy");
+      }
+      if (focused) document.querySelector(`#today [data-habit="${habitId}"] .task`)?.focus();
+    }
+
+    habitDrag({
+      root: document.querySelector(".columns"),
+      panels: [document.getElementById("today").closest(".panel"), document.getElementById("all-habits")],
+      questlineOf: (habitId) => habitQuestlines.get(habitId) ?? null,
+      move: moveHabit,
     });
 
     // The moon is hidden for a card already asleep, but its key wakes it: last on the loose list.
@@ -683,6 +761,10 @@
       if (habits.length === 0) list.append(el("li", { className: "empty" }, t.noHabits));
     }
 
+    function loadBothHabitLists() {
+      return Promise.all([loadHabits(), loadToday()]);
+    }
+
     function habitRow(habit) {
       const toggle = el("input", {
         type: "checkbox",
@@ -721,7 +803,7 @@
       button.disabled = true;
       try {
         await api.delete(`/api/me/habits/${habit.id}`);
-        await Promise.all([loadHabits(), loadToday()]);
+        await loadBothHabitLists();
         // Focus goes to the habit that took its place, or to the list's heading when none did.
         const deletes = document.querySelectorAll("#habits .delete");
         (deletes[Math.min(place, deletes.length - 1)] ?? document.querySelector("#all-habits > summary")).focus();
@@ -753,7 +835,7 @@
         onCancel: close,
         send: async (body) => {
           await api.put(`/api/me/habits/${habit.id}`, body);
-          await Promise.all([loadHabits(), loadToday()]);
+          await loadBothHabitLists();
           document.querySelector(`#habits [data-habit="${habit.id}"] .edit`)?.focus();
         },
       });
@@ -766,7 +848,8 @@
       toggle.disabled = true;
       try {
         await api.patch(`/api/me/habits/${habit.id}`, { active: toggle.checked });
-        await loadToday(); // switching on adds today's instance
+        // Switching on adds today's instance. In a questline it shows there whether it is on.
+        await reloadHabit({ habitId: habit.id });
       } catch (error) {
         toggle.checked = !toggle.checked; // the server said no: show the real state again
         toast(messageFor(error, t.habitErrors), "error");
@@ -861,7 +944,7 @@
         withDays: true,
         send: async (body) => {
           await api.post("/api/me/habits", body);
-          await Promise.all([loadHabits(), loadToday()]);
+          await loadBothHabitLists();
         },
       }));
     }

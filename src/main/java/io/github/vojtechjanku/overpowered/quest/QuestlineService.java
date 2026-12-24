@@ -15,6 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import io.github.vojtechjanku.overpowered.habit.HabitService;
+import io.github.vojtechjanku.overpowered.habit.HabitService.QuestlineHabit;
 import io.github.vojtechjanku.overpowered.progression.Reward;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
 import io.github.vojtechjanku.overpowered.quest.QuestService.QuestView;
@@ -23,8 +25,8 @@ import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
 /**
- * Questlines: a goal with its quests stacked under it, due by a deadline. There is no count of
- * done quests: the stack is the progress. The player marks one finished, and every finish on a
+ * Questlines: a goal with its quests stacked under it, due by a deadline, and the habits that last
+ * as long as it does. There is no count of done quests: the stack is the progress. The player marks one finished, and every finish on a
  * later day than it started pays Aura. "Overdue" is never stored: it is the deadline against the
  * player's today.
  */
@@ -34,32 +36,36 @@ public class QuestlineService {
     private final QuestlineRepository questlines;
     private final QuestRepository quests;
     private final AppUserRepository users;
+    private final HabitService habits;
     private final JdbcClient jdbc;
     private final PlayerLock playerLock;
     private final Clock clock;
 
     public QuestlineService(QuestlineRepository questlines, QuestRepository quests, AppUserRepository users,
-                            JdbcClient jdbc, PlayerLock playerLock, Clock clock) {
+                            HabitService habits, JdbcClient jdbc, PlayerLock playerLock, Clock clock) {
         this.questlines = questlines;
         this.quests = quests;
         this.users = users;
+        this.habits = habits;
         this.jdbc = jdbc;
         this.playerLock = playerLock;
         this.clock = clock;
     }
 
     /**
-     * A questline as the client sees it, with all its quests, open and done, in the player's order.
+     * A questline as the client sees it, with its habits and all its quests, open and done, in the
+     * player's order.
      * {@code daysLeft} counts from the player's today to the deadline: 0 on the deadline day,
      * negative once it has passed and the player is asked whether they made it.
      */
     public record QuestlineView(Long id, String title, LocalDate deadline, long daysLeft, String status,
-                                Instant closedAt, List<QuestView> quests) {
+                                Instant closedAt, List<QuestlineHabit> habits, List<QuestView> quests) {
 
-        static QuestlineView of(Questline questline, LocalDate today, List<QuestView> quests) {
+        static QuestlineView of(Questline questline, LocalDate today, List<QuestlineHabit> habits,
+                                List<QuestView> quests) {
             return new QuestlineView(questline.getId(), questline.getTitle(), questline.getDeadline(),
                     ChronoUnit.DAYS.between(today, questline.getDeadline()), questline.getStatus(),
-                    questline.getClosedAt(), quests);
+                    questline.getClosedAt(), habits, quests);
         }
     }
 
@@ -71,13 +77,16 @@ public class QuestlineService {
     public List<QuestlineView> list(long userId) {
         LocalDate today = today(userId);
         List<Questline> open = questlines.findByUserIdAndStatusOrderByCreatedAtAscIdAsc(userId, "OPEN");
+        List<Long> ids = open.stream().map(Questline::getId).toList();
+        Map<Long, List<QuestlineHabit>> habitsIn = habits.inQuestlines(ids);
         Map<Long, List<QuestView>> stacks = quests
-                .findByQuestlineIdInOrderByPositionAscIdAsc(open.stream().map(Questline::getId).toList())
+                .findByQuestlineIdInOrderByPositionAscIdAsc(ids)
                 .stream()
                 .collect(Collectors.groupingBy(Quest::getQuestlineId,
                         Collectors.mapping(QuestView::of, Collectors.toList())));
         return open.stream()
                 .map(questline -> QuestlineView.of(questline, today,
+                        habitsIn.getOrDefault(questline.getId(), List.of()),
                         stacks.getOrDefault(questline.getId(), List.of())))
                 .toList();
     }
@@ -99,12 +108,28 @@ public class QuestlineService {
                     "The deadline must be from today to %d days ahead".formatted(Rewards.QUESTLINE_MAX_DAYS_AHEAD));
         }
         Questline questline = questlines.save(new Questline(userId, title.strip(), deadline, clock.instant()));
-        return QuestlineView.of(questline, today, List.of());
+        return QuestlineView.of(questline, today, List.of(), List.of());
     }
 
     /**
-     * Marks the questline finished: it needs a done quest and no open one (409 otherwise, and 409
-     * once closed). Also the answer "I made it" once the deadline has passed. A finish pays Aura
+     * Puts one of the player's habits into a questline, or takes it out with null. A closed
+     * questline takes no habit, nor does one past its deadline, the habit's last day: 409.
+     */
+    @Transactional
+    public void moveHabit(long userId, long habitId, Long questlineId) {
+        playerLock.lock(userId);
+        if (questlineId != null) {
+            Questline questline = ownQuestline(userId, questlineId);
+            if (!questline.isOpen() || questline.getDeadline().isBefore(today(userId))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "The questline is over");
+            }
+        }
+        habits.setQuestline(userId, habitId, questlineId);
+    }
+
+    /**
+     * Marks the questline finished: it needs a done quest, or a habit done since it started, and no
+     * open quest (409 otherwise, and 409 once closed). Its habits are switched off. Also the answer "I made it" once the deadline has passed. A finish pays Aura
      * when it comes on a later day than the start, both in the player's time zone; one started
      * today finishes but pays nothing. The unique index on the event's questline_id makes sure it
      * pays once.
@@ -119,23 +144,24 @@ public class QuestlineService {
         if (quests.countByQuestlineIdAndStatus(questlineId, "OPEN") > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The questline still has open quests");
         }
-        if (quests.countByQuestlineIdAndStatus(questlineId, "DONE") == 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "The questline has no done quest yet");
+        if (quests.countByQuestlineIdAndStatus(questlineId, "DONE") == 0 && !hasDoneHabit(questlineId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nothing in the questline is done yet");
         }
         Instant now = clock.instant();
         questline.finish(now);
         AppUser user = users.findById(userId).orElseThrow();
         LocalDate today = user.today(clock);
+        habits.endWithQuestline(questlineId, today);
         boolean startedEarlier = LocalDate.ofInstant(questline.getCreatedAt(), user.getTimezone()).isBefore(today);
         int paid = startedEarlier ? closingAura(userId, questline, "QUESTLINE", Rewards.QUESTLINE_AURA, now) : 0;
-        return new QuestlineResult(QuestlineView.of(questline, today, stackOf(questlineId)),
+        return new QuestlineResult(QuestlineView.of(questline, today, List.of(), stackOf(questlineId)),
                 paid == 1 ? Reward.aura(Rewards.QUESTLINE_AURA) : Reward.NOTHING);
     }
 
     /**
      * The answer "I didn't make it", once the deadline has passed (409 before, and once closed):
      * the questline fails and costs Aura. Its open quests go back to the loose list; its done ones
-     * stay with it as a record.
+     * stay with it as a record. Its habits stay switched off, as they are since the deadline.
      */
     @Transactional
     public QuestlineResult fail(long userId, long questlineId) {
@@ -149,7 +175,7 @@ public class QuestlineService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The deadline hasn't passed yet");
         }
         int cost = closeAsFailed(userId, questline);
-        return new QuestlineResult(QuestlineView.of(questline, today, stackOf(questlineId)),
+        return new QuestlineResult(QuestlineView.of(questline, today, List.of(), stackOf(questlineId)),
                 cost == 1 ? Reward.aura(Rewards.QUESTLINE_FAILED_AURA) : Reward.NOTHING);
     }
 
@@ -166,10 +192,11 @@ public class QuestlineService {
                 .forEach(questline -> closeAsFailed(userId, questline));
     }
 
-    /** Fails it, sends its open quests back to the loose list, and charges the Aura: 1 if charged. */
+    /** Fails it, ends its habits, sends its open quests back to the loose list, and charges the Aura: 1 if charged. */
     private int closeAsFailed(long userId, Questline questline) {
         Instant now = clock.instant();
         questline.fail(now);
+        habits.endWithQuestline(questline.getId(), today(userId));
         // Handed back in their order, after everything already on the loose list.
         int position = quests.maxPosition(userId);
         for (Quest quest : quests.findByQuestlineIdInOrderByPositionAscIdAsc(List.of(questline.getId()))) {
@@ -182,7 +209,7 @@ public class QuestlineService {
 
     /**
      * Drops an open questline. Its quests are not deleted: the database puts them back on the
-     * loose list (ON DELETE SET NULL). A closed one is a record and stays: 409. So does one whose
+     * loose list (ON DELETE SET NULL). Its habits go on without it, the same way. A closed one is a record and stays: 409. So does one whose
      * deadline has passed: it waits for the answer, and dropping it would dodge a fail.
      */
     @Transactional
@@ -212,6 +239,11 @@ public class QuestlineService {
                 .param("questlineId", questline.getId())
                 .param("now", now.atOffset(ZoneOffset.UTC))
                 .update();
+    }
+
+    private boolean hasDoneHabit(long questlineId) {
+        return habits.inQuestlines(List.of(questlineId)).getOrDefault(questlineId, List.of()).stream()
+                .anyMatch(habit -> habit.timesDone() > 0);
     }
 
     private List<QuestView> stackOf(long questlineId) {

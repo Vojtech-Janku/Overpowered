@@ -70,6 +70,10 @@ public class Habit {
     @Column 
     private boolean active;
 
+    /** The questline it lasts as long as; null for a habit that just goes on. */
+    @Column(name = "questline_id")
+    private Long questlineId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -117,6 +121,20 @@ public class Habit {
         return active;
     }
 
+    public Long getQuestlineId() {
+        return questlineId;
+    }
+
+    /** From now on it lasts as long as the questline. One that was off is on again. */
+    void joinQuestline(long questlineId) {
+        this.questlineId = questlineId;
+        this.active = true;
+    }
+
+    void leaveQuestline() {
+        this.questlineId = null;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -145,6 +163,7 @@ public class Habit {
     /** Deleted: switched off for good and out of every list. */
     public void markDeleted(Instant at) {
         this.active = false;
+        this.questlineId = null;
         this.deletedAt = at;
     }
 

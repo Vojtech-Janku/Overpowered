@@ -10,9 +10,12 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -61,6 +64,13 @@ public class HabitService {
     }
 
     record DayResult(int total, int done, int goalTicks) { }
+
+    /**
+     * A habit as its questline shows it. {@code timesDone} counts from the day the questline
+     * started, every tap of a goal habit once.
+     */
+    public record QuestlineHabit(Long id, String title, List<DayOfWeek> days, Goal goal, boolean active,
+                                 int timesDone) { }
 
     /** A completed habit as the client sees it: today's item and what it paid. */
     public record HabitCompletion(TodayHabit habit, Reward reward) { }
@@ -124,13 +134,7 @@ public class HabitService {
         if (saved.isDueOn(today)) {
             generateFor(userId, today); // does nothing for a switched-off habit
         } else {
-            jdbc.sql("""
-                    DELETE FROM habit_instance
-                    WHERE habit_id = :habitId AND period_start = :today AND status = 'OPEN'
-                    """)
-                    .param("habitId", habitId)
-                    .param("today", today)
-                    .update();
+            deleteOpenItem(habitId, today);
         }
         return saved;
     }
@@ -195,9 +199,18 @@ public class HabitService {
 
     /**
      * Puts the player's switched-on habits that are due on {@code today} on that day's list.
-     * Running it again changes nothing (ON CONFLICT).
+     * Running it again changes nothing (ON CONFLICT). A habit whose questline's deadline has
+     * passed is switched off first: it had its last day.
      */
     public void generateFor(Long userId, LocalDate today) {
+        jdbc.sql("""
+                UPDATE habit h SET active = false
+                FROM questline q
+                WHERE q.id = h.questline_id AND h.user_id = :userId AND h.active AND q.deadline < :today
+                """)
+                .param("userId", userId)
+                .param("today", today)
+                .update();
         jdbc.sql("""
                 INSERT INTO habit_instance (habit_id, user_id, period_start, status, goal)
                 SELECT h.id, h.user_id, :today, 'OPEN', h.goal_per IS NOT NULL
@@ -264,7 +277,8 @@ public class HabitService {
     /**
      * Switching off keeps today's instance; the generator skips the habit from tomorrow.
      * Switching on puts the habit on today's list at once if it is due today, without waiting for
-     * the daily reset, and counts against the limit of active habits like a new one.
+     * the daily reset, and counts against the limit of active habits like a new one. One that its
+     * questline's deadline had switched off leaves the questline, and goes on without it.
      */
     @Transactional
     public Habit setActive(Long userId, Long habitId, boolean active) {
@@ -275,12 +289,101 @@ public class HabitService {
         }
         habit.setActive(active);
         if (active) {
-            // Dirty checking would write the change only on commit, and the generator's SQL runs
-            // before that: without the flush it would still see the habit as switched off.
-            habits.flush();
-            generateFor(userId, users.findById(userId).orElseThrow().today(clock));
+            LocalDate today = users.findById(userId).orElseThrow().today(clock);
+            if (hadItsLastDay(habit, today)) {
+                habit.leaveQuestline();
+            }
+            putOnTodaysList(userId, today);
         }
         return habit;
+    }
+
+    /** Whether its questline's deadline has passed. */
+    private boolean hadItsLastDay(Habit habit, LocalDate today) {
+        return habit.getQuestlineId() != null
+                && jdbc.sql("SELECT deadline < :today FROM questline WHERE id = :id")
+                        .param("today", today)
+                        .param("id", habit.getQuestlineId())
+                        .query(Boolean.class)
+                        .single();
+    }
+
+    /**
+     * Dirty checking would write a habit's change only on commit, and the generator's SQL runs
+     * before that: without the flush it would still see the habit as it was.
+     */
+    private void putOnTodaysList(long userId, LocalDate today) {
+        habits.flush();
+        generateFor(userId, today);
+    }
+
+    /**
+     * Puts a habit into a questline, or takes it out with null. In one, it lasts as long as the
+     * questline; it is switched on if it was off (no place for one more: 400). Taken out, it stays
+     * as it is, on or off. The caller holds the player's lock and has checked the questline.
+     */
+    @Transactional
+    public void setQuestline(long userId, long habitId, Long questlineId) {
+        Habit habit = ownHabit(userId, habitId);
+        if (questlineId == null) {
+            habit.leaveQuestline();
+            return;
+        }
+        if (!habit.getActive()) {
+            requireRoomForAnotherActiveHabit(userId);
+        }
+        habit.joinQuestline(questlineId);
+        putOnTodaysList(userId, users.findById(userId).orElseThrow().today(clock));
+    }
+
+    /** The habits in these questlines, by questline. */
+    @Transactional(readOnly = true)
+    public Map<Long, List<QuestlineHabit>> inQuestlines(List<Long> questlineIds) {
+        if (questlineIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Integer> timesDone = new HashMap<>();
+        jdbc.sql("""
+                SELECT h.id, COUNT(*) AS times
+                FROM habit h
+                JOIN questline q ON q.id = h.questline_id
+                JOIN app_user u ON u.id = q.user_id
+                JOIN habit_instance i ON i.habit_id = h.id
+                     AND i.period_start >= (q.created_at AT TIME ZONE u.timezone)::date
+                JOIN activity a ON a.habit_instance_id = i.id
+                WHERE h.questline_id IN (:ids)
+                GROUP BY h.id
+                """)
+                .param("ids", questlineIds)
+                .query(rs -> {
+                    timesDone.put(rs.getLong("id"), rs.getInt("times"));
+                });
+        return habits.findByQuestlineIdInOrderByTitle(questlineIds).stream()
+                .collect(Collectors.groupingBy(Habit::getQuestlineId, Collectors.mapping(
+                        habit -> new QuestlineHabit(habit.getId(), habit.getTitle(), habit.getDays(), habit.getGoal(),
+                                habit.getActive(), timesDone.getOrDefault(habit.getId(), 0)),
+                        Collectors.toList())));
+    }
+
+    /**
+     * The questline is finished or has failed, and its habits end with it: switched off and out of
+     * it. Today's item goes too unless it is done, so it can't be missed once the goal is reached.
+     * The player can switch one back on and go on with it.
+     */
+    @Transactional
+    public void endWithQuestline(long questlineId, LocalDate today) {
+        for (Habit habit : habits.findByQuestlineIdInOrderByTitle(List.of(questlineId))) {
+            habit.setActive(false);
+            habit.leaveQuestline();
+            deleteOpenItem(habit.getId(), today);
+        }
+    }
+
+    private void deleteOpenItem(long habitId, LocalDate day) {
+        jdbc.sql("DELETE FROM habit_instance WHERE habit_id = :habitId AND period_start = :day AND status = 'OPEN'")
+                .param("habitId", habitId)
+                .param("day", day)
+                .update();
     }
 
     /**

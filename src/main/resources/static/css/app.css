@@ -671,16 +671,23 @@ button.task:hover .check { border-color: var(--accent); }
 .questline-head button.fold[aria-expanded="true"]::after { transform: rotate(-135deg) translate(-2px, -2px); }
 .questline-head button.fold:hover::after { border-color: var(--accent); }
 .questline-head .fold-count { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
-.questline[data-folded="true"] > .rows, .questline:not([data-folded="true"]) .fold-count { display: none; }
+.questline[data-folded="true"] > :is(.rows, .habits), .questline:not([data-folded="true"]) .fold-count { display: none; }
 
-/* ---- Quest cards: dragged into a questline, out of one, and into an order (quest-drag.js) ---- */
+/* The habits that last as long as the questline, above its quests: dotted, as they come round again. */
+.questline > .habits { list-style: none; margin: 0; padding: 0 0 0 8px; display: grid; gap: 8px; }
+.questline > .habits .row { border-style: dotted; border-color: var(--line-strong); }
+/* With habits alone there is no line about dragging one in: no gap for the empty list either. */
+.questline > .rows:empty { display: none; }
+
+/* ---- Cards that are dragged: quests (quest-drag.js) and habits (habit-drag.js) ---- */
 
 #quests .row > .main, .questline .row > .main, .dormant .row > .main { flex: 1 1 auto; }
-.row[data-drag] { cursor: grab; user-select: none; -webkit-user-select: none; }
-.row[data-drag] { -webkit-touch-callout: none; }
-.row[data-drag]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row[data-drag], .questline [data-habit] { cursor: grab; }
+/* Held under a finger, a card comes loose: no text selected, no menu. */
+.row[data-drag], [data-habit]:not(.editing) { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.row:is([data-drag], [data-habit]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The card left behind while its copy is dragged. */
-.row.dragging { opacity: 0.3; }
+.dragging { opacity: 0.3; }
 .dragging-quest, .dragging-quest .row[data-drag] { cursor: grabbing; }
 .drag-ghost {
   position: fixed;
@@ -701,7 +708,14 @@ button.task:hover .check { border-color: var(--accent); }
 .panel[aria-busy="true"] { pointer-events: none; }
 /* Where the card would land. */
 .drop-slot { list-style: none; border: 1px dashed var(--accent); border-radius: 10px; background: rgba(233, 169, 72, 0.08); }
-.questline.drop-target { border-color: var(--accent); }
+.questline.drop-target, .panel.drop-target { border-color: var(--accent); }
+/* A habit in the air: every questline that takes one shows it. */
+.dragging-habit, .dragging-habit .task { cursor: grabbing; }
+.dragging-habit .questline:not([data-overdue="true"]) { outline: 1px dashed var(--accent); outline-offset: 2px; }
+.dragging-habit .questline.drop-target { outline-style: solid; background: rgba(233, 169, 72, 0.08); }
+/* Today's row is a button in a bare list item: its copy needs the card's corners. */
+.drag-ghost:not(.row) { border-radius: 10px; }
+.drag-ghost > .task { border-color: var(--accent); }
 
 /* ---- Dormant quests: folded under the quests, their count beside the name ---- */
 

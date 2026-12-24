@@ -3,7 +3,7 @@
 // It caches ONLY static files (CSS, JS, icons, images). Pages and /api always go to the
 // network: the places need a login, and a cached page, or a cached redirect to the login page,
 // would show a player stale data or lock them out. Bump CACHE when the cached files change shape.
-const CACHE = "overpowered-shell-v6";
+const CACHE = "overpowered-shell-v7";
 const SHELL = [
   "/css/app.css",
   "/js/activity-form.js",
@@ -12,7 +12,9 @@ const SHELL = [
   "/js/avatar.js",
   "/js/boss.js",
   "/js/copy.js",
+  "/js/drag.js",
   "/js/quest-drag.js",
+  "/js/habit-drag.js",
   "/js/ui.js",
   "/js/wagers.js",
   "/js/pwa.js",
