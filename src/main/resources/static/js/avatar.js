@@ -22,6 +22,14 @@ export function silhouetteSrc(classCode, n) {
   return `/img/silhouettes/${classCode.toLowerCase()}-${n}.svg`;
 }
 
+// The pose that stands for its class before a player has one: armour and sword, hood and staff, fiddle.
+const CLASS_POSE = { FIGHTER: 4, SORCERER: 3, BARD: 5 };
+
+/** The one silhouette that stands for the class; its first pose for a class without a chosen one. */
+export function classSilhouetteSrc(classCode) {
+  return silhouetteSrc(classCode, CLASS_POSE[classCode] ?? 1);
+}
+
 /**
  * The avatar as one picture: the pose wearing the equipped items, put together by the server
  * (AvatarController). A bought weapon takes the place of the figure's own sword, staff or fiddle.

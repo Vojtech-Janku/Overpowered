@@ -6,6 +6,8 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 /** What a brand-new player sees: every place in the bar, and their class's main stat ticked. */
@@ -24,6 +26,26 @@ class NewPlayerEndToEndTest extends EndToEndTest {
         goTo(page, "Agora");
         assertThat(page.locator("main")).containsText("The Agora opens on your day 3. Today is day 1.");
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Buy"))).hasCount(0);
+    }
+
+    /** At sign-up every class shows one of its figures, not only words, and it loads without a login. */
+    @Test
+    void everyClassShowsItsSilhouetteAtRegistration() {
+        Page page = newPlayerPage();
+        page.navigate(url("/register.html"));
+        assertThat(page.locator(".pick")).hasCount(3);
+        for (String picture : List.of("fighter-4", "sorcerer-3", "bard-5")) {
+            Locator figure = page.locator(".pick img[src='/img/silhouettes/%s.svg']".formatted(picture));
+            assertThat(figure).isVisible();
+            assertThat(figure).hasJSProperty("complete", true);
+            assertThat(figure).not().hasJSProperty("naturalWidth", 0);
+        }
+        // The pictures stand in one column, whatever the length of the text beside them.
+        Locator figures = page.locator(".pick img");
+        for (int i = 1; i < 3; i++) {
+            org.assertj.core.api.Assertions.assertThat(figures.nth(i).boundingBox().x)
+                    .isEqualTo(figures.first().boundingBox().x);
+        }
     }
 
     /** The password is typed twice; a typo is caught before anything is sent. */

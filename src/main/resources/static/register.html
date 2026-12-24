@@ -38,6 +38,7 @@
   </main>
   <script type="module">
     import { addCsrfField, postJson, showMessage } from "/js/auth.js";
+    import { classSilhouetteSrc } from "/js/avatar.js";
     import { copy } from "/js/copy.js";
     import { applyCopy, el, statChips, statHelpButton } from "/js/ui.js";
 
@@ -60,7 +61,8 @@
     passwordRepeat.addEventListener("input", checkRepeat);
 
     // The class list comes from the player_class table, so a new class needs no change here.
-    // Each card shows the class's thesis and the stat its habits and quests train by default.
+    // Each card shows one of the class's figures, its thesis and the stat its habits and quests
+    // train by default.
     const res = await fetch("/api/classes");
     if (res.ok) {
       const classes = await res.json();
@@ -69,6 +71,8 @@
           el("label", { className: "pick" },
             // `required` on one radio of a group makes the whole group required.
             el("input", { type: "radio", name: "classCode", value: playerClass.code, required: i === 0 }),
+            // Only a picture: the name beside it says the same.
+            el("img", { src: classSilhouetteSrc(playerClass.code), alt: "" }),
             el("span", {}, el("strong", {}, playerClass.name),
               playerClass.tagline && el("small", {}, playerClass.tagline),
               playerClass.mainStat && el("span", { className: "main-stat" },
