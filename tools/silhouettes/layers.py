@@ -1,194 +1,115 @@
-"""The avatar in layers, and a picture of every item for the Agora.
+"""The avatar in layers.
 
 Each figure is split into its body and the weapon or instrument it holds, if any. Every item is
-drawn to fit the figure (items.py). The app stacks the layers a player wears into one picture, so
-a bought sword takes the place of the figure's own blade.
+fitted to the figure (worn/). The app stacks the layers a player wears into one picture, so a bought
+sword takes the place of the figure's own blade.
 
 A pose is written as one JSON file, its layers in the order they are painted, the lowest first.
-A layer is shown when one of the items in its "when" is worn (or always, when "when" is empty),
-and hidden when one in its "unless" is worn. Layers with "fx" are effects: left out of the outline
-the aura is cut to. A layer with "wrap" is drawn through the filter of that item: the weapon's
-element.
+A layer is shown when one of the items in its "when" is worn (or always, when "when" is empty) and
+all the items in its "also" are, and hidden when one in its "unless" is worn. {svg} is the layer's
+picture and {shape} its plain outline, which the aura is cut to (without it, {svg} is its own
+outline). Layers with "fx" are effects: left out of that outline.
 """
 import json
-import random
 
-from shapely.geometry import LineString, Polygon, box
-from shapely.ops import unary_union
+from shapely.geometry import Polygon
 
-import items
-from geo import add, circ, ell, mul, norm, outline, tapered, v
-from render import content, fill_path, fmt, lines_path, wrap
+from raster import blank, image, shape_of
+from render import fill_path, wrap
+from worn import armour, clothes, effects, element, gear, head, shields, weapons
+
+# The Agora's items by the slot they are worn in.
+SLOTS = {"WEAPON": weapons.ITEMS, "SHIELD": shields.ITEMS, "ARMOUR": armour.ITEMS, "HEAD": head.ITEMS,
+         "CLOTHES": clothes.ITEMS, "GEAR": gear.ITEMS, "EFFECT": effects.ITEMS}
+ELEMENT = "element-weapon"
+SLOT_OF = {art: slot for slot, arts in SLOTS.items() for art in arts}
 
 # Where each kind of layer is painted, the lowest first.
-BACK = {"CLOTHES": 10, "GEAR": 12, "SHIELD": 14, "WEAPON": 16, "HEAD": 18}
+BACK = {"EFFECT": 8, "CLOTHES": 10, "GEAR": 12, "SHIELD": 14, "WEAPON": 16, "HEAD": 18}
 BODY = 20
-FRONT = {"star-robes": 28, "ARMOUR": 30, "CLOTHES": 32, "deep-hood": 34, "HEAD": 38, "GEAR": 40, "SHIELD": 42,
-         "WEAPON": 44, "EFFECT": 50}
-
-# Each class's weapon element: fire, frost, lightning.
-ELEMENT = {
-    "fighter": dict(color="#ff7a26", core="#ffd27a", freq="0.09 0.05", scale=7, blur=1.6, grow=1.2),
-    "sorcerer": dict(color="#8fdcff", core="#e8fbff", freq="0.05 0.05", scale=3, blur=1.3, grow=1.0),
-    "bard": dict(color="#c9a6ff", core="#f2e8ff", freq="0.35 0.35", scale=5, blur=0.9, grow=0.6),
-}
+COAT = 22
+FRONT = {"star-robes": 28, "ARMOUR": 30, "CLOTHES": 32, "deep-hood": 34, "glowing-runes": 36, "HEAD": 38, "GEAR": 40,
+         "SHIELD": 42, "WEAPON": 44, "EFFECT": 50}
 
 
-def element_filter(cls):
-    """The filter a weapon is drawn through when its element is bought: a coloured flame around it."""
-    e = ELEMENT[cls]
-    return ('<defs><filter id="element" x="-40%" y="-40%" width="180%" height="180%" '
-            'color-interpolation-filters="sRGB">'
-            f'<feMorphology in="SourceAlpha" operator="dilate" radius="{e["grow"]}" result="grown"/>'
-            f'<feTurbulence type="fractalNoise" baseFrequency="{e["freq"]}" numOctaves="2" seed="4" result="noise"/>'
-            f'<feDisplacementMap in="grown" in2="noise" scale="{e["scale"]}" xChannelSelector="R" '
-            'yChannelSelector="G" result="licked"/>'
-            f'<feGaussianBlur in="licked" stdDeviation="{e["blur"]}" result="soft"/>'
-            f'<feFlood flood-color="{e["color"]}"/><feComposite in2="soft" operator="in" result="flame"/>'
-            f'<feGaussianBlur in="SourceAlpha" stdDeviation="0.6" result="inner"/>'
-            f'<feFlood flood-color="{e["core"]}" flood-opacity="0.8"/><feComposite in2="inner" operator="in" result="core"/>'
-            '<feMerge><feMergeNode in="flame"/><feMergeNode in="SourceGraphic"/><feMergeNode in="core"/></feMerge>'
-            '</filter></defs>')
-
-
-def sparks(cls, area, seed):
-    """Sparks rising round the figure and fading, in the class's colour."""
-    colour = items.CLASS_GLOW[cls]
-    minx, miny, maxx, maxy = area.bounds
-    rnd = random.Random(seed)
-    out = []
-    for k in range(12):
-        x = rnd.uniform(minx - 10, maxx + 10)
-        y0 = rnd.uniform(miny + (maxy - miny) * 0.35, maxy - 6)
-        rise = rnd.uniform(40, 80)
-        dur = rnd.uniform(2.6, 4.4)
-        drift = rnd.uniform(-8, 8)
-        begin = f'begin="-{fmt(rnd.uniform(0, dur))}s" dur="{fmt(dur)}s" repeatCount="indefinite"'
-        out.append(f'<circle cx="{fmt(x)}" cy="{fmt(y0)}" r="{fmt(rnd.uniform(0.6, 1.2))}" fill="{colour}">'
-                   f'<animate attributeName="cy" values="{fmt(y0)};{fmt(y0 - rise)}" {begin}/>'
-                   f'<animate attributeName="cx" values="{fmt(x)};{fmt(x + drift)}" {begin}/>'
-                   f'<animate attributeName="opacity" values="0;1;0" {begin}/></circle>')
-    return "".join(out)
-
-
-# ---------------------------------------------------------------- lines between layers
-def edges(pieces, below=None):
-    """The thin lines of a layer: each piece's edge where it lies over what is painted before it,
-    the pieces of the same layer or {below}, the shape under the whole layer."""
-    if not pieces:
-        return LineString()
-    base = [below] if below is not None and not below.is_empty else []
-    inside = unary_union(base + pieces).buffer(-1.0)
-    out = []
-    for i, p in enumerate(pieces):
-        under = unary_union(base + pieces[:i])
-        if under.is_empty:
-            continue
-        edge = p.boundary.intersection(under.buffer(-0.9))
-        if i + 1 < len(pieces):
-            edge = edge.difference(unary_union(pieces[i + 1:]).buffer(0.4))
-        out.append(edge)
-    out = [o for o in out if not o.is_empty]
-    return unary_union(out).intersection(inside) if out else LineString()
-
-
-def body_edge(over, body):
-    """The line where the body's outline crosses a layer behind it, set just outside the outline so
-    that the body, painted after, does not hide half of it."""
-    return body.buffer(0.35).boundary.intersection(over.buffer(-0.9))
-
-
-def hands(f, weapon, body, body_lines):
-    """The hand that grips the weapon, painted again over it, with its outline where it lies over
-    the weapon: the silhouette's own edge, not the line it was cut from the arm along."""
-    hs = [f.hand_shapes[s] for s in f.grip.get("hand", "l") if f.hand_shapes.get(s) is not None]
-    if not hs:
-        return None, LineString()
-    h = unary_union(hs)
-    lines = unary_union([body_lines.intersection(h.buffer(0.3)),
-                         h.boundary.intersection(body.boundary.buffer(0.4)).intersection(weapon.buffer(-0.9))])
-    return h, lines
-
-
-# ---------------------------------------------------------------- one pose
 class Pose:
-    def __init__(self, cls, n, f):
-        self.cls, self.name, self.f = cls, f"{cls}-{n}", f
-        self.bare = f.bare()
-        self.body = self.bare.silhouette(False)
-        self.body_lines = self.bare.detail(False)
+    def __init__(self, f):
+        self.f = f
+        self.body = f.body
         self.layers = []
 
-    def add(self, z, name, svg, when=(), unless=(), fx=False, wrap_with=None):
+    def add(self, z, name, svg, shape=None, when=(), also=(), unless=(), fx=False):
         if svg:
-            self.layers.append(dict(z=z, name=name, svg=svg, when=list(when), unless=list(unless), fx=fx,
-                                    wrap=wrap_with))
+            layer = dict(z=z, name=name, svg=svg, when=list(when), also=list(also), unless=list(unless), fx=fx)
+            if shape is not None:
+                layer["shape"] = shape
+            self.layers.append(layer)
 
-    def back_layer(self, pieces, lines=(), accents=()):
-        if not pieces:
-            return ""
-        shape = unary_union(pieces)
-        return content(shape, unary_union([edges(pieces), body_edge(shape, self.body), *lines]), accents)
-
-    def front_layer(self, pieces, lines=(), accents=(), weapon=False):
-        if not pieces and not accents and not lines:
-            return ""
-        shape = unary_union(pieces) if pieces else Polygon()
-        drawn = unary_union([edges(pieces, self.body), *lines])
-        if weapon and pieces:
-            h, hand_lines = hands(self.f, shape, self.body, self.body_lines)
-            if h is not None:
-                return content(shape, drawn.difference(h.buffer(0.4)), accents) + fill_path(h) + lines_path(hand_lines)
-        return content(shape, drawn, accents)
+    def canvas(self, z, name, canvas, over="", **rule):
+        """A layer painted from a canvas, with {over}, plain SVG shapes, on top."""
+        if not blank(canvas):
+            outline = "" if rule.get("fx") else fill_path(shape_of(canvas), hole=2.0)
+            self.add(z, name, image(canvas) + over, shape=outline + over, **rule)
 
 
-def replaced_by(part):
-    """The items that take the place of the pose's own {part}."""
-    return [art for art, (slot, _) in items.ITEMS.items() if items.REPLACES.get(art, items.REPLACES.get(slot)) == part]
+def at_hand(behind):
+    """Where a weapon is painted, held before the body or {behind} it."""
+    return BACK["WEAPON"] if behind else FRONT["WEAPON"]
 
 
-def own_layers(p):
-    """The figure's own weapon, hidden when a bought one takes its place; bare-handed, the hands,
-    shown again over the body when the weapon's element is bought, to take the element."""
-    f = p.f
-    own = f.only("weapon").weapon
-    unless = replaced_by("weapon")
-    if own:
-        shape = unary_union(own)
-        p.add(FRONT["WEAPON"], "own-weapon", content(shape, LineString(), [], hole=1.0), unless=unless,
-              wrap_with="element-weapon")
-    else:
-        # Claws that burn, freeze or crackle.
-        bare_hands = unary_union([h for h in f.hand_shapes.values() if h is not None])
-        p.add(FRONT["WEAPON"], "own-hands", content(bare_hands, LineString(), [], hole=1.0),
-              when=["element-weapon"], unless=unless, wrap_with="element-weapon")
+def own_weapon(p):
+    held = p.f.weapon
+    if not held.is_empty:
+        # It reaches a hair into the body, or a thin line shows where the two only touch.
+        held = held.union(held.buffer(0.4).intersection(p.body))
+        p.add(at_hand(p.f.grip["z"] == "back"), "own-weapon", fill_path(held, hole=1.0), unless=list(weapons.ITEMS))
 
 
-def item_layers(p):
-    for art, (slot, how) in items.ITEMS.items():
-        a = items.draw(p.f, art, p.cls)
-        if a is None:
-            continue
-        on = a.accent_layer or ("front" if a.front else "back")
-        element = "element-weapon" if slot == "WEAPON" else None
-        fx = slot == "EFFECT"
-        p.add(BACK.get(slot, 18), f"{art}-back",
-              p.back_layer(a.back, a.lines if on == "back" else [], a.accents if on == "back" else []),
-              when=[art], wrap_with=element)
-        p.add(FRONT.get(art, FRONT[slot]), art,
-              p.front_layer(a.front, a.lines if on == "front" else [], a.accents if on == "front" else [],
-                            weapon=slot == "WEAPON"),
-              when=[art], fx=fx, wrap_with=element)
+def mended(p):
+    """What the figure's own weapon hides, painted once a bought one takes its place."""
+    if not p.f.mend.is_empty:
+        p.add(BODY, "mended", fill_path(p.f.mend), when=list(weapons.ITEMS))
 
 
-def pose_layers(cls, n, f):
-    p = Pose(cls, n, f)
-    p.add(0, "element", element_filter(cls), when=["element-weapon"], fx=True)
-    p.add(BODY, "body", content(p.body, p.body_lines, p.bare.accents, hole=1.0))
-    own_layers(p)
-    item_layers(p)
-    p.add(FRONT["EFFECT"], "drifting-sparks", sparks(cls, p.body, seed=n * 31 + len(cls)),
-          when=["drifting-sparks"], fx=True)
+def gripping_hand(f):
+    """The hand that holds the weapon, painted again over it."""
+    h = f.hands.get(f.grip["hand"], Polygon())
+    return fill_path(h) if not h.is_empty else ""
+
+
+def item(p, art):
+    slot = SLOT_OF[art]
+    w = SLOTS[slot][art](p.f)
+    front = FRONT.get(art, FRONT[slot])
+    fx = slot == "EFFECT"
+    p.canvas(BACK.get(slot, 18), f"{art}-back", w.back, when=[art], fx=fx)
+    p.canvas(COAT, f"{art}-coat", w.coat, when=[art], fx=fx)
+    p.canvas(front, art, w.front, gripping_hand(p.f) if slot == "WEAPON" else "", when=[art], fx=fx)
+    if w.svg:
+        p.add(front, art, w.svg, shape="", when=[art], fx=fx)
+
+
+def element_layers(p, arts=weapons.ITEMS):
+    """The weapon's element: flames along whichever weapon is in hand, or round a bare fist."""
+    def layers(w, z, **rule):
+        p.canvas(z - 0.5, ELEMENT, w.back, fx=True, **rule)
+        p.canvas(z + 0.5, ELEMENT, w.front, fx=True, **rule)
+    layers(element.element(p.f, None), at_hand(p.f.grip["z"] == "back"), when=[ELEMENT], unless=list(weapons.ITEMS))
+    for art in arts:
+        layers(element.element(p.f, art), at_hand(weapons.is_behind(p.f, art)), when=[art], also=[ELEMENT])
+
+
+def pose_layers(f, only=None):
+    """The layers of the figure {f}; {only} some items, to try them out."""
+    p = Pose(f)
+    p.add(BODY, "body", fill_path(p.body, hole=1.0))
+    mended(p)
+    own_weapon(p)
+    for art in SLOT_OF:
+        if only is None or art in only:
+            item(p, art)
+    if only is None or ELEMENT in only:
+        element_layers(p, [a for a in weapons.ITEMS if only is None or a in only])
     p.layers.sort(key=lambda layer: layer["z"])
     return [{k: v for k, v in layer.items() if k != "z"} for layer in p.layers]
 
@@ -200,105 +121,13 @@ def compose(layers, wear=(), effects=True):
     for layer in layers:
         if layer["when"] and not wear.intersection(layer["when"]):
             continue
-        if wear.intersection(layer["unless"]) or (layer["fx"] and not effects):
+        if not wear.issuperset(layer["also"]) or wear.intersection(layer["unless"]) or (layer["fx"] and not effects):
             continue
-        body = layer["svg"]
-        if effects and layer["wrap"] in wear:
-            body = f'<g filter="url(#element)">{body}</g>'
-        out.append(f'<g class="{layer["name"]}">{body}</g>')
+        out.append(f'<g class="{layer["name"]}">{layer["svg"] if effects else layer.get("shape", layer["svg"])}</g>')
     return wrap("".join(out))
 
 
-def write(out_dir, figures):
-    """Writes avatar/<pose>.json for every pose in {figures}: (class, n, figure)."""
-    out_dir.mkdir(parents=True, exist_ok=True)
-    result = {}
-    for cls, n, f in figures:
-        layers = pose_layers(cls, n, f)
-        (out_dir / f"{cls}-{n}.json").write_text(json.dumps({"layers": layers}, separators=(",", ":")) + "\n")
-        result[f"{cls}-{n}"] = layers
-    return result
-
-
-# ---------------------------------------------------------------- the Agora's pictures
-CONTEXT = "#2a2e3c"  # the dim body behind an item that needs one: a head under a hat
-
-
-def accent_shapes(accents):
-    return [c for kind, c, _ in accents if hasattr(c, "bounds")]
-
-
-def square(shapes, pad=0.1, least=26.0):
-    """A square viewBox round {shapes}, with a margin."""
-    minx, miny, maxx, maxy = unary_union([s for s in shapes if not s.is_empty]).bounds
-    side = max(maxx - minx, maxy - miny, least) * (1 + 2 * pad)
-    cx, cy = (minx + maxx) / 2, (miny + maxy) / 2
-    return f"{fmt(cx - side / 2)} {fmt(cy - side / 2)} {fmt(side)} {fmt(side)}"
-
-
-def bust(f):
-    """A plain head and shoulders, to show a hat or a mask on."""
-    hx, hy = f.j["head"]
-    rx, ry = f.b["head"]
-    head = ell((hx, hy), rx, ry, f.j["head_tilt"])
-    neck = box(hx - rx * 0.5, hy, hx + rx * 0.5, hy + ry * 2)
-    shoulders = outline([(hx - 3.0 * rx, hy + 3.6 * ry), (hx - 2.7 * rx, hy + 2.4 * ry), (hx - 0.9 * rx, hy + 1.75 * ry),
-                         (hx + 0.9 * rx, hy + 1.75 * ry), (hx + 2.7 * rx, hy + 2.4 * ry), (hx + 3.0 * rx, hy + 3.6 * ry)])
-    return unary_union([head, neck, shoulders])
-
-
-def picture(f, art):
-    """The item {art} on its own, as the Agora shows it."""
-    slot, how = items.ITEMS[art]
-    if art == "element-weapon":
-        g = f.keep(lambda i: True)
-        g.grip = dict(x=60, y=230, angle=-58, z="front", hand="l")
-        a = items.Art(g)
-        items.dark_iron_greatsword(a)
-        a.front = [unary_union(a.front).intersection(box(0, 60, 200, 300))]
-        body = content(unary_union(a.front), edges(a.front), [])
-        view = square(a.front, pad=0.18)
-        return wrap(element_filter("fighter") + f'<g filter="url(#element)">{body}</g>', view)
-    if art == "drifting-sparks":
-        rnd = random.Random(12)
-        dots = []
-        for _ in range(14):
-            x, y, r = rnd.uniform(10, 90), rnd.uniform(10, 90), rnd.uniform(1.2, 3.2)
-            dots.append(f'<circle cx="{fmt(x)}" cy="{fmt(y)}" r="{fmt(r * 2.4)}" fill="#ff9a3a" fill-opacity="0.18"/>'
-                        f'<circle cx="{fmt(x)}" cy="{fmt(y)}" r="{fmt(r)}" fill="#ffd27a"/>')
-        return wrap("".join(dots), "0 0 100 100")
-    g = f.keep(lambda i: True)
-    if slot == "WEAPON":
-        g.grip = dict(x=60, y=236, angle=-58, z="front", hand="l")
-    if slot == "ARMOUR":
-        # A plain, even trunk, not the figure's own coat.
-        g.torso_shape = None
-    a = items.draw(g, art, "fighter")
-    context = []
-    shapes = list(a.back) + list(a.front) + accent_shapes(a.accents)
-    if slot == "HEAD" or art in ("glowing-eyes", "deep-hood"):
-        context = [bust(f)]
-    elif art == "glowing-runes":
-        le, lw = f.j["le"], f.j["lw"]
-        focus = box(min(le[0], lw[0]) - 9, min(le[1], lw[1]) - 9, max(le[0], lw[0]) + 9, max(le[1], lw[1]) + 9)
-        # A plain forearm and fist, like the bust under a hat.
-        d = norm(v(le, lw))
-        context = [unary_union([tapered([le, lw], 8.5, 6.5), circ(add(lw, mul(d, 4)), 4.6)]).intersection(focus)]
-        a.accents = [x for x in a.accents if x[1].intersects(focus)]
-        shapes = [focus]
-    on = a.accent_layer or ("front" if a.front else "back")
-    out = "".join(fill_path(c, CONTEXT) for c in context)
-    if a.back:
-        out += content(unary_union(a.back), unary_union([edges(a.back), *(a.lines if on == "back" else [])]),
-                       a.accents if on == "back" else [])
-    under = unary_union(a.back) if a.back else None
-    front_shape = unary_union(a.front) if a.front else Polygon()
-    out += content(front_shape, unary_union([edges(a.front, under), *(a.lines if on == "front" else [])]),
-                   a.accents if on == "front" else [])
-    return wrap(out, square(shapes + context))
-
-
-def pictures(out_dir, f):
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for art in items.ITEMS:
-        (out_dir / f"{art}.svg").write_text(picture(f, art))
+def write(path, f):
+    layers = pose_layers(f)
+    path.write_text(json.dumps({"layers": layers}, separators=(",", ":")) + "\n")
+    return layers

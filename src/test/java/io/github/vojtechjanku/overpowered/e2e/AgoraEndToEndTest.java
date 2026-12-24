@@ -62,12 +62,12 @@ class AgoraEndToEndTest extends EndToEndTest {
         goTo(page, "Agora");
         page.locator("details.slot summary").first().click();
         Locator lantern = page.locator("details.slot li.item").filter(new Locator.FilterOptions().setHasText("A lantern on a long pole."));
-        assertThat(lantern.locator("img.item-art")).hasAttribute("src", "/img/items/lantern-pole.svg");
+        assertThat(lantern.locator("img.item-art")).hasAttribute("src", "/img/items/lantern-pole.webp");
         lantern.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Equip")).click();
         assertThat(lantern).hasAttribute("data-equipped", "true");
 
         goTo(page, "Aura Farm");
         assertThat(page.locator(".avatar .figure")).hasAttribute("src", "/avatar/fighter-1.svg?wear=lantern-pole");
-        assertThat(page.locator("#gear img.item-art")).hasAttribute("src", "/img/items/lantern-pole.svg");
+        assertThat(page.locator("#gear img.item-art")).hasAttribute("src", "/img/items/lantern-pole.webp");
     }
 }

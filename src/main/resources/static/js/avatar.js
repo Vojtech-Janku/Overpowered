@@ -44,7 +44,9 @@ export function avatarSrc(classCode, silhouette, equipped = [], effects = true) 
 
 /** An item's picture, as the Agora and the gear list show it; nothing for an item without one. */
 export function itemPicture(item) {
-  return item.art ? el("img", { className: "item-art", src: `/img/items/${item.art}.svg`, alt: "" }) : null;
+  return item.art
+    ? el("img", { className: "item-art", dataset: { slot: item.slot }, src: `/img/items/${item.art}.webp`, alt: "" })
+    : null;
 }
 
 /** A number for a class's silhouette, so each of the fifteen gets its own aura. */

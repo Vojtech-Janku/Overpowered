@@ -6,15 +6,17 @@ middle of each hand. "l" and "r" are the picture's left and right. {look} is whe
 {grip} is the hand a weapon is held in, the way the weapon points (degrees: 0 right, 90 down) and
 whether it is held in front of the body or behind it. A figure that holds its own weapon or
 instrument marks it with {weapon}, areas of the picture that are cut out of the silhouette as its
-own weapon (except where {keep} says), so that a bought weapon can take its place.
+own weapon (except where {keep} says), so that a bought weapon can take its place. {fist} draws the
+hand that holds it where the silhouette shows none, and {mend} what the figure's own weapon hides:
+both are only seen with a bought one.
 """
 import re
 from pathlib import Path
 
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from figure import Figure
+from figure import GROUND, Figure
 from geo import lerp
 
 SILHOUETTES = Path(__file__).resolve().parents[2] / "src/main/resources/static/img/silhouettes"
@@ -48,14 +50,18 @@ POSES = {
         grip=("l", 7, "back"),
         weapon=[Polygon([(2, 36), (31, 33), (47, 31), (85, 33), (119, 37), (160, 47), (198, 56), (198, 65), (160, 57),
                          (119, 48), (85, 46), (47, 48), (31, 46), (2, 45)])],
-        keep=[Point(38, 42).buffer(8), Polygon([(82, 0), (121, 0), (121, 50), (82, 50)])]),
+        keep=[Polygon([(82, 0), (121, 0), (121, 50), (82, 50)])],
+        fist=[(32.5, 50), (31.5, 45), (31.3, 40), (32, 36.5), (33.3, 34.6), (35, 35.4), (36.2, 34), (38, 34.9),
+              (39.3, 33.8), (41, 35), (42.3, 34.3), (44, 36), (45.2, 39), (44.8, 43), (43.5, 46), (43.5, 50)],
+        mend=[Polygon([(81.8, 35), (100, 35), (100, 54), (83, 54), (80, 51), (80.8, 44)]),
+              Polygon([(119, 32), (121, 37), (127, 43.5), (135, 49), (147, 54.5), (121, 52)])]),
     # A man, one foot on a rock, his sword planted beside him.
     "fighter-4": dict(
         head=(105, 44, 11, 13, 0), look=-1,
         ls=(45, 80), rs=(131, 86), le=(34, 114), re=(137, 112), lw=(40, 139), rw=(140, 135),
         lh=(62, 192), rh=(118, 190), la=(50, 285), ra=(156, 228), hands=dict(l=(40, 145), r=(140, 138)),
         grip=("l", 102.6, "front"),
-        weapon=[Polygon([(-2, 141), (37, 141), (38, 149.5), (53, 149.5), (53, 157), (41, 162), (17, 297), (-2, 297)])]),
+        weapon=[Polygon([(-2, 143), (29.5, 143), (31, 145.5), (35.5, 146.5), (40.5, 145), (53, 145), (53, 157), (41, 162), (17, 297), (-2, 297)])]),
     # A crouching lunge, claws out.
     "fighter-5": dict(
         head=(148, 152, 10, 12.5, 20), look=1,
@@ -100,7 +106,10 @@ POSES = {
         head=(124, 23, 10.5, 13, 0), look=0,
         ls=(94, 47), rs=(150, 47), le=(78, 78), re=(160, 80), lw=(67, 47), rw=(160, 100),
         lh=(100, 165), rh=(128, 165), la=(55, 283), ra=(125, 283), hands=dict(l=(62, 34), r=(160, 104)),
-        grip=("r", 95, "front")),
+        grip=("r", 95, "front"),
+        fist=[(155.5, 99), (158, 97.5), (162, 97.8), (164.5, 99), (165.8, 100.5), (165, 102), (166.3, 103.6),
+              (165.3, 105.2), (166, 107), (164.6, 108.4), (163.5, 110.4), (160, 111), (156.5, 110), (154.6, 106.5),
+              (154.5, 102)]),
     # A woman dancing on one foot, one arm flung up.
     "bard-2": dict(
         head=(121, 56, 10, 12.5, 0), look=0,
@@ -126,7 +135,9 @@ POSES = {
         lh=(85, 165), rh=(108, 165), la=(68, 256), ra=(92, 284), hands=dict(l=(35, 86), r=(187, 87)),
         grip=("l", -62, "front"),
         weapon=[Polygon([(32, 60), (50, 60), (49, 78), (40, 80), (35, 78)]),
-                Polygon([(8, 88), (31, 88), (36, 95), (41, 100), (40, 113), (8, 113)])]),
+                Polygon([(8, 82), (28, 82), (30, 88), (33.5, 90.5), (37.2, 93), (40.7, 96.5), (43, 101), (40, 113), (8, 113)])],
+        fist=[(42, 84), (39, 79.5), (36, 78.6), (33.5, 79.2), (31.3, 80), (30.4, 82), (29, 83), (29.3, 85),
+              (28.6, 86.7), (29.6, 88.4), (29.6, 90), (31.5, 91.5), (34.5, 92.3), (37, 92.5), (41, 91)]),
 }
 
 
@@ -150,29 +161,21 @@ def figure(name):
     j = {k: p[k] for k in ("ls", "rs", "le", "re", "lw", "rw", "lh", "rh", "la", "ra")}
     j["S"], j["P"] = lerp(j["ls"], j["rs"], 0.5), lerp(j["lh"], j["rh"], 0.5)
     j["head"], j["head_tilt"] = (hx, hy), tilt
-    f = Figure(j, (rx, ry), scale=ry / 13.0, look=p["look"])
-    shape = outline(name)
-    own = Polygon()
+    scale = ry / 13.0
+    shape = outline(name).intersection(box(-50, -50, 250, GROUND))
+    own, fist = Polygon(), Polygon(p.get("fist", ())).buffer(0.5).buffer(-1).buffer(0.5)
     if p.get("weapon"):
-        own = shape.intersection(unary_union(p["weapon"]))
-        if p.get("keep"):
-            own = own.difference(unary_union(p["keep"]))
-    f.body.append(shape.difference(own))
-    if not own.is_empty:
-        with f.part("weapon"):
-            f.weapon.append(own)
+        own = shape.intersection(unary_union(p["weapon"])).difference(unary_union([*p.get("keep", ()), fist]))
+        # Slivers of the weapon left along the cut go with it.
+        rest = shape.difference(own)
+        own = own.union(rest.difference(rest.buffer(-0.7).buffer(0.8)).intersection(own.buffer(1.5)))
     hand, angle, z = p["grip"]
+    hands = {side: shape.intersection(Point(c).buffer(7.5 * scale)) for side, c in p["hands"].items()}
+    if not fist.is_empty:
+        hands[hand] = shape.intersection(fist)
     gx, gy = p["hands"][hand]
-    f.grip = dict(x=gx, y=gy, angle=angle, z=z, hand=hand)
-    for side, c in p["hands"].items():
-        f.hand_shapes[side] = shape.intersection(Point(c).buffer(7.5 * f.scale))
-    # The trunk: the silhouette between the shoulders and the hips, rounded off, without an arm
-    # that only touches it.
-    ls, rs, lh, rh = j["ls"], j["rs"], j["lh"], j["rh"]
-    trunk = shape.intersection(Polygon([(ls[0] - 4, ls[1] - 4), (rs[0] + 4, rs[1] - 4), (rh[0] + 6, rh[1] + 4),
-                                        (lh[0] - 6, lh[1] + 4)]).buffer(0)).buffer(-3).buffer(3)
-    f.torso_shape = max(getattr(trunk, "geoms", [trunk]), key=lambda g: g.area)
-    return f
+    return Figure(name, j, (rx, ry), scale, p["look"], shape, own, unary_union(p.get("mend", ())),
+                  dict(x=gx, y=gy, angle=angle, z=z, hand=hand), hands)
 
 
 NAMES = list(POSES)
