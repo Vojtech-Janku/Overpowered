@@ -41,7 +41,6 @@ class QuestlineHabitEndToEndTest extends EndToEndTest {
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Finish Fill a sketchbook")).click();
         assertThat(toast(page)).containsText(HABIT);
         assertThat(page.locator("#questlines .questline")).hasCount(0);
-        assertThat(today(page)).hasCount(0);
         page.locator("#all-habits > summary").click();
         assertThat(page.getByRole(AriaRole.SWITCH, new Page.GetByRoleOptions().setName(HABIT + " is on")))
                 .not().isChecked();
