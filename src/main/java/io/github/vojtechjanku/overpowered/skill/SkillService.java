@@ -94,7 +94,7 @@ public class SkillService {
             // Another member may have landed the killing blow since the check above: then the
             // whole use rolls back, and the charge stays for the next boss.
             var hit = raids.hit(userId, guildId, null, skillUseId, damage, now).orElseThrow(SkillService::noBoss);
-            reward = new Reward(List.of(), hit.killingBlow() ? Rewards.KILLING_BLOW_AURA : 0, 0, hit.damage(),
+            reward = new Reward(List.of(), hit.killingBlow() ? Rewards.BOSS_DEFEATED_AURA : 0, 0, hit.damage(),
                     hit.killingBlow());
         }
         return new SkillResult(view(userId), reward);

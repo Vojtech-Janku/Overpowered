@@ -281,7 +281,7 @@ class ClassSkillIntegrationTest {
         long killingBlows = jdbc.sql("""
                         SELECT COUNT(*) FROM xp_event e
                         JOIN skill_use s ON s.id = e.skill_use_id
-                        WHERE e.user_id = :userId AND e.source = 'KILLING_BLOW' AND e.amount = 20
+                        WHERE e.user_id = :userId AND e.source = 'BOSS_DEFEATED' AND e.amount = 20
                         """)
                 .param("userId", fighter.id())
                 .query(Long.class)

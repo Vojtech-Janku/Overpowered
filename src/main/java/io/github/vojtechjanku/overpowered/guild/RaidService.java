@@ -163,24 +163,36 @@ public class RaidService {
         .update();
 
         if (killingBlow) {
-            payKillingBlow(userId, activityId, skillUseId, now);
+            payForDefeat(raidId, guildId, userId, activityId, skillUseId, now);
         }
         return Optional.of(new HitResult(dealt, killingBlow));
     }
 
     /**
-     * The aura for the killing blow, tied to the activity or the skill use that landed it. No ON
-     * CONFLICT, unlike the daily close: that one is rerun on purpose, while a killing blow happens
-     * once per raid (the atomic UPDATE and raid_one_killing_blow see to it). A duplicate here
-     * would be a bug, and it should fail loudly instead of being skipped.
+     * The Aura for a beaten boss: the same for every member of the guild who landed a hit on it,
+     * however hard they hit. The one with the killing blow gets no more, but their row also names
+     * the activity or the skill use that landed it, so its reward shows the Aura. Hits can't be
+     * missed: each one holds the raid's row until it is saved, and this one holds it now. No ON
+     * CONFLICT, unlike the daily close: that one is rerun on purpose, while a boss falls once (the
+     * atomic UPDATE and raid_one_killing_blow see to it). A duplicate here would be a bug, and it
+     * should fail loudly instead of being skipped.
      */
-    private void payKillingBlow(long userId, Long activityId, Long skillUseId, Instant now) {
+    private void payForDefeat(long raidId, long guildId, long killerId, Long activityId, Long skillUseId,
+                              Instant now) {
         jdbc.sql("""
-                INSERT INTO xp_event (user_id, stat, amount, source, activity_id, skill_use_id, created_at)
-                VALUES (:userId, 'AURA', :amount, 'KILLING_BLOW', :activityId, :skillUseId, :now)
+                INSERT INTO xp_event (user_id, stat, amount, source, raid_id, activity_id, skill_use_id, created_at)
+                SELECT m.user_id, 'AURA', :amount, 'BOSS_DEFEATED', :raidId,
+                       CASE WHEN m.user_id = :killerId THEN CAST(:activityId AS bigint) END,
+                       CASE WHEN m.user_id = :killerId THEN CAST(:skillUseId AS bigint) END,
+                       :now
+                FROM guild_member m
+                WHERE m.guild_id = :guildId
+                  AND EXISTS (SELECT 1 FROM raid_hit h WHERE h.raid_id = :raidId AND h.user_id = m.user_id)
                 """)
-                .param("userId", userId)
-                .param("amount", Rewards.KILLING_BLOW_AURA)
+                .param("raidId", raidId)
+                .param("guildId", guildId)
+                .param("killerId", killerId)
+                .param("amount", Rewards.BOSS_DEFEATED_AURA)
                 .param("activityId", activityId, Types.BIGINT)
                 .param("skillUseId", skillUseId, Types.BIGINT)
                 .param("now", now.atOffset(ZoneOffset.UTC))

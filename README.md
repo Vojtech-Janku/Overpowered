@@ -54,8 +54,8 @@ lasts 30 days, and with nightly backups.
   costs Aura. Everyone gets the same mission each day.
 - **Levels and Aura.** Each stat levels up on a growing curve. Aura can't be logged: it is earned
   by style (a perfect day, a habit's goal met for the week or month, today's mission, a
-  questline finished after its first day, a flex, kudos, a killing blow) and lost on a day with
-  nothing checked off or on a failed questline.
+  questline finished after its first day, a flex, kudos, a boss beaten together) and lost on a
+  day with nothing checked off or on a failed questline.
 - **Agora and Monastery.** From the third day, gold buys gear for the avatar in the Agora, the
   market. After a fall, a reflection in the Monastery wins some Aura back; skipping it wins nothing.
   Otherwise, the first breathing or wall-staring of the day there charges the class skill.
