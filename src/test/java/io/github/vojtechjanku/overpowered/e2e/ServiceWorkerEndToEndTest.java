@@ -27,14 +27,14 @@ class ServiceWorkerEndToEndTest extends EndToEndTest {
                 .isEqualTo(false);
     }
 
-    /** Version 6 of the shell (with the wagers), and the places' art kept once fetched. */
+    /** Version 7 of the shell (with the shared dragging), and the places' art kept once fetched. */
     @Test
-    void theShellIsVersionSixAndKeepsTheArt() {
+    void theShellIsVersionSevenAndKeepsTheArt() {
         Page page = newPlayerPage();
         page.navigate(url("/login.html"));
         page.waitForFunction("() => navigator.serviceWorker.controller !== null");
 
-        assertThat(page.evaluate("() => caches.keys()")).asInstanceOf(LIST).containsExactly("overpowered-shell-v6");
+        assertThat(page.evaluate("() => caches.keys()")).asInstanceOf(LIST).containsExactly("overpowered-shell-v7");
         assertThat(page.evaluate("async () => Boolean(await caches.match('/js/boss.js'))")).isEqualTo(true);
         assertThat(page.evaluate("async () => Boolean(await caches.match('/js/quest-drag.js'))")).isEqualTo(true);
 

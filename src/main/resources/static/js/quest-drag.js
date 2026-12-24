@@ -1,11 +1,6 @@
 // Dragging quest cards: into a questline, out of one, to sleep and awake again, and into an order.
-//
-// Pointer events, not the HTML drag-and-drop API: that one doesn't work under a finger. The card
-// itself is the handle, with nothing drawn on it: a mouse just drags it; a finger presses and
-// holds it for a moment first, because a finger that moves at once is scrolling the page. While
-// it is dragged the card stays where it was, dimmed; a copy follows the pointer and a slot shows where
-// it would land. Nothing in the list moves until the drop: a finger's pointer events belong to
-// the element it went down on, and moving that element mid-drag can end the drag.
+// How a card is picked up and carried is in drag.js; here is where a quest can go. A slot shows
+// where it would land.
 //
 // From the keyboard: focus the card, then arrow up and down, through the questlines, on to the
 // loose list and into the dormant quests.
@@ -16,13 +11,7 @@
 // A folded questline (data-folded="true") and the closed dormant quests show their head alone: a
 // card dropped on it goes in last, and the keyboard passes it by, as its cards can't be seen.
 
-/** Pixels the pointer travels before a press becomes a drag. */
-const THRESHOLD = 6;
-/** Milliseconds a finger rests on a card before the card comes loose. */
-const HOLD = 350;
-/** Close to the top or bottom edge of the window, the page scrolls under the drag. */
-const EDGE = 56;
-const SCROLL_STEP = 14;
+import { dragCards } from "/js/drag.js";
 
 /**
  * {@code panel} holds the questlines ({@code .questline > ul.rows}, the questline's id in its
@@ -38,8 +27,6 @@ const SCROLL_STEP = 14;
  * on it.
  */
 export function questDrag({ panel, loose, dormant, move, spots }) {
-  let drag = null;
-
   const dormantList = dormant.querySelector(":scope > ul.rows");
   const lists = () => [...panel.querySelectorAll(".questline:not([data-folded='true']) > ul.rows"), loose,
     ...(dormant.open && !dormant.hidden ? [dormantList] : [])];
@@ -55,103 +42,57 @@ export function questDrag({ panel, loose, dormant, move, spots }) {
   /** Where a card "before nothing" goes: the end, or on the loose list the end of the open ones. */
   const endOf = (list) => (list === loose ? list.querySelector(":scope > .row[data-status='DONE']") : null);
 
-  panel.addEventListener("pointerdown", (event) => {
-    if (drag || event.button !== 0) return;
-    const card = event.target.closest(".row[data-drag]");
-    if (!card) return;
+  /** Where the card in the air would land: a spot, or a target in a list, shown by the slot. */
+  let spot;
+  let target;
+  const slot = document.createElement("li");
+  slot.className = "drop-slot";
+
+  const isDragging = dragCards(panel, {
     // On a button, a press is the button's.
-    if (event.target.closest("button, a, input, select")) return;
-    drag = { card, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-      x: event.clientX, y: event.clientY, active: false, target: null, held: event.pointerType !== "mouse" };
-    if (drag.held) {
-      drag.hold = setTimeout(() => {
-        start();
-        place();
-        navigator.vibrate?.(10);
-      }, HOLD);
-    }
-    document.addEventListener("pointermove", onMove);
-    document.addEventListener("pointerup", onUp);
-    document.addEventListener("pointercancel", cancel);
-    document.addEventListener("keydown", onKey, true);
+    pick: (pressed) => (pressed.closest("button, a, input, select") ? null : pressed.closest(".row[data-drag]")),
+
+    start(card) {
+      spot = undefined;
+      target = null;
+      for (const { node, ready } of spots) node.hidden = !ready(card.dataset.status);
+      slot.style.height = `${card.getBoundingClientRect().height}px`;
+      panel.classList.add("dragging-quest");
+    },
+
+    over(card, under, y) {
+      spot = spots.find(({ node }) => node.contains(under));
+      for (const each of spots) each.node.classList.toggle("drop-target", each === spot);
+      aim(card, under, y);
+      return spot !== undefined;
+    },
+
+    end(card, dropped) {
+      // The card takes the slot's place at once, so it doesn't jump back while the move is saved.
+      if (dropped && target && slot.parentNode) slot.replaceWith(card);
+      slot.remove();
+      for (const { node } of spots) {
+        node.hidden = true;
+        node.classList.remove("drop-target");
+      }
+      panel.classList.remove("dragging-quest");
+      for (const marked of panel.querySelectorAll(".drop-target")) marked.classList.remove("drop-target");
+      if (dropped && spot) spot.drop(Number(card.dataset.id));
+      else if (dropped && target) move(Number(card.dataset.id), target.home, target.beforeId);
+    },
   });
-  // A long press would otherwise open the browser's menu in the middle of a drag.
-  panel.addEventListener("contextmenu", (event) => {
-    if (drag) event.preventDefault();
-  });
-  // Once a card is loose under a finger, the finger moves the card, not the page.
-  document.addEventListener("touchmove", (event) => {
-    if (drag?.active) event.preventDefault();
-  }, { passive: false });
 
-  function onMove(event) {
-    if (event.pointerId !== drag.pointerId) return;
-    drag.x = event.clientX;
-    drag.y = event.clientY;
-    if (!drag.active) {
-      if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < THRESHOLD) return;
-      // A finger that moves before the hold is over is scrolling.
-      if (drag.held) return end();
-      start();
-    }
-    event.preventDefault();
-    place();
-  }
-
-  function start() {
-    const { card } = drag;
-    const box = card.getBoundingClientRect();
-    drag.active = true;
-    for (const spot of spots) spot.node.hidden = !spot.ready(card.dataset.status);
-    drag.offsetX = drag.startX - box.left;
-    drag.offsetY = drag.startY - box.top;
-    drag.ghost = card.cloneNode(true);
-    drag.ghost.classList.add("drag-ghost");
-    drag.ghost.removeAttribute("data-drag");
-    drag.ghost.inert = true;
-    drag.ghost.style.width = `${box.width}px`;
-    drag.slot = document.createElement("li");
-    drag.slot.className = "drop-slot";
-    drag.slot.style.height = `${box.height}px`;
-    document.body.append(drag.ghost);
-    card.classList.add("dragging");
-    panel.classList.add("dragging-quest");
-    getSelection()?.removeAllRanges();
-    drag.frame = requestAnimationFrame(tick);
-  }
-
-  /** Scrolls while the pointer rests near an edge: the lists can be taller than a phone's screen. */
-  function tick() {
-    if (!drag?.active) return;
-    // The top bar stays on screen over the page: the top edge starts under it.
-    const bar = document.querySelector(".topbar");
-    const top = bar && getComputedStyle(bar).position !== "static" ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
-    // Resting on a spot is not asking for the page to scroll.
-    const by = drag.spot ? 0 : drag.y < top + EDGE ? -SCROLL_STEP : drag.y > innerHeight - EDGE ? SCROLL_STEP : 0;
-    if (by) {
-      scrollBy(0, by);
-      place();
-    }
-    drag.frame = requestAnimationFrame(tick);
-  }
-
-  /** Moves the copy under the pointer and the slot to where the card would land. */
-  function place() {
-    const { card, ghost, slot, x, y } = drag;
-    ghost.style.transform = `translate(${x - drag.offsetX}px, ${y - drag.offsetY}px)`;
-
+  /** Finds the list under the pointer and moves the slot to where the card would land in it. */
+  function aim(card, under, y) {
     // Over a questline or the dormant quests: into them. Anywhere else in the panel: the loose
     // list. Outside: nowhere.
-    const under = document.elementFromPoint(x, y);
-    drag.spot = spots.find((spot) => spot.node.contains(under));
-    for (const spot of spots) spot.node.classList.toggle("drop-target", spot === drag.spot);
     const inPanel = under !== null && panel.contains(under);
     const box = inPanel ? under.closest(".questline, .dormant") : null;
     const list = box ? box.querySelector(":scope > ul.rows") : inPanel ? loose : null;
     for (const marked of panel.querySelectorAll(".drop-target")) marked.classList.remove("drop-target");
     if (!list) {
       slot.remove();
-      drag.target = null;
+      target = null;
       return;
     }
     (box ?? loose).classList.add("drop-target");
@@ -169,64 +110,23 @@ export function questDrag({ panel, loose, dormant, move, spots }) {
     const same = list === card.parentNode && before === (own[own.indexOf(card) + 1] ?? null);
     if (same) {
       slot.remove();
-      drag.target = null;
+      target = null;
       return;
     }
     const at = before ?? endOf(list);
     if (slot.parentNode !== list || slot.nextElementSibling !== at) list.insertBefore(slot, at);
-    drag.target = { home: homeOf(list), beforeId: before ? Number(before.dataset.id) : null };
-  }
-
-  function onUp(event) {
-    if (event.pointerId !== drag.pointerId) return;
-    const { card, slot, target, active, spot } = drag;
-    // The card takes the slot's place at once, so it doesn't jump back while the move is saved.
-    if (active && target && slot.parentNode) slot.replaceWith(card);
-    end();
-    if (active && spot) spot.drop(Number(card.dataset.id));
-    else if (active && target) move(Number(card.dataset.id), target.home, target.beforeId);
-  }
-
-  function cancel() {
-    end();
-  }
-
-  function onKey(event) {
-    if (event.key !== "Escape" || !drag.active) return;
-    event.preventDefault();
-    end();
-  }
-
-  function end() {
-    document.removeEventListener("pointermove", onMove);
-    document.removeEventListener("pointerup", onUp);
-    document.removeEventListener("pointercancel", cancel);
-    document.removeEventListener("keydown", onKey, true);
-    clearTimeout(drag.hold);
-    if (drag.active) {
-      cancelAnimationFrame(drag.frame);
-      for (const { node } of spots) {
-        node.hidden = true;
-        node.classList.remove("drop-target");
-      }
-      drag.ghost.remove();
-      drag.slot.remove();
-      drag.card.classList.remove("dragging");
-      panel.classList.remove("dragging-quest");
-      for (const marked of panel.querySelectorAll(".drop-target")) marked.classList.remove("drop-target");
-    }
-    drag = null;
+    target = { home: homeOf(list), beforeId: before ? Number(before.dataset.id) : null };
   }
 
   // The keyboard's way: arrows on a focused card step it through its list, then into the next one.
   panel.addEventListener("keydown", async (event) => {
     const card = event.target;
-    if (!card.matches?.(".row[data-drag]") || drag) return;
-    const spot = !event.ctrlKey && !event.metaKey && !event.altKey
+    if (!card.matches?.(".row[data-drag]") || isDragging()) return;
+    const byKey = !event.ctrlKey && !event.metaKey && !event.altKey
       && spots.find(({ key, ready }) => key === event.key.toLowerCase() && ready(card.dataset.status));
-    if (spot) {
+    if (byKey) {
       event.preventDefault();
-      spot.drop(Number(card.dataset.id));
+      byKey.drop(Number(card.dataset.id));
       return;
     }
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;

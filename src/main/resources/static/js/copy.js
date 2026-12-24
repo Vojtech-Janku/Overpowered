@@ -182,7 +182,19 @@ export const copy = {
     newQuestline: "Start a questline",
     questlineCaption: "New questline",
     addQuestline: "Add questline",
-    emptyQuestline: "No quests in it yet. Drag one here.",
+    emptyQuestline: "Nothing in it yet. Drag a quest or a habit here.",
+    // A habit in a questline lasts as long as the questline does.
+    timesDone: (n) => (n === 0 ? "Not done yet" : n === 1 ? "Done once" : `Done ${n} times`),
+    habitOff: "Switched off",
+    takeOut: "Take out",
+    takeOutLabel: (title) => `Take ${title} out of the questline`,
+    habitJoined: "In the questline. The habit switches off when the questline ends.",
+    habitTakenOut: "Out of the questline. The habit goes on as before.",
+    withHabitsEnded: (paid, titles) => `${paid.replace(/\.$/, "")}. Switched off with it: ${titles.join(", ")}.`,
+    moveHabitErrors: {
+      400: "At most 10 habits can be on at once.",
+      409: "That questline is over.",
+    },
     finishQuestline: "Finish",
     finishLabel: (title) => `Finish ${title}`,
     finishedSameDay: "Finished. A questline started today pays no Aura.",
@@ -201,8 +213,9 @@ export const copy = {
     didntLabel: (title) => `I didn't make it: ${title}`,
     tickFirst: "Tick its quests first.",
     dropQuestlineLabel: (title) => `Drop questline ${title}`,
-    dropQuestlineConfirm: (title) =>
-      `Drop "${title}"? Its open quests go back to your quest list, and what it earned stays yours.`,
+    dropQuestlineConfirm: (title, hasHabits) =>
+      `Drop "${title}"? Its open quests go back to your quest list, and what it earned stays yours.${
+        hasHabits ? " Its habits go on without it." : ""}`,
     questlineErrors: {
       400: "At most 5 questlines can be open at once.",
       409: "That questline has changed. Here it is as it is now.",
