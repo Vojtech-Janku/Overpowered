@@ -574,9 +574,10 @@ public class HabitService {
     @Transactional(readOnly = true)
     public List<TodayHabit> todayInstances(Long userId) {
         LocalDate today = users.findById(userId).orElseThrow().today(clock);
-        // A deleted habit's day that was done stays in the records, but not on the list.
+        // A deleted habit's day that was done stays in the records, but not on the list. The same for
+        // one switched off after it was done, by the player or with its questline.
         return jdbc.sql(VIEW + "WHERE i.user_id = :userId AND i.period_start = :today AND h.deleted_at IS NULL "
-                        + "ORDER BY h.title")
+                        + "AND (h.active OR i.status <> 'DONE') ORDER BY h.title")
                 .param("userId", userId)
                 .param("today", today)
                 .query(HabitService::toTodayHabit)

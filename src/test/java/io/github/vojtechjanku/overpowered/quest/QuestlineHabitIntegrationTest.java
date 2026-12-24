@@ -110,6 +110,23 @@ class QuestlineHabitIntegrationTest {
         assertThat(todaysHabits(player)).containsExactly("Run 5 km");
     }
 
+    /** Done today already, it still leaves today's list with its questline; the day keeps counting it. */
+    @Test
+    void aHabitDoneTodayLeavesTheListWhenItsQuestlineIsFinished() throws Exception {
+        var player = player();
+        long race = questline(player, "Run the race", MONDAY.plusDays(7));
+        long run = habit(player, "Run 5 km");
+        join(player, run, race);
+        on(player, MONDAY.plusDays(1));
+        tick(player, run).andExpect(status().isOk());
+        assertThat(todaysHabits(player)).containsExactly("Run 5 km");
+
+        finish(player, race).andExpect(status().isOk());
+        assertThat(todaysHabits(player)).isEmpty();
+        on(player, MONDAY.plusDays(2));
+        assertThat(aura(player, "PERFECT_DAY")).isEqualTo(10);
+    }
+
     /** The deadline is the habit's last day, also while the questline waits for its answer. */
     @Test
     void theDeadlineIsTheHabitsLastDay() throws Exception {
