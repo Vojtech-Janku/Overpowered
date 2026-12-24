@@ -333,7 +333,7 @@ button.pick:hover { border-color: var(--accent); }
 
 .place { max-width: 1120px; margin: 0 auto; padding: 0 16px 96px; }
 
-.place-head { padding: 44px 0 22px; }
+.place-head { position: relative; padding: 44px 0 22px; }
 .place-head h1 {
   margin: 0;
   font-family: var(--serif);
@@ -355,6 +355,7 @@ button.pick:hover { border-color: var(--accent); }
 
 /* On phones the columns melt into one list; `order` puts the panels in phone order. */
 @media (max-width: 899px) {
+  [data-order="0"] { order: 0; }
   [data-order="1"] { order: 1; }
   [data-order="2"] { order: 2; }
   [data-order="3"] { order: 3; }
@@ -717,14 +718,28 @@ button.task:hover .check { border-color: var(--accent); }
 .drag-ghost:not(.row) { border-radius: 10px; }
 .drag-ghost > .task { border-color: var(--accent); }
 
-/* ---- Dormant quests: folded under the quests, their count beside the name ---- */
+/* ---- Dormant quests: a panel of their own, opened by the small moon by the page's title ---- */
 
-details.dormant { margin-top: 16px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
-details.dormant.drop-target { border-color: var(--accent); }
-details.dormant > summary .count { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-details.dormant > summary::after { margin-left: auto; }
-details.dormant > .hint { margin: 8px 0; color: var(--muted); font-size: 0.8rem; }
-details.dormant .row strong { color: var(--muted); }
+.dormant > .hint { margin: 0 0 12px; }
+.dormant .row strong { color: var(--muted); }
+/* At the right end of the title, over the art: dim until it is wanted. */
+.moon-toggle {
+  position: absolute;
+  right: 0;
+  bottom: 22px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  background: rgba(10, 9, 14, 0.55);
+  border-color: var(--line);
+  border-radius: 50%;
+}
+.moon-toggle[hidden] { display: none; }
+.moon-toggle svg { width: 20px; height: 20px; fill: var(--muted); }
+.moon-toggle:is(:hover, [aria-expanded="true"]) { border-color: #a9c4ee; filter: none; }
+.moon-toggle:is(:hover, [aria-expanded="true"]) svg { fill: #a9c4ee; }
 
 /* ---- What a quest is dropped on, the wager's prompt and its folded panel (wagers.js) ---- */
 
@@ -1442,17 +1457,17 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
 .gear .slot { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
 
 /* Picked once on the first visit; afterwards it folds away behind "Change silhouette". The class
-   change and the Dungeon's dormant quests fold the same way. */
-:is(details.silhouette-picker, details.class-change, details.dormant) > summary {
+   change folds the same way. */
+:is(details.silhouette-picker, details.class-change) > summary {
   display: flex;
   align-items: center;
   gap: 10px;
   list-style: none;
   cursor: pointer;
 }
-:is(details.silhouette-picker, details.class-change, details.dormant) > summary::-webkit-details-marker { display: none; }
-:is(details.silhouette-picker, details.class-change, details.dormant) > summary h3 { margin: 0; }
-:is(details.silhouette-picker, details.class-change, details.dormant) > summary::after {
+:is(details.silhouette-picker, details.class-change) > summary::-webkit-details-marker { display: none; }
+:is(details.silhouette-picker, details.class-change) > summary h3 { margin: 0; }
+:is(details.silhouette-picker, details.class-change) > summary::after {
   content: "";
   flex: none;
   width: 7px;
@@ -1462,7 +1477,7 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
   transform: rotate(45deg) translate(-2px, -2px);
   transition: transform 0.15s;
 }
-:is(details.silhouette-picker, details.class-change, details.dormant)[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+:is(details.silhouette-picker, details.class-change)[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
 details.silhouette-picker { margin-top: 16px; }
 details.class-change { margin-top: 16px; }
 details.class-change[open] > summary { margin-bottom: 8px; }

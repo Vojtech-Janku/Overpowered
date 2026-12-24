@@ -18,6 +18,11 @@
     <div class="place-head">
       <h1 data-copy="title"></h1>
       <p data-copy="subtitle"></p>
+      <!-- Opens the quests put off for some other day. In sight only while there are any. -->
+      <button type="button" class="ghost moon-toggle" id="dormant-toggle" aria-expanded="false"
+              aria-controls="dormant" hidden>
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M29 5a19 19 0 1 0 14.5 25.5A16 16 0 0 1 29 5Z"/></svg>
+      </button>
     </div>
     <p data-message hidden></p>
     <!-- Two columns from 900px; on a phone one list in data-order. -->
@@ -41,6 +46,12 @@
         </details>
       </div>
       <div class="col">
+        <!-- Apart from the quests, and only when asked for: the moon by the title opens it. -->
+        <section class="panel dormant" id="dormant" data-order="0" aria-labelledby="dormant-title" hidden>
+          <h2 id="dormant-title" data-copy="dormant"></h2>
+          <p class="hint" data-copy="dormantHint"></p>
+          <ul class="rows"></ul>
+        </section>
         <section class="panel" data-order="3" aria-labelledby="quests-title">
           <h2 id="quests-title" data-copy="quests"></h2>
           <ul class="questlines" id="questlines"></ul>
@@ -49,12 +60,6 @@
             <div id="quest-form"></div>
             <div id="questline-form"></div>
           </div>
-          <!-- In sight only while something is asleep in it. -->
-          <details class="dormant" id="dormant" hidden>
-            <summary><h3 data-copy="dormant"></h3><span class="count"></span></summary>
-            <p class="hint" data-copy="dormantHint"></p>
-            <ul class="rows"></ul>
-          </details>
         </section>
         <section class="panel raid" data-order="4" aria-labelledby="raid-title">
           <h2 id="raid-title" data-copy="raid"></h2>
@@ -258,8 +263,17 @@
 
     // ---- Quests and questlines ----
 
-    /** The folded section with the dormant quests: put off for some other day. */
+    // The dormant quests, put off for some other day: closed until the moon by the title opens
+    // them, and closed again on the next visit. Who comes to do today's quests doesn't see them.
     const dormant = document.getElementById("dormant");
+    const dormantToggle = document.getElementById("dormant-toggle");
+    dormantToggle.ariaLabel = dormantToggle.title = t.dormantToggle;
+    dormantToggle.addEventListener("click", () => showDormant(dormant.hidden));
+
+    function showDormant(shown) {
+      dormant.hidden = !shown;
+      dormantToggle.ariaExpanded = String(shown);
+    }
 
     /** The open quests on the screen by id, in a questline or not. */
     const openQuests = new Map();
@@ -280,10 +294,9 @@
       if (!lines.length && !quests.some((quest) => quest.status === "OPEN")) {
         list.prepend(el("li", { className: "empty" }, t.noQuests));
       }
-      dormant.hidden = sleeping.length === 0;
-      // Folded again once it is empty: the next quest put to sleep goes out of sight.
-      if (dormant.hidden) dormant.open = false;
-      dormant.querySelector(".count").textContent = sleeping.length;
+      dormantToggle.hidden = sleeping.length === 0;
+      // Closed again once it is empty: the next quest put to sleep goes out of sight.
+      if (dormantToggle.hidden) showDormant(false);
       dormant.querySelector(".rows").replaceChildren(...sleeping.map(questRow));
     }
 
@@ -483,25 +496,36 @@
 
     /**
      * Saves a card's drop: into { questlineId } (null is the loose list) or { dormant: true },
-     * just before another quest (null is last). The lists are drawn again either way: after an error, as they really are.
-     * The panel is aria-busy until then: the card already sits where it was dropped, but the rest
-     * of what is on screen (a questline's Finish, its drop question) is from before the move.
+     * just before another quest (null is last). The lists are drawn again either way: after an
+     * error, as they really are. Their panels are aria-busy until then: the card already sits where
+     * it was dropped, but the rest of what is on screen (a questline's Finish, its drop question)
+     * is from before the move. {@code said} is the toast once it is saved.
      */
-    async function moveQuest(questId, to, beforeQuestId = null) {
+    async function moveQuest(questId, to, beforeQuestId = null, said = null) {
       const goesToSleep = to.dormant && openQuests.get(questId);
-      questPanel.setAttribute("aria-busy", "true");
+      for (const panel of [questPanel, dormant]) panel.setAttribute("aria-busy", "true");
       try {
         await api.patch(`/api/me/quests/${questId}`, { ...to, beforeQuestId });
-        // It leaves the list for a folded section, maybe out of the screen: say where it went.
+        // It is out of sight now: say where it went.
         if (goesToSleep) toast(t.fellAsleep(goesToSleep.title));
+        else if (said) toast(said);
       } catch (error) {
         toast(messageFor(error, t.moveErrors), "error");
       }
       try {
         await loadQuests();
       } finally {
-        questPanel.removeAttribute("aria-busy");
+        for (const panel of [questPanel, dormant]) panel.removeAttribute("aria-busy");
       }
+    }
+
+    /**
+     * Wakes a dormant quest without dragging it: last on the loose list, which may be out of the
+     * screen, so the toast says so. The focus goes with it, the page stays where it is.
+     */
+    async function wake(questId, title) {
+      await moveQuest(questId, { questlineId: null }, null, t.wokeUp(title));
+      document.querySelector(`#quests .row[data-id="${questId}"]`)?.focus({ preventScroll: true });
     }
 
     const questPanel = document.getElementById("quests").closest(".panel");
@@ -511,6 +535,7 @@
     const wagers = wagerPrompt({ reloadQuests: loadQuests });
 
     questDrag({
+      root: document.querySelector(".columns"),
       panel: questPanel,
       loose: document.getElementById("quests"),
       dormant,
@@ -558,18 +583,18 @@
       move: moveHabit,
     });
 
-    // The moon is hidden for a card already asleep, but its key wakes it: last on the loose list.
+    // The moon to drop on is hidden for a card already asleep, but its key wakes it.
     dormant.addEventListener("keydown", (event) => {
       const card = event.target.closest(".row[data-drag]");
       if (event.key.toLowerCase() !== "d" || event.target !== card || event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
-      moveQuest(Number(card.dataset.id), { questlineId: null });
+      wake(Number(card.dataset.id), card.querySelector("strong").textContent);
     });
 
     /**
      * A quest is a card. An open one is dragged into a questline, out of one, to sleep, or up and
-     * down its list (quest-drag.js). A dormant one is dragged back out; until then it can only be
-     * dropped for good. A done one stays where it was done.
+     * down its list (quest-drag.js). A dormant one is dragged back or woken by its button; until
+     * then it can only be dropped for good. A done one stays where it was done.
      */
     function questRow(quest) {
       const main = el("span", { className: "main" },
@@ -584,6 +609,12 @@
               ariaLabel: t.questDoneLabel(quest.title),
               onclick: (event) => complete(event.currentTarget, `/api/me/quests/${quest.id}/complete`, loadQuests),
             }, t.questDone),
+            quest.status === "DORMANT" && el("button", {
+              type: "button",
+              className: "small ghost",
+              ariaLabel: t.wakeLabel(quest.title),
+              onclick: () => wake(quest.id, quest.title),
+            }, t.wake),
             el("button", {
               type: "button",
               className: "small ghost icon",
