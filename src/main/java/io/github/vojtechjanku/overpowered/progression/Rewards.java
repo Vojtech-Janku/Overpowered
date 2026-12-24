@@ -100,8 +100,8 @@ public final class Rewards {
     public static final int HABIT_GOAL_AURA = 10;
     /** Aura for a day on which no habit was done: a fall. */
     public static final int MISSED_DAY_AURA = -5;
-    /** Aura for the hit that brings the guild's boss to 0 HP. */
-    public static final int KILLING_BLOW_AURA = 20;
+    /** Aura for a beaten boss, the same for every guildmate who landed a hit on it. */
+    public static final int BOSS_DEFEATED_AURA = 20;
 
     /** Aura of a flex, for the first PAID_FLEXES_PER_DAY flexes of the player's day. */
     public static final int FLEX_AURA = 2;

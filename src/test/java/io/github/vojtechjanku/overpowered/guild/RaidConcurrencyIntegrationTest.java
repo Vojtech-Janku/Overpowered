@@ -126,10 +126,53 @@ public class RaidConcurrencyIntegrationTest {
 
             assertThat(jdbc.sql("""
                 SELECT COUNT(*) FROM xp_event xpe JOIN guild_member gm ON xpe.user_id = gm.user_id
-                WHERE gm.guild_id = :guildId AND xpe.source = 'KILLING_BLOW'
+                WHERE gm.guild_id = :guildId AND xpe.source = 'BOSS_DEFEATED'
                 """)
-                .param("guildId", guildId).query(Integer.class).single()).isEqualTo(1);
+                .param("guildId", guildId).query(Integer.class).single()).isEqualTo(7);
         }
+    }
+
+    /**
+     * The killing blow pays guildmates who are in the middle of a hit of their own: they hold
+     * their own row's lock and wait for the boss, which the killer holds. Nobody may end up
+     * waiting in a circle, and everyone is paid exactly once.
+     */
+    @RepeatedTest(3)
+    void aBeatenBossPaysGuildmatesWhoAreHittingAtThatMoment() throws Exception {
+        var players = preparePlayers();
+        var guildId = prepareGuild(players);
+        jdbc.sql("UPDATE raid SET max_hp = 550, hp_remaining = 550 WHERE guild_id = :guildId")
+                .param("guildId", guildId).update();
+        // Everyone has hit once: 8 x 50. Then all eight go for the last 150 HP at once.
+        var first = prepareQuests(players);
+        for (int i = 0; i < players.size(); i++) {
+            complete(players.get(i), first.get(i)).andExpect(status().isOk());
+        }
+        var second = prepareQuests(players);
+
+        try (var pool = Executors.newFixedThreadPool(players.size())) {
+            var start = new CountDownLatch(1);
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (int i = 0; i < players.size(); i++) {
+                var player = players.get(i);
+                long questId = second.get(i);
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return complete(player, questId).andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+            for (var f : futures) assertThat(f.get()).isEqualTo(200);
+        }
+
+        assertThat(hitCount(guildId)).isEqualTo(11);
+        List<Integer> paid = jdbc.sql("""
+                SELECT COALESCE((SELECT SUM(e.amount) FROM xp_event e
+                                 WHERE e.user_id = m.user_id AND e.stat = 'AURA'), 0)
+                FROM guild_member m WHERE m.guild_id = :guildId
+                """)
+                .param("guildId", guildId).query(Integer.class).list();
+        assertThat(paid).hasSize(8).containsOnly(20);
     }
 
     ////------------- Helpers

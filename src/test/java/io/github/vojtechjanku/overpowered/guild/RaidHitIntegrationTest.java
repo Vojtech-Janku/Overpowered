@@ -236,7 +236,43 @@ class RaidHitIntegrationTest {
         assertThat(hitCount(guildId)).isEqualTo(1);
     }
 
+    // --- A beaten boss ------------------------------------------------------------------------
+
+    @Test
+    void aBeatenBossPaysTheSameToEveryGuildmateWhoHitIt() throws Exception {
+        var alice = players.register("FIGHTER");
+        var bob = players.register("FIGHTER");
+        var idle = players.register("FIGHTER");
+        var left = players.register("FIGHTER");
+        long guildId = players.newGuild(alice, bob, idle, left);
+        maxHp(alice, guildId);
+
+        players.doQuest(alice, "EASY", "[\"STR\"]").andExpect(jsonPath("$.reward.aura").value(0));
+        players.doQuest(left, "HARD", "[\"STR\"]");
+        mvc.perform(post("/api/guilds/leave").session(left.session()).with(csrf())).andExpect(status().isNoContent());
+        jdbc.sql("UPDATE raid SET hp_remaining = 50 WHERE guild_id = :guildId").param("guildId", guildId).update();
+
+        // Bob's hit is the bigger one and the last one; it earns him no more than Alice's.
+        players.doQuest(bob, "HARD", "[\"STR\"]")
+                .andExpect(jsonPath("$.reward.killingBlow").value(true))
+                .andExpect(jsonPath("$.reward.aura").value(20));
+        // The boss is down: nothing more lands, and nothing more is paid.
+        players.doQuest(alice, "HARD", "[\"STR\"]").andExpect(jsonPath("$.reward.aura").value(0));
+
+        assertThat(aura(alice)).isEqualTo(20);
+        assertThat(aura(bob)).isEqualTo(20);
+        assertThat(aura(idle)).isZero();
+        assertThat(aura(left)).isZero();
+    }
+
     // --- Helpers ------------------------------------------------------------------------------
+
+    private int aura(Player player) {
+        return jdbc.sql("SELECT COALESCE(SUM(amount), 0) FROM xp_event WHERE user_id = :userId AND stat = 'AURA'")
+                .param("userId", player.id())
+                .query(Integer.class)
+                .single();
+    }
 
     /** Creates this week's raid through the API and returns its max HP, whichever boss it is. */
     private int maxHp(Player member, long guildId) throws Exception {
