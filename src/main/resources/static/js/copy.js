@@ -175,6 +175,10 @@ export const copy = {
     questErrors: {
       400: "At most 30 quests can be open at once.",
     },
+    // Quests put off for some other day: dragged onto the moon, waiting folded under the quests.
+    dormant: "Dormant",
+    dormantHint: "Quests for some other day. Drag one out to wake it.",
+    fellAsleep: (title) => `"${title}" is dormant now.`,
     newQuestline: "Start a questline",
     questlineCaption: "New questline",
     addQuestline: "Add questline",
@@ -202,6 +206,11 @@ export const copy = {
     questlineErrors: {
       400: "At most 5 questlines can be open at once.",
       409: "That questline has changed. Here it is as it is now.",
+    },
+    // A drop that couldn't be saved: only waking a dormant quest can run into the limit.
+    moveErrors: {
+      400: "At most 30 quests can be open at once. This one stays dormant.",
+      409: "That quest or its questline has changed. Here it is as it is now.",
     },
     wager: "Wager",
     raid: "Boss of the week",

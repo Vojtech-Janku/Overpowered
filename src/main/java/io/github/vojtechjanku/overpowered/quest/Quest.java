@@ -42,7 +42,10 @@ public class Quest {
     @Column
     private Difficulty difficulty;
 
-    /** OPEN, DONE, or WAGERED while it stands as a wager before the guild and once it is won there. */
+    /**
+     * OPEN, DONE, DORMANT while the player has put it off, or WAGERED while it stands as a wager
+     * before the guild and once it is won there.
+     */
     @Column
     private String status;
 
@@ -98,9 +101,17 @@ public class Quest {
         this.position = position;
     }
 
-    /** Into a questline, or back to the loose list with null, at this position. */
+    /** Into a questline, or to the loose list with null, at this position. A dormant one wakes up. */
     public void moveTo(Long questlineId, int position) {
+        this.status = "OPEN";
         this.questlineId = questlineId;
+        this.position = position;
+    }
+
+    /** Put off for some other day: off the lists and out of its questline, at this position among the dormant. */
+    void sleep(int position) {
+        this.status = "DORMANT";
+        this.questlineId = null;
         this.position = position;
     }
 
@@ -114,6 +125,10 @@ public class Quest {
 
     public boolean isOpen() {
         return status.equals("OPEN");
+    }
+
+    boolean isDormant() {
+        return status.equals("DORMANT");
     }
 
     boolean isWagered() {

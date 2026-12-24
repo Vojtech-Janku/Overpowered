@@ -675,7 +675,7 @@ button.task:hover .check { border-color: var(--accent); }
 
 /* ---- Quest cards: dragged into a questline, out of one, and into an order (quest-drag.js) ---- */
 
-#quests .row > .main, .questline .row > .main { flex: 1 1 auto; }
+#quests .row > .main, .questline .row > .main, .dormant .row > .main { flex: 1 1 auto; }
 .row[data-drag] { cursor: grab; user-select: none; -webkit-user-select: none; }
 .row[data-drag] { -webkit-touch-callout: none; }
 .row[data-drag]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -703,42 +703,61 @@ button.task:hover .check { border-color: var(--accent); }
 .drop-slot { list-style: none; border: 1px dashed var(--accent); border-radius: 10px; background: rgba(233, 169, 72, 0.08); }
 .questline.drop-target { border-color: var(--accent); }
 
-/* ---- Wagers: the coin a quest is dropped on, the prompt, and the folded panel (wagers.js) ---- */
+/* ---- Dormant quests: folded under the quests, their count beside the name ---- */
 
-/* At the content's right edge, by the thumb, over the dragged card; on a phone above the boss's bar. */
-.wager-coin {
+details.dormant { margin-top: 16px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+details.dormant.drop-target { border-color: var(--accent); }
+details.dormant > summary .count { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+details.dormant > summary::after { margin-left: auto; }
+details.dormant > .hint { margin: 8px 0; color: var(--muted); font-size: 0.8rem; }
+details.dormant .row strong { color: var(--muted); }
+
+/* ---- What a quest is dropped on, the wager's prompt and its folded panel (wagers.js) ---- */
+
+/* The coin and the moon, in sight during a drag. At the content's right edge, by the thumb, over
+   the dragged card; on a phone above the boss's bar. */
+.drop-spots {
   position: fixed;
   right: max(20px, calc((100vw - 1120px) / 2 + 16px));
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   z-index: 60;
+  display: flex;
+  gap: 14px;
+}
+.drop-spot {
   display: grid;
   justify-items: center;
   gap: 2px;
-  padding: 10px 14px 8px;
-  color: var(--gold);
+  min-width: 96px;
+  padding: 10px 10px 8px;
+  color: var(--spot);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   background: rgba(10, 9, 14, 0.9);
-  border: 1px dashed var(--gold);
+  border: 1px dashed var(--spot);
   border-radius: 16px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   transition: transform 0.12s, box-shadow 0.12s;
 }
-.wager-coin[hidden] { display: none; }
-.wager-coin svg { width: 52px; height: 52px; }
+.drop-spot[hidden] { display: none; }
+.drop-spot svg { width: 52px; height: 52px; }
+.drop-spot.drop-target {
+  transform: scale(1.14);
+  border-style: solid;
+  box-shadow: 0 0 26px color-mix(in srgb, var(--spot) 60%, transparent);
+}
+.wager-coin { --spot: var(--gold); }
 .wager-coin .edge { fill: #8a6114; }
 .wager-coin .face { fill: var(--gold); }
 .wager-coin .rim { fill: none; stroke: #a87920; stroke-width: 1.5; }
 .wager-coin .mark { fill: #a87920; }
-.wager-coin.drop-target {
-  transform: scale(1.14);
-  border-style: solid;
-  box-shadow: 0 0 26px rgba(242, 193, 78, 0.6);
-}
+.dormant-moon { --spot: #a9c4ee; }
+.dormant-moon .face { fill: var(--spot); }
+.dormant-moon .mark { fill: none; stroke: var(--spot); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 899px) {
-  body:has(.boss-bar:not([hidden])) .wager-coin { bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.boss-bar:not([hidden])) .drop-spots { bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Something new in the folded panel: a small still dot by its name. */
@@ -1409,17 +1428,17 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
 .gear .slot { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
 
 /* Picked once on the first visit; afterwards it folds away behind "Change silhouette". The class
-   change folds the same way. */
-:is(details.silhouette-picker, details.class-change) > summary {
+   change and the Dungeon's dormant quests fold the same way. */
+:is(details.silhouette-picker, details.class-change, details.dormant) > summary {
   display: flex;
   align-items: center;
   gap: 10px;
   list-style: none;
   cursor: pointer;
 }
-:is(details.silhouette-picker, details.class-change) > summary::-webkit-details-marker { display: none; }
-:is(details.silhouette-picker, details.class-change) > summary h3 { margin: 0; }
-:is(details.silhouette-picker, details.class-change) > summary::after {
+:is(details.silhouette-picker, details.class-change, details.dormant) > summary::-webkit-details-marker { display: none; }
+:is(details.silhouette-picker, details.class-change, details.dormant) > summary h3 { margin: 0; }
+:is(details.silhouette-picker, details.class-change, details.dormant) > summary::after {
   content: "";
   flex: none;
   width: 7px;
@@ -1429,7 +1448,7 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
   transform: rotate(45deg) translate(-2px, -2px);
   transition: transform 0.15s;
 }
-:is(details.silhouette-picker, details.class-change)[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+:is(details.silhouette-picker, details.class-change, details.dormant)[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
 details.silhouette-picker { margin-top: 16px; }
 details.class-change { margin-top: 16px; }
 details.class-change[open] > summary { margin-bottom: 8px; }

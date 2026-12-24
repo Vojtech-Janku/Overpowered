@@ -49,6 +49,12 @@
             <div id="quest-form"></div>
             <div id="questline-form"></div>
           </div>
+          <!-- In sight only while something is asleep in it. -->
+          <details class="dormant" id="dormant" hidden>
+            <summary><h3 data-copy="dormant"></h3><span class="count"></span></summary>
+            <p class="hint" data-copy="dormantHint"></p>
+            <ul class="rows"></ul>
+          </details>
         </section>
         <section class="panel raid" data-order="4" aria-labelledby="raid-title">
           <h2 id="raid-title" data-copy="raid"></h2>
@@ -57,15 +63,25 @@
       </div>
     </div>
   </main>
-  <!-- In sight only while a quest is dragged: dropped on it, the quest becomes a wager. -->
-  <div class="wager-coin" id="wager-coin" aria-hidden="true" hidden>
-    <svg viewBox="0 0 48 48">
-      <ellipse class="edge" cx="24" cy="27" rx="19" ry="19"/>
-      <circle class="face" cx="24" cy="23" r="19"/>
-      <circle class="rim" cx="24" cy="23" r="14.5"/>
-      <path class="mark" d="M24 13.5l2.7 6 6.5.7-4.8 4.4 1.3 6.4-5.7-3.2-5.7 3.2 1.3-6.4-4.8-4.4 6.5-.7Z"/>
-    </svg>
-    <span data-copy="wager"></span>
+  <!-- In sight only while a quest is dragged: dropped on the moon it goes dormant, on the coin it
+       becomes a wager. -->
+  <div class="drop-spots" aria-hidden="true">
+    <div class="drop-spot dormant-moon" id="dormant-moon" hidden>
+      <svg viewBox="0 0 48 48">
+        <path class="face" d="M29 5a19 19 0 1 0 14.5 25.5A16 16 0 0 1 29 5Z"/>
+        <path class="mark" d="M33 11h7l-7 8h7M41.5 21.5h4.5l-4.5 5h4.5"/>
+      </svg>
+      <span data-copy="dormant"></span>
+    </div>
+    <div class="drop-spot wager-coin" id="wager-coin" hidden>
+      <svg viewBox="0 0 48 48">
+        <ellipse class="edge" cx="24" cy="27" rx="19" ry="19"/>
+        <circle class="face" cx="24" cy="23" r="19"/>
+        <circle class="rim" cx="24" cy="23" r="14.5"/>
+        <path class="mark" d="M24 13.5l2.7 6 6.5.7-4.8 4.4 1.3 6.4-5.7-3.2-5.7 3.2 1.3-6.4-4.8-4.4 6.5-.7Z"/>
+      </svg>
+      <span data-copy="wager"></span>
+    </div>
   </div>
   <script type="module">
     import { activityForm, scheduleLabel } from "/js/activity-form.js";
@@ -234,11 +250,15 @@
 
     // ---- Quests and questlines ----
 
+    /** The folded section with the dormant quests: put off for some other day. */
+    const dormant = document.getElementById("dormant");
+
     /** The open quests on the screen by id, in a questline or not. */
     const openQuests = new Map();
 
     async function loadQuests() {
-      const [quests, lines] = await Promise.all([api.get("/api/me/quests"), api.get("/api/me/questlines")]);
+      const [quests, lines, sleeping] = await Promise.all(
+        [api.get("/api/me/quests"), api.get("/api/me/questlines"), api.get("/api/me/quests/dormant")]);
       openQuests.clear();
       forgetFolds(lines);
       document.getElementById("questlines").replaceChildren(...lines.map(questlineCard));
@@ -247,6 +267,11 @@
       if (!lines.length && !quests.some((quest) => quest.status === "OPEN")) {
         list.prepend(el("li", { className: "empty" }, t.noQuests));
       }
+      dormant.hidden = sleeping.length === 0;
+      // Folded again once it is empty: the next quest put to sleep goes out of sight.
+      if (dormant.hidden) dormant.open = false;
+      dormant.querySelector(".count").textContent = sleeping.length;
+      dormant.querySelector(".rows").replaceChildren(...sleeping.map(questRow));
     }
 
     /** Days after the deadline to answer before it fails on its own (Rewards.QUESTLINE_ANSWER_DAYS). */
@@ -409,17 +434,20 @@
     }
 
     /**
-     * Saves a card's drop: into a questline (null is the loose list), just before another quest
-     * (null is last). The lists are drawn again either way: after an error, as they really are.
+     * Saves a card's drop: into { questlineId } (null is the loose list) or { dormant: true },
+     * just before another quest (null is last). The lists are drawn again either way: after an error, as they really are.
      * The panel is aria-busy until then: the card already sits where it was dropped, but the rest
      * of what is on screen (a questline's Finish, its drop question) is from before the move.
      */
-    async function moveQuest(questId, questlineId, beforeQuestId) {
+    async function moveQuest(questId, to, beforeQuestId = null) {
+      const goesToSleep = to.dormant && openQuests.get(questId);
       questPanel.setAttribute("aria-busy", "true");
       try {
-        await api.patch(`/api/me/quests/${questId}`, { questlineId, beforeQuestId });
+        await api.patch(`/api/me/quests/${questId}`, { ...to, beforeQuestId });
+        // It leaves the list for a folded section, maybe out of the screen: say where it went.
+        if (goesToSleep) toast(t.fellAsleep(goesToSleep.title));
       } catch (error) {
-        toast(messageFor(error, t.questlineErrors), "error");
+        toast(messageFor(error, t.moveErrors), "error");
       }
       try {
         await loadQuests();
@@ -430,28 +458,49 @@
 
     const questPanel = document.getElementById("quests").closest(".panel");
 
-    // ---- Wagers: a quest dropped on the coin ----
+    // ---- The spots a quest is dropped on: the coin makes it a wager, the moon dormant ----
 
     const wagers = wagerPrompt({ reloadQuests: loadQuests });
 
-    questDrag(questPanel, document.getElementById("quests"), moveQuest, {
-      node: document.getElementById("wager-coin"),
-      ready: wagers.canPlace,
-      drop: (questId) => wagers.ask(openQuests.get(questId)),
+    questDrag({
+      panel: questPanel,
+      loose: document.getElementById("quests"),
+      dormant,
+      move: moveQuest,
+      spots: [{
+        node: document.getElementById("wager-coin"),
+        key: "w",
+        ready: (status) => status === "OPEN" && wagers.canPlace(),
+        drop: (questId) => wagers.ask(openQuests.get(questId)),
+      }, {
+        node: document.getElementById("dormant-moon"),
+        key: "d",
+        ready: (status) => status === "OPEN",
+        drop: (questId) => moveQuest(questId, { dormant: true }),
+      }],
+    });
+
+    // The moon is hidden for a card already asleep, but its key wakes it: last on the loose list.
+    dormant.addEventListener("keydown", (event) => {
+      const card = event.target.closest(".row[data-drag]");
+      if (event.key.toLowerCase() !== "d" || event.target !== card || event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      moveQuest(Number(card.dataset.id), { questlineId: null });
     });
 
     /**
-     * A quest is a card. An open one is dragged into a questline, out of one, or up and down its
-     * list (quest-drag.js); a done one stays where it was done.
+     * A quest is a card. An open one is dragged into a questline, out of one, to sleep, or up and
+     * down its list (quest-drag.js). A dormant one is dragged back out; until then it can only be
+     * dropped for good. A done one stays where it was done.
      */
     function questRow(quest) {
       const main = el("span", { className: "main" },
         el("strong", {}, quest.title),
         el("span", { className: "meta" }, difficultyTag(quest.difficulty), statChips(quest.stats)));
       const open = quest.status === "OPEN";
-      const actions = open
+      const actions = quest.status !== "DONE"
         ? el("span", { className: "actions" },
-            el("button", {
+            open && el("button", {
               type: "button",
               className: "small",
               ariaLabel: t.questDoneLabel(quest.title),
@@ -467,8 +516,8 @@
         : el("span", { className: "badge done" }, t.done);
       const card = el("li", { className: "row", dataset: { id: String(quest.id), status: quest.status } },
         main, actions);
-      if (open) {
-        openQuests.set(quest.id, quest);
+      if (open) openQuests.set(quest.id, quest);
+      if (quest.status !== "DONE") {
         card.dataset.drag = "";
         card.tabIndex = 0; // the keyboard moves a focused card with the arrow keys
       }

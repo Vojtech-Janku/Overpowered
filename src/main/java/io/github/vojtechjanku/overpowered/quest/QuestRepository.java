@@ -19,6 +19,11 @@ public interface QuestRepository extends JpaRepository<Quest, Long> {
             """)
     List<Quest> findLooseOpen(long userId);
 
+    /** The dormant quests, in the player's order. */
+    @EntityGraph(attributePaths = "stats")
+    @Query("SELECT q FROM Quest q WHERE q.userId = :userId AND q.status = 'DORMANT' ORDER BY q.position, q.id")
+    List<Quest> findDormant(long userId);
+
     /** The quests in no questline done since the given instant, in the order they were done. */
     @EntityGraph(attributePaths = "stats")
     @Query("""

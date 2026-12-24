@@ -38,6 +38,12 @@ public class QuestController {
         return service.list(me.id());
     }
 
+    /** The quests put off for some other day, in the player's order. */
+    @GetMapping("/api/me/quests/dormant")
+    public List<QuestView> dormant(@AuthenticationPrincipal AppUserPrincipal me) {
+        return service.dormant(me.id());
+    }
+
     /** A new quest in one line. Already 30 open: 400. */
     @PostMapping("/api/me/quests")
     @ResponseStatus(HttpStatus.CREATED)
@@ -47,13 +53,14 @@ public class QuestController {
     }
 
     /**
-     * Moves an open quest into a questline or to the loose list, before another quest there or
-     * last: also how a list is put in order. A done one is 409.
+     * Moves a quest into a questline, to the loose list or among the dormant ones, before another
+     * quest there or last: also how a list is put in order, and how a dormant quest is woken
+     * (already 30 open: 400). A done one is 409.
      */
     @PatchMapping("/api/me/quests/{id}")
     public QuestView move(@PathVariable long id, @RequestBody MoveRequest request,
                           @AuthenticationPrincipal AppUserPrincipal me) {
-        return service.move(me.id(), id, request.questlineId(), request.beforeQuestId());
+        return service.move(me.id(), id, request.questlineId(), request.toDormant(), request.beforeQuestId());
     }
 
     @PostMapping("/api/me/quests/{id}/complete")
@@ -61,7 +68,7 @@ public class QuestController {
         return service.complete(me.id(), id);
     }
 
-    /** Open quests only: a done one is 409, someone else's 404. */
+    /** Open and dormant quests only: a done one is 409, someone else's 404. */
     @DeleteMapping("/api/me/quests/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable long id, @AuthenticationPrincipal AppUserPrincipal me) {
@@ -76,8 +83,15 @@ public class QuestController {
                         Set<@NotNull Stat> stats, Long questlineId) { }
 
     /**
-     * The questline to move into; null or left out means the loose list. {@code beforeQuestId}
-     * is the quest it goes just before; null or left out means last.
+     * The questline to move into; null or left out means the loose list, or with {@code dormant}
+     * the dormant quests, which are in no questline. {@code beforeQuestId} is the quest it goes
+     * just before; null or left out means last.
      */
-    record MoveRequest(Long questlineId, Long beforeQuestId) { }
+    record MoveRequest(Long questlineId, Boolean dormant, Long beforeQuestId) {
+
+        /** Left out means no: an object, as JSON without it can't fill a primitive. */
+        boolean toDormant() {
+            return Boolean.TRUE.equals(dormant);
+        }
+    }
 }

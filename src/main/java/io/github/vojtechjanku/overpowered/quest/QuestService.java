@@ -24,7 +24,10 @@ import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerClassRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
-/** Quests: created in one line, done once, dropped while still open, dragged in and out of questlines and into an order. */
+/**
+ * Quests: created in one line, done once, dropped while not done, dragged in and out of
+ * questlines, put to sleep and woken, and dragged into an order.
+ */
 @Service
 public class QuestService {
 
@@ -76,6 +79,12 @@ public class QuestService {
         return result.stream().map(QuestView::of).toList();
     }
 
+    /** The quests put off for some other day, in the player's order. */
+    @Transactional(readOnly = true)
+    public List<QuestView> dormant(long userId) {
+        return quests.findDormant(userId).stream().map(QuestView::of).toList();
+    }
+
     /**
      * Under the player's lock, so two requests at the same moment cannot both be the 31st open
      * quest. {@code questlineId} may be null (the loose list); otherwise it must be the player's
@@ -85,10 +94,7 @@ public class QuestService {
     public QuestView create(long userId, String title, Difficulty difficulty, Set<Stat> stats, Long questlineId) {
         playerLock.lock(userId);
         ownOpenQuestline(userId, questlineId);
-        if (quests.countByUserIdAndStatus(userId, "OPEN") >= Rewards.MAX_OPEN_QUESTS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "At most %d quests can be open".formatted(Rewards.MAX_OPEN_QUESTS));
-        }
+        placeForOneMore(userId);
         AppUser user = users.findById(userId).orElseThrow();
         Set<Stat> trained = stats == null || stats.isEmpty()
                 ? Set.of(classes.findById(user.getClassCode()).orElseThrow().getMainStat())
@@ -98,13 +104,17 @@ public class QuestService {
     }
 
     /**
-     * Completes the quest and pays for it; done already, the same answer again. The lock comes
-     * first, so the quest is read after any other completion of it has finished.
+     * Completes the quest and pays for it; done already, the same answer again. A dormant one has
+     * to be woken first: 409. The lock comes first, so the quest is read after any other
+     * completion of it has finished.
      */
     @Transactional
     public QuestCompletion complete(long userId, long questId) {
         playerLock.lock(userId);
         Quest quest = ownQuest(userId, questId);
+        if (quest.isDormant()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A dormant quest must be woken first");
+        }
         LocalDate today = users.findById(userId).orElseThrow().today(clock);
 
         var result = activityService.complete(userId, Completion.quest(questId, quest.getTitle(),
@@ -116,21 +126,28 @@ public class QuestService {
     }
 
     /**
-     * Moves an open quest into a questline, or to the loose list with null, and puts it just
-     * before {@code beforeQuestId} there; with null, or a quest that isn't in that list (it was
-     * done or moved meanwhile), it goes last. The same list is a plain reorder. A done quest
-     * stays where it was done: 409.
+     * Moves a quest into a questline, to the loose list with null, or with {@code dormant} among
+     * the dormant quests, and puts it just before {@code beforeQuestId} there; with null, or a
+     * quest that isn't in that list (it was done or moved meanwhile), it goes last. The same list
+     * is a plain reorder. A dormant quest moved anywhere else is awake again, if there is a place
+     * among the open ones: 400 otherwise. A done quest stays where it was done: 409.
      */
     @Transactional
-    public QuestView move(long userId, long questId, Long questlineId, Long beforeQuestId) {
+    public QuestView move(long userId, long questId, Long questlineId, boolean dormant, Long beforeQuestId) {
+        if (dormant && questlineId != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A dormant quest is in no questline");
+        }
         playerLock.lock(userId);
         Quest quest = ownQuest(userId, questId);
-        if (!quest.isOpen()) {
+        if (!quest.isOpen() && !quest.isDormant()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A finished quest stays where it is");
         }
         ownOpenQuestline(userId, questlineId);
-        List<Quest> order = new ArrayList<>(questlineId == null
-                ? quests.findLooseOpen(userId)
+        if (quest.isDormant() && !dormant) {
+            placeForOneMore(userId);
+        }
+        List<Quest> order = new ArrayList<>(dormant ? quests.findDormant(userId)
+                : questlineId == null ? quests.findLooseOpen(userId)
                 : quests.findByQuestlineIdInOrderByPositionAscIdAsc(List.of(questlineId)));
         order.removeIf(other -> other.getId().equals(questId));
         int at = order.size();
@@ -143,19 +160,23 @@ public class QuestService {
         // The list is numbered again from the end of the player's positions, so that a quest
         // created or handed back later (always one past the highest) still comes last.
         int first = quests.maxPosition(userId) + 1;
-        quest.moveTo(questlineId, first + at);
+        if (dormant) {
+            quest.sleep(first + at);
+        } else {
+            quest.moveTo(questlineId, first + at);
+        }
         for (int i = 0; i < order.size(); i++) {
             order.get(i).setPosition(first + i);
         }
         return QuestView.of(quest);
     }
 
-    /** Drops an open quest. A done one is a record of something real and stays: 409. */
+    /** Drops an open or a dormant quest. A done one is a record of something real and stays: 409. */
     @Transactional
     public void delete(long userId, long questId) {
         playerLock.lock(userId);
         Quest quest = ownQuest(userId, questId);
-        if (!quest.isOpen()) {
+        if (!quest.isOpen() && !quest.isDormant()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A finished quest cannot be deleted");
         }
         quests.delete(quest);
@@ -163,13 +184,13 @@ public class QuestService {
 
     /**
      * Takes an open quest off the player's lists, out of its questline too, to stand as a wager.
-     * Called under the player's lock by the wager that takes it; a done quest is 409.
+     * Called under the player's lock by the wager that takes it; a done or a dormant quest is 409.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Quest giveAway(long userId, long questId) {
         Quest quest = ownQuest(userId, questId);
         if (!quest.isOpen()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "A finished quest cannot be wagered");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only an open quest can be wagered");
         }
         quest.giveAway();
         quests.flush();
@@ -187,6 +208,14 @@ public class QuestService {
     public void handBack(long questId) {
         Quest quest = givenAway(questId);
         quest.handBack(quests.maxPosition(quest.getUserId()) + 1);
+    }
+
+    /** 400 when the player has as many open quests as they can. Dormant ones don't count. */
+    private void placeForOneMore(long userId) {
+        if (quests.countByUserIdAndStatus(userId, "OPEN") >= Rewards.MAX_OPEN_QUESTS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "At most %d quests can be open".formatted(Rewards.MAX_OPEN_QUESTS));
+        }
     }
 
     /**
