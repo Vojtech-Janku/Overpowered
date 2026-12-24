@@ -160,7 +160,7 @@ class QuestEndToEndTest extends EndToEndTest {
         page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"))
                 .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean")).click();
         assertThat(box).isVisible();
-        assertThat(page.locator(".stat-help")).hasCount(1);
+        assertThat(page.locator(".help-box")).hasCount(1);
         var bounds = box.boundingBox();
         assertThat(bounds.x).isGreaterThanOrEqualTo(0);
         assertThat(bounds.x + bounds.width).isLessThanOrEqualTo(375);

@@ -106,6 +106,35 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         assertThat(box).containsText("constitution and willpower in one");
     }
 
+    /** The "?" by the player's Aura says what it is, everything that earns it and everything that costs it. */
+    @Test
+    void theAuraFarmExplainsAuraBehindAQuestionMark() {
+        Page page = register(uniqueUsername("aura"), "Bard");
+        page.setViewportSize(375, 800);
+        goTo(page, "Aura Farm");
+        page.locator("#caption")
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What Aura is")).click();
+
+        Locator box = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("What Aura is"));
+        assertThat(box).containsText("You can't claim it, only earn it");
+        Locator earned = box.locator("ul").first().getByRole(AriaRole.LISTITEM);
+        assertThat(earned).hasCount(10);
+        assertThat(earned.filter(new Locator.FilterOptions().setHasText("the guild's boss"))).containsText("+20");
+        assertThat(earned.filter(new Locator.FilterOptions().setHasText("A wager won"))).containsText("+2 / 4 / 6");
+        assertThat(earned.filter(new Locator.FilterOptions().setHasText("first 3 flexes"))).containsText("+2");
+        Locator lost = box.locator("ul").last().getByRole(AriaRole.LISTITEM);
+        assertThat(lost).hasCount(2);
+        assertThat(lost.filter(new Locator.FilterOptions().setHasText("A failed questline"))).containsText("−10");
+        // Every rule the server knows has its words here.
+        assertThat(box).not().containsText("undefined");
+
+        var bounds = box.boundingBox();
+        org.assertj.core.api.Assertions.assertThat(bounds.x).isGreaterThanOrEqualTo(0);
+        org.assertj.core.api.Assertions.assertThat(bounds.x + bounds.width).isLessThanOrEqualTo(375);
+        page.keyboard().press("Escape");
+        assertThat(box).isHidden();
+    }
+
     @Test
     void aGuildmatesKudosIsOneMoreAura() {
         Page alice = register(uniqueUsername("alice"), "Fighter");

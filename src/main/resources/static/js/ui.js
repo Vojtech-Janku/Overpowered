@@ -196,39 +196,67 @@ export function statChips(stats) {
     stats.map((code) => el("span", { className: "chip", dataset: { stat: code } }, code)));
 }
 
-// ---- What the stats mean ----
+// ---- What the stats and Aura mean ----
 //
-// A "?" by a stat list or a stat picker opens one box with all five stats. Nothing pops up over
-// a stat by itself any more: that got in the way, worst on a phone. The box is a modal dialog, so
-// the page behind it can't be pressed while it is open: the tap that puts it away, anywhere
-// outside it, does nothing else, and Escape closes it without reaching a form underneath. One box
-// per page, shared by every "?" on it.
+// A "?" by a stat list, a stat picker or the player's Aura opens a box that explains it. Nothing
+// pops up over a stat by itself any more: that got in the way, worst on a phone. The box is a
+// modal dialog, so the page behind it can't be pressed while it is open: the tap that puts it
+// away, anywhere outside it, does nothing else, and Escape closes it without reaching a form
+// underneath.
+
+/** The box, added to the page: it opens with showModal(). */
+function helpBox(label, ...content) {
+  const box = el("dialog", {
+    className: "help-box",
+    ariaLabel: label,
+    // A tap on the dim around the box lands on the dialog itself; one in the box, on its content.
+    onclick: (event) => {
+      if (event.target === box) box.close();
+    },
+  }, el("div", { className: "help-body" }, ...content));
+  document.body.append(box);
+  return box;
+}
+
+/** The "?" that opens it. */
+function helpButton(label, box) {
+  return el("button", {
+    type: "button",
+    className: "help-open",
+    ariaLabel: label,
+    onclick: () => box.showModal(),
+  }, "?");
+}
 
 let statHelpBox = null;
 
-/** A "?" button that opens the box explaining every stat. */
+/** A "?" button that opens the box explaining every stat. One box per page, shared by every "?". */
 export function statHelpButton() {
-  if (!statHelpBox) {
-    statHelpBox = el("dialog", {
-      className: "stat-help",
-      ariaLabel: copy.statHelp.title,
-      // A tap on the dim around the box lands on the dialog itself; one in the box, on its content.
-      onclick: (event) => {
-        if (event.target === statHelpBox) statHelpBox.close();
-      },
-    },
-    el("div", { className: "stat-help-body" },
-      el("strong", { className: "stat-help-title" }, copy.statHelp.title),
-      Object.entries(copy.statInfo).map(([code, info]) =>
-        el("p", { dataset: { stat: code } }, el("strong", {}, info.name), el("span", {}, info.text)))));
-    document.body.append(statHelpBox);
-  }
-  return el("button", {
-    type: "button",
-    className: "stat-help-open",
-    ariaLabel: copy.statHelp.button,
-    onclick: () => statHelpBox.showModal(),
-  }, "?");
+  const t = copy.statHelp;
+  statHelpBox ??= helpBox(t.title,
+    el("strong", { className: "help-title" }, t.title),
+    Object.entries(copy.statInfo).map(([code, info]) =>
+      el("p", { dataset: { stat: code } }, el("strong", {}, info.name), el("span", {}, info.text))));
+  return helpButton(t.button, statHelpBox);
+}
+
+/**
+ * A "?" button that opens the box explaining Aura: what it is, what earns it and what costs it.
+ * {@code rules} come from GET /api/aura-rules; the ones that cost Aura have a negative amount.
+ */
+export function auraHelpButton(rules) {
+  const t = copy.auraHelp;
+  const list = (title, listed) => [
+    el("h3", {}, title),
+    el("ul", {}, listed.map((rule) => el("li", {},
+      el("span", {}, t.rules[rule.code](rule.paidPerDay)),
+      el("strong", {}, t.amount(rule.amounts))))),
+  ];
+  return helpButton(t.button, helpBox(t.button,
+    el("strong", { className: "help-title" }, t.title),
+    el("p", {}, t.what),
+    list(t.earned, rules.filter((rule) => rule.amounts[0] > 0)),
+    list(t.lost, rules.filter((rule) => rule.amounts[0] < 0))));
 }
 
 /** The difficulty as a small tag. */
