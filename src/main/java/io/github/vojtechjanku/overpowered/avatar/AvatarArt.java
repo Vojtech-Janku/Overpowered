@@ -19,16 +19,23 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Each pose is a file in {@code src/main/resources/avatar/}, written by
  * {@code tools/silhouettes/layers.py}: its layers, the lowest first. A layer shows when an item in
- * its {@code when} is worn (always, when {@code when} is empty), and not when an item in its
- * {@code unless} is worn: a bought sword hides the figure's own weapon. Layers marked {@code fx} are
- * effects, left out of the outline the aura is cut to. A layer with {@code wrap} is drawn through
- * the filter of that item: the weapon's element.
+ * its {@code when} is worn (always, when {@code when} is empty) together with every item in its
+ * {@code also}, and not when an item in its {@code unless} is worn: a bought sword hides the figure's
+ * own weapon. {@code svg} is what it looks like, with the item's picture inside it, and {@code shape}
+ * its plain outline, which the aura is cut to; a layer without one is its own outline. Layers marked
+ * {@code fx} are effects, left out of that outline.
  */
 @Component
 public class AvatarArt {
 
     /** One layer of a pose, as the drawing tool writes it. */
-    record Layer(String name, String svg, List<String> when, List<String> unless, boolean fx, String wrap) { }
+    record Layer(String name, String svg, String shape, List<String> when, List<String> also, List<String> unless,
+                 boolean fx) {
+
+        String outline() {
+            return shape == null ? svg : shape;
+        }
+    }
 
     record Pose(List<Layer> layers) { }
 
@@ -48,7 +55,7 @@ public class AvatarArt {
     /**
      * The SVG of {@code pose}, such as {@code bard-2}, wearing the items named in {@code wear};
      * empty for an unknown pose. An item it does not know is ignored. Without {@code effects}, the
-     * outline the aura is cut to: no glowing eyes, no sparks, no element.
+     * outline the aura is cut to: plain shapes, no glowing eyes, no sparks, no element.
      */
     public Optional<String> compose(String pose, Set<String> wear, boolean effects) {
         Pose found = poses.get(pose);
@@ -60,13 +67,9 @@ public class AvatarArt {
             if (!shows(layer, wear, effects)) {
                 continue;
             }
-            svg.append("<g class=\"").append(layer.name()).append("\">");
-            if (effects && layer.wrap() != null && wear.contains(layer.wrap())) {
-                svg.append("<g filter=\"url(#element)\">").append(layer.svg()).append("</g>");
-            } else {
-                svg.append(layer.svg());
-            }
-            svg.append("</g>");
+            svg.append("<g class=\"").append(layer.name()).append("\">")
+                    .append(effects ? layer.svg() : layer.outline())
+                    .append("</g>");
         }
         return Optional.of(svg.append("</svg>\n").toString());
     }
@@ -78,6 +81,6 @@ public class AvatarArt {
         if (!layer.when().isEmpty() && layer.when().stream().noneMatch(wear::contains)) {
             return false;
         }
-        return layer.unless().stream().noneMatch(wear::contains);
+        return wear.containsAll(layer.also()) && layer.unless().stream().noneMatch(wear::contains);
     }
 }

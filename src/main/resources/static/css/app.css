@@ -1451,9 +1451,9 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
 .avatar-caption .aura-number { color: var(--aura); font-weight: 700; }
 
 .gear { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.gear li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; font-size: 0.88rem; }
+.gear li { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: center; font-size: 0.88rem; }
 .gear li.empty { display: block; color: var(--muted); }
-.gear .item-art { width: 44px; height: 44px; }
+.gear .item-art { width: 52px; height: 52px; }
 .gear .slot { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
 
 /* Picked once on the first visit; afterwards it folds away behind "Change silhouette". The class
@@ -1558,15 +1558,17 @@ details.silhouette-picker[open] > summary { margin-bottom: 8px; }
   border: 1px solid var(--line);
   border-radius: 10px;
 }
-/* An item's picture: drawn black like the avatar, so it sits on a lit tile. */
+/* An item's picture: nearly black like the avatar, so it sits on a lit tile. */
 .item-art {
   display: block;
-  width: 56px;
-  height: 56px;
+  width: 72px;
+  height: 72px;
   border-radius: 8px;
-  background: radial-gradient(circle at 50% 45%, #4b4060 0%, #2a2434 55%, #17151d 100%);
+  background: radial-gradient(circle at 50% 45%, #6a5c88 0%, #3a3249 60%, #201c2a 100%);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
+/* An effect is a glow: that shows on a dark tile. */
+.item-art[data-slot="EFFECT"] { background: radial-gradient(circle at 50% 45%, #2b2540 0%, #1a1726 60%, #121019 100%); }
 .item[data-equipped="true"] { border-color: var(--accent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 25%, transparent); }
 .item .desc { margin: 0; overflow-wrap: anywhere; }
 .item .buff { margin: 4px 0 0; font-size: 0.85rem; font-style: italic; color: var(--accent); }

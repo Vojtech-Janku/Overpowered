@@ -24,6 +24,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.util.StringUtils;
 
 /**
  * The avatar as one picture: the figure's own weapon until an item bought in the
@@ -75,13 +76,22 @@ class AvatarIntegrationTest {
     }
 
     @Test
-    void aBareHandedFigureTakesTheElementInItsHands() throws Exception {
-        mvc.perform(get("/avatar/bard-2.svg").session(player.session()))
-                .andExpect(content().string(containsString("<g class=\"body\">")))
-                .andExpect(content().string(not(containsString("own-weapon"))))
-                .andExpect(content().string(not(containsString("own-hands"))));
-        mvc.perform(get("/avatar/bard-2.svg").param("wear", "element-weapon").session(player.session()))
-                .andExpect(content().string(containsString("<g class=\"own-hands\">")));
+    void theElementBurnsAlongTheWeaponInHand() {
+        // Its own weapon, a bought one, and the bare hands of a figure without a weapon.
+        assertThat(elements("fighter-1", "element-weapon")).isPositive();
+        assertThat(elements("fighter-1", "element-weapon", "broken-sword")).isPositive();
+        assertThat(elements("bard-2", "element-weapon")).isPositive();
+
+        // Worn without the element, no weapon burns; and only the one in hand does.
+        assertThat(elements("fighter-1", "broken-sword")).isZero();
+        assertThat(art.compose("fighter-1", Set.of("element-weapon", "broken-sword"), true).orElseThrow())
+                .isNotEqualTo(art.compose("fighter-1", Set.of("element-weapon", "ice-scythe"), true).orElseThrow());
+    }
+
+    /** How many layers of flame {@code pose} shows wearing {@code wear}. */
+    private int elements(String pose, String... wear) {
+        String svg = art.compose(pose, Set.of(wear), true).orElseThrow();
+        return StringUtils.countOccurrencesOf(svg, "<g class=\"element-weapon\">");
     }
 
     @Test
@@ -95,14 +105,17 @@ class AvatarIntegrationTest {
     }
 
     @Test
-    void theOutlineForTheAuraLeavesTheEffectsOut() throws Exception {
-        mvc.perform(get("/avatar/sorcerer-3.svg").param("wear", "glowing-eyes,element-weapon").session(player.session()))
+    void theOutlineForTheAuraIsPlainShapesWithoutTheEffects() throws Exception {
+        String wear = "horned-helmet,glowing-eyes,element-weapon";
+        mvc.perform(get("/avatar/sorcerer-3.svg").param("wear", wear).session(player.session()))
+                .andExpect(content().string(containsString("<g class=\"horned-helmet\"><image")))
                 .andExpect(content().string(containsString("<g class=\"glowing-eyes\">")))
-                .andExpect(content().string(containsString("filter=\"url(#element)\"")));
-        mvc.perform(get("/avatar/sorcerer-3.svg").param("wear", "glowing-eyes,element-weapon").param("effects", "false")
-                        .session(player.session()))
+                .andExpect(content().string(containsString("<g class=\"element-weapon\">")));
+        mvc.perform(get("/avatar/sorcerer-3.svg").param("wear", wear).param("effects", "false").session(player.session()))
+                .andExpect(content().string(containsString("<g class=\"horned-helmet\"><path")))
+                .andExpect(content().string(not(containsString("<image"))))
                 .andExpect(content().string(not(containsString("glowing-eyes"))))
-                .andExpect(content().string(not(containsString("url(#element)"))));
+                .andExpect(content().string(not(containsString("element-weapon"))));
     }
 
     @Test
@@ -131,11 +144,10 @@ class AvatarIntegrationTest {
 
         assertThat(sold).hasSize(35).doesNotContainNull().doesNotHaveDuplicates();
         for (String item : sold) {
-            assertThat(new ClassPathResource("static/img/items/" + item + ".svg").exists()).as(item).isTrue();
+            assertThat(new ClassPathResource("static/img/items/" + item + ".webp").exists()).as(item).isTrue();
             for (String pose : POSES) {
                 String svg = art.compose(pose, Set.of(item), true).orElseThrow();
-                String mark = item.equals("element-weapon") ? "url(#element)" : "<g class=\"" + item;
-                assertThat(svg).as(item + " on " + pose).contains(mark);
+                assertThat(svg).as(item + " on " + pose).contains("<g class=\"" + item);
             }
         }
     }
