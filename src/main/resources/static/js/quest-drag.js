@@ -1,4 +1,4 @@
-// Dragging quest cards: into a questline, out of one, and into an order.
+// Dragging quest cards: into a questline, out of one, to sleep and awake again, and into an order.
 //
 // Pointer events, not the HTML drag-and-drop API: that one doesn't work under a finger. The card
 // itself is the handle, with nothing drawn on it: a mouse just drags it; a finger presses and
@@ -7,14 +7,14 @@
 // it would land. Nothing in the list moves until the drop: a finger's pointer events belong to
 // the element it went down on, and moving that element mid-drag can end the drag.
 //
-// From the keyboard: focus the card, then arrow up and down, through the questlines and on to
-// the loose list.
+// From the keyboard: focus the card, then arrow up and down, through the questlines, on to the
+// loose list and into the dormant quests.
 //
-// Besides the lists there can be a coin: hidden until a card is in the air, and a card dropped on
-// it is handed over instead of moved. From the keyboard: W.
+// Besides the lists there are spots (the wager's coin, the moon): hidden until a card is in the
+// air, and a card dropped on one is handed over instead of moved. From the keyboard: its key.
 //
-// A folded questline (data-folded="true") shows its head alone: a card dropped on it goes in last,
-// and the keyboard passes it by, as its cards can't be seen.
+// A folded questline (data-folded="true") and the closed dormant quests show their head alone: a
+// card dropped on it goes in last, and the keyboard passes it by, as its cards can't be seen.
 
 /** Pixels the pointer travels before a press becomes a drag. */
 const THRESHOLD = 6;
@@ -26,20 +26,26 @@ const SCROLL_STEP = 14;
 
 /**
  * {@code panel} holds the questlines ({@code .questline > ul.rows}, the questline's id in its
- * data-id) and {@code loose}, the list of quests in no questline. A card is a
- * {@code .row[data-drag]} with its quest's id in data-id.
+ * data-id), {@code loose}, the list of quests in no questline, and {@code dormant}, a <details>
+ * with the list of dormant ones. A card is a {@code .row[data-drag]} with its quest's id in
+ * data-id and its status in data-status.
  *
- * {@code move(questId, questlineId, beforeQuestId)} saves the move and draws the lists again;
- * questlineId is null for the loose list, beforeQuestId null for "last".
+ * {@code move(questId, to, beforeQuestId)} saves the move and draws the lists again; {@code to}
+ * is { questlineId } (null for the loose list) or { dormant: true }, beforeQuestId null for "last".
  *
- * {@code coin} is { node, ready, drop }: the element to drop on, whether it is offered now, and
- * {@code drop(questId)}, called with the quest dropped on it.
+ * {@code spots} are { node, key, ready, drop }: the element to drop on, its key, whether it is
+ * offered for a card of this status now, and {@code drop(questId)}, called with the quest dropped
+ * on it.
  */
-export function questDrag(panel, loose, move, coin) {
+export function questDrag({ panel, loose, dormant, move, spots }) {
   let drag = null;
 
-  const lists = () => [...panel.querySelectorAll(".questline:not([data-folded='true']) > ul.rows"), loose];
-  const questlineOf = (list) => (list === loose ? null : Number(list.closest(".questline").dataset.id));
+  const dormantList = dormant.querySelector(":scope > ul.rows");
+  const lists = () => [...panel.querySelectorAll(".questline:not([data-folded='true']) > ul.rows"), loose,
+    ...(dormant.open && !dormant.hidden ? [dormantList] : [])];
+  const homeOf = (list) => (list === dormantList ? { dormant: true }
+    : { questlineId: list === loose ? null : Number(list.closest(".questline").dataset.id) });
+  const isFolded = (box) => (box === dormant ? !dormant.open : box?.dataset.folded === "true");
   /**
    * The cards a dragged one can sit between. On the loose list the done quests come after the
    * open ones whatever their order, so only the open ones count.
@@ -96,7 +102,7 @@ export function questDrag(panel, loose, move, coin) {
     const { card } = drag;
     const box = card.getBoundingClientRect();
     drag.active = true;
-    coin.node.hidden = !coin.ready();
+    for (const spot of spots) spot.node.hidden = !spot.ready(card.dataset.status);
     drag.offsetX = drag.startX - box.left;
     drag.offsetY = drag.startY - box.top;
     drag.ghost = card.cloneNode(true);
@@ -120,8 +126,8 @@ export function questDrag(panel, loose, move, coin) {
     // The top bar stays on screen over the page: the top edge starts under it.
     const bar = document.querySelector(".topbar");
     const top = bar && getComputedStyle(bar).position !== "static" ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
-    // Resting on the coin is not asking for the page to scroll.
-    const by = drag.onCoin ? 0 : drag.y < top + EDGE ? -SCROLL_STEP : drag.y > innerHeight - EDGE ? SCROLL_STEP : 0;
+    // Resting on a spot is not asking for the page to scroll.
+    const by = drag.spot ? 0 : drag.y < top + EDGE ? -SCROLL_STEP : drag.y > innerHeight - EDGE ? SCROLL_STEP : 0;
     if (by) {
       scrollBy(0, by);
       place();
@@ -134,28 +140,29 @@ export function questDrag(panel, loose, move, coin) {
     const { card, ghost, slot, x, y } = drag;
     ghost.style.transform = `translate(${x - drag.offsetX}px, ${y - drag.offsetY}px)`;
 
-    // Over a questline: into it. Anywhere else in the panel: the loose list. Outside: nowhere.
+    // Over a questline or the dormant quests: into them. Anywhere else in the panel: the loose
+    // list. Outside: nowhere.
     const under = document.elementFromPoint(x, y);
-    drag.onCoin = coin.node.contains(under);
-    coin.node.classList.toggle("drop-target", drag.onCoin);
-    const line = under?.closest(".questline");
-    const list = line && panel.contains(line) ? line.querySelector(":scope > ul.rows")
-      : under && panel.contains(under) ? loose : null;
+    drag.spot = spots.find((spot) => spot.node.contains(under));
+    for (const spot of spots) spot.node.classList.toggle("drop-target", spot === drag.spot);
+    const inPanel = under !== null && panel.contains(under);
+    const box = inPanel ? under.closest(".questline, .dormant") : null;
+    const list = box ? box.querySelector(":scope > ul.rows") : inPanel ? loose : null;
     for (const marked of panel.querySelectorAll(".drop-target")) marked.classList.remove("drop-target");
     if (!list) {
       slot.remove();
       drag.target = null;
       return;
     }
-    (line ?? loose).classList.add("drop-target");
+    (box ?? loose).classList.add("drop-target");
 
     // Before the first card whose middle is below the pointer. The slot is in the list while this
     // is measured, which is what keeps it still: a card pushed down by the slot stays below it.
-    // A folded questline's cards are hidden: the card goes last.
-    const cards = line?.dataset.folded === "true" ? [] : cardsOf(list, card);
+    // In a folded box the cards are hidden: the card goes last.
+    const cards = isFolded(box) ? [] : cardsOf(list, card);
     const before = cards.find((row) => {
-      const box = row.getBoundingClientRect();
-      return y < box.top + box.height / 2;
+      const { top, height } = row.getBoundingClientRect();
+      return y < top + height / 2;
     }) ?? null;
     // Dropped right where it already is: nothing to show, nothing to save.
     const own = cardsOf(card.parentNode, null);
@@ -167,21 +174,17 @@ export function questDrag(panel, loose, move, coin) {
     }
     const at = before ?? endOf(list);
     if (slot.parentNode !== list || slot.nextElementSibling !== at) list.insertBefore(slot, at);
-    drag.target = { questlineId: questlineOf(list), beforeId: before ? Number(before.dataset.id) : null };
+    drag.target = { home: homeOf(list), beforeId: before ? Number(before.dataset.id) : null };
   }
 
   function onUp(event) {
     if (event.pointerId !== drag.pointerId) return;
-    const { card, slot, target, active, onCoin } = drag;
+    const { card, slot, target, active, spot } = drag;
     // The card takes the slot's place at once, so it doesn't jump back while the move is saved.
     if (active && target && slot.parentNode) slot.replaceWith(card);
     end();
-    if (active && onCoin) handOver(card);
-    else if (active && target) move(Number(card.dataset.id), target.questlineId, target.beforeId);
-  }
-
-  function handOver(card) {
-    coin.drop(Number(card.dataset.id));
+    if (active && spot) spot.drop(Number(card.dataset.id));
+    else if (active && target) move(Number(card.dataset.id), target.home, target.beforeId);
   }
 
   function cancel() {
@@ -202,8 +205,10 @@ export function questDrag(panel, loose, move, coin) {
     clearTimeout(drag.hold);
     if (drag.active) {
       cancelAnimationFrame(drag.frame);
-      coin.node.hidden = true;
-      coin.node.classList.remove("drop-target");
+      for (const { node } of spots) {
+        node.hidden = true;
+        node.classList.remove("drop-target");
+      }
       drag.ghost.remove();
       drag.slot.remove();
       drag.card.classList.remove("dragging");
@@ -217,9 +222,11 @@ export function questDrag(panel, loose, move, coin) {
   panel.addEventListener("keydown", async (event) => {
     const card = event.target;
     if (!card.matches?.(".row[data-drag]") || drag) return;
-    if (event.key.toLowerCase() === "w" && !event.ctrlKey && !event.metaKey && !event.altKey && coin.ready()) {
+    const spot = !event.ctrlKey && !event.metaKey && !event.altKey
+      && spots.find(({ key, ready }) => key === event.key.toLowerCase() && ready(card.dataset.status));
+    if (spot) {
       event.preventDefault();
-      handOver(card);
+      spot.drop(Number(card.dataset.id));
       return;
     }
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
@@ -245,7 +252,7 @@ export function questDrag(panel, loose, move, coin) {
     }
     if (!to) return;
     const id = card.dataset.id;
-    await move(Number(id), questlineOf(to), before ? Number(before.dataset.id) : null);
+    await move(Number(id), homeOf(to), before ? Number(before.dataset.id) : null);
     panel.querySelector(`.row[data-id="${id}"]`)?.focus();
   });
 }

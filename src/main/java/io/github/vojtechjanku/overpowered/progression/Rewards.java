@@ -36,7 +36,7 @@ public final class Rewards {
     public static final int PAID_HABITS_PER_DAY = 10;
     /** Most habits a player can have switched on at once. */
     public static final int MAX_ACTIVE_HABITS = 10;
-    /** Most quests a player can have open at once, those in questlines included. */
+    /** Most quests a player can have open at once, those in questlines included and dormant ones not. */
     public static final int MAX_OPEN_QUESTS = 30;
 
     // --- Questlines ---------------------------------------------------------------------------
