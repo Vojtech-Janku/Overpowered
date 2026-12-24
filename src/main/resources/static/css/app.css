@@ -18,6 +18,8 @@
   --accent-ink: #160f04;
   --gold: #f2c14e;
   --aura: #cfb3ff;
+  /* Light behind the dark figures, so they read like the avatar does against its aura. */
+  --figure-light: radial-gradient(ellipse at 50% 55%, #f3e9ff 0%, #b79cf0 38%, rgba(60, 40, 110, 0.5) 75%);
   --ok: #7ad9a1;
   --danger: #ff8080;
   --hp: #d9534f;
@@ -215,7 +217,17 @@ fieldset.classes legend { padding: 0; margin-bottom: 6px; font-size: 0.85rem; co
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, rgba(0, 0, 0, 0.3));
 }
-.pick input { width: auto; margin-top: 4px; accent-color: var(--accent); }
+.pick input { flex: none; width: auto; margin-top: 4px; accent-color: var(--accent); }
+/* The class's figure, on the same light as in the silhouette picker. */
+.pick img {
+  flex: none;
+  width: 72px;
+  aspect-ratio: 2 / 3;
+  padding: 4px;
+  background: var(--figure-light);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
 .pick > span { display: grid; gap: 4px; }
 .pick strong { font-family: var(--serif); font-size: 1.05rem; letter-spacing: 0.04em; }
 .pick small { color: var(--muted); font-size: 0.85rem; }
@@ -1428,8 +1440,7 @@ details.silhouette-picker[open] > summary { margin-bottom: 8px; }
 .silhouettes button {
   padding: 4px;
   aspect-ratio: 2 / 3;
-  /* Light behind the dark figures, so they read like the avatar does against its aura. */
-  background: radial-gradient(ellipse at 50% 55%, #f3e9ff 0%, #b79cf0 38%, rgba(60, 40, 110, 0.5) 75%);
+  background: var(--figure-light);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
