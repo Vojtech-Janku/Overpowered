@@ -75,7 +75,7 @@
     import { avatarStage, itemPicture, silhouetteSrc } from "/js/avatar.js";
     import { copy } from "/js/copy.js";
     import {
-      applyCopy, bar, copyTextOf, el, messageFor, mountNav, refreshHeader, showLoadFailure, statChips,
+      applyCopy, auraHelpButton, bar, copyTextOf, el, messageFor, mountNav, refreshHeader, showLoadFailure, statChips,
       statHelpButton, timeAgo, toast, updateHeader,
     } from "/js/ui.js";
     import { wagerPanel } from "/js/wagers.js";
@@ -89,6 +89,8 @@
 
     let classes = [];
     let classNames = {};
+    // The "?" by the player's Aura. Made once, as its box is; every redraw of the caption takes it.
+    let auraHelp = null;
 
     // ---- The avatar, its gear and the silhouette picker ----
 
@@ -103,7 +105,7 @@
       document.getElementById("caption").replaceChildren(
         el("span", { className: "name" }, status.displayName),
         el("span", { className: "sub" }, status.className, " · ",
-          el("span", { className: "aura-number" }, `${status.aura} ${copy.header.aura}`)));
+          el("span", { className: "aura-number" }, `${status.aura} ${copy.header.aura}`), auraHelp));
 
       const gear = document.getElementById("gear");
       gear.replaceChildren(...status.equipped.map((item) => el("li", {},
@@ -334,8 +336,10 @@
     }
 
     try {
-      let status;
-      [status, classes] = await Promise.all([mountNav("aura-farm"), api.get("/api/classes")]);
+      let status, auraRules;
+      [status, classes, auraRules] = await Promise.all(
+        [mountNav("aura-farm"), api.get("/api/classes"), api.get("/api/aura-rules")]);
+      auraHelp = auraHelpButton(auraRules);
       classNames = Object.fromEntries(classes.map((c) => [c.code, c.name]));
       await Promise.all([render(status), loadFeed(), wagers.load()]);
       // The Dungeon links here with #guild; the panel only has its height now.

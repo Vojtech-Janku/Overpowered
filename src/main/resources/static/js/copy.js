@@ -49,6 +49,30 @@ export const copy = {
   },
   // The "?" by a stat list or picker, and the box it opens.
   statHelp: { button: "What the stats mean", title: "What the stats mean" },
+  // The same box about Aura, behind the "?" by the player's own on the Aura Farm. The amounts and
+  // the daily limits come from the server.
+  auraHelp: {
+    button: "What Aura is",
+    title: "Aura",
+    what: "Your standing: a status more than a strength. You can't claim it, only earn it, and the more you have, the more your avatar shows it.",
+    earned: "What earns it",
+    lost: "What costs it",
+    amount: (amounts) => `${amounts[0] < 0 ? "−" : "+"}${amounts.map(Math.abs).join(" / ")}`,
+    rules: {
+      BOSS_DEFEATED: () => "Beating the guild's boss, if you landed a hit on it",
+      PERFECT_DAY: () => "A perfect day: every habit of the day done",
+      HABIT_GOAL: () => "A habit's goal met for the week or month",
+      QUESTLINE: () => "A questline finished on a later day than it started",
+      WAGER: (perDay) => `A wager won: easy, medium or hard. The first ${perDay} wins of the day count`,
+      MISSION: () => "Today's mission",
+      ATONEMENT: () => "A reflection in the Monastery after a fall",
+      FLEX: (perDay) => `A flex. The first ${perDay} flexes of the day count`,
+      KUDOS: () => "Each kudos on a flex that earned Aura",
+      PRACTICE: () => "The day's first exercise in the Monastery",
+      QUESTLINE_FAILED: () => "A failed questline",
+      MISSED_DAY: () => "A fall: a day with habits to do and none of them done",
+    },
+  },
   days: {
     legend: "Days",
     short: { MONDAY: "Mo", TUESDAY: "Tu", WEDNESDAY: "We", THURSDAY: "Th", FRIDAY: "Fr", SATURDAY: "Sa", SUNDAY: "Su" },
