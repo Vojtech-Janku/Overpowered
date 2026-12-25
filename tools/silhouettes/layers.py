@@ -16,11 +16,11 @@ from shapely.geometry import Polygon
 
 from raster import blank, image, shape_of
 from render import fill_path, wrap
-from worn import armour, clothes, effects, element, gear, head, shields, weapons
+from worn import armour, clothes, effects, element, gear, head, hood, shields, weapons
 
 # The Agora's items by the slot they are worn in.
 SLOTS = {"WEAPON": weapons.ITEMS, "SHIELD": shields.ITEMS, "ARMOUR": armour.ITEMS, "HEAD": head.ITEMS,
-         "CLOTHES": clothes.ITEMS, "GEAR": gear.ITEMS, "EFFECT": effects.ITEMS}
+         "CLOTHES": clothes.ITEMS | hood.ITEMS, "GEAR": gear.ITEMS, "EFFECT": effects.ITEMS}
 ELEMENT = "element-weapon"
 SLOT_OF = {art: slot for slot, arts in SLOTS.items() for art in arts}
 
@@ -62,13 +62,21 @@ def own_weapon(p):
     if not held.is_empty:
         # It reaches a hair into the body, or a thin line shows where the two only touch.
         held = held.union(held.buffer(0.4).intersection(p.body))
+        if p.f.grip["z"] == "back":   # a blade behind the head goes on under the hair that a hood hides
+            held = held.union(held.convex_hull.intersection(p.body).intersection(hood.hidden(p.f)))
         p.add(at_hand(p.f.grip["z"] == "back"), "own-weapon", fill_path(held, hole=1.0), unless=list(weapons.ITEMS))
 
 
-def mended(p):
-    """What the figure's own weapon hides, painted once a bought one takes its place."""
-    if not p.f.mend.is_empty:
-        p.add(BODY, "mended", fill_path(p.f.mend), when=list(weapons.ITEMS))
+def body(p):
+    """The figure without its weapon, and what its own weapon hides, painted once a bought one takes its place.
+    The hair is a layer of its own: a hood hides it."""
+    hair = hood.hidden(p.f)
+    for name, shape, rule in (("body", p.body, {}), ("mended", p.f.mend, dict(when=list(weapons.ITEMS)))):
+        rest, loose = shape.difference(hair), shape.intersection(hair)
+        loose = loose.union(loose.buffer(0.4).intersection(shape))   # the two overlap, as with the weapon
+        for part, name, off in ((rest, name, ()), (loose, f"{name}-hair", list(hood.ITEMS))):
+            if not part.is_empty:
+                p.add(BODY, name, fill_path(part, hole=1.0), unless=off, **rule)
 
 
 def gripping_hand(f):
@@ -102,8 +110,7 @@ def element_layers(p, arts=weapons.ITEMS):
 def pose_layers(f, only=None):
     """The layers of the figure {f}; {only} some items, to try them out."""
     p = Pose(f)
-    p.add(BODY, "body", fill_path(p.body, hole=1.0))
-    mended(p)
+    body(p)
     own_weapon(p)
     for art in SLOT_OF:
         if only is None or art in only:

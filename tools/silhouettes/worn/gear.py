@@ -16,6 +16,7 @@ POLE_HEIGHT = 140    # on a figure of scale 1, in units
 # how high its tip is, {size} against the others.
 POLES = {
     "fighter-1": dict(top=8),
+    "fighter-2": dict(out=-1),                                     # the head is on the other side
     "fighter-3": dict(by=(124, 88), lean=31, top=21, size=0.88),   # under the blade, beside the hair
     "fighter-5": dict(out=-1, by=(92, 146), top=42),               # the head is on the other side
     "sorcerer-1": dict(by=(101, 76), size=0.92),

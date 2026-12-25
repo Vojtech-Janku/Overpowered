@@ -1,13 +1,16 @@
-"""Cloaks, the hood and the robes.
+"""Cloaks and the robes.
 
 A cloak comes apart into its mantle (the collar and what lies on the shoulders), bent over the shoulders in
 front of the body, and its cloth, hung behind it. Many figures have a cape or a coat of their own that is part of
 the silhouette: the bought cloth is painted over it too, so that it takes its place, and the body stays in front.
 """
+import math
+
+import numpy as np
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
-from geo import add, dist, lerp, mul, norm, rot, v as way
+from geo import add, angle_of, dist, lerp, rot, v as way
 from raster import art, bend, curve, drape, inside, outside, piece, shade, stack, without
 from worn import Worn
 
@@ -178,64 +181,32 @@ STAR = dict(
            [(268, 110), (273, 370), (273, 657)],
            [(340, 110), (355, 210), (388, 295), (385, 380), (412, 480), (438, 580), (438, 657)]])
 
-# How the star robes hang from each figure: their left edge, the middle of the panel in front and the right edge.
+# How the star robes hang from each figure: down its {spine}, from between the shoulders to the hem, and how {wide}
+# they are at the shoulders, at the waist and at the hem. A hem of three quarters of the length is as the picture has
+# it. {leg} is round a raised leg, which comes out in front of them. Or, for a figure that sits or crouches: the left
+# edge, the middle of the panel in front and the right edge.
 ROBES = {
-    "fighter-1": [[(80, 118), (84, 145), (70, 178), (52, 225), (42, 276)],
-                  [(100, 116), (97, 146), (100, 178), (102, 225), (103, 284)],
-                  [(122, 118), (108, 146), (124, 175), (144, 215), (158, 278)]],
-    "fighter-2": [[(84, 116), (78, 145), (52, 178), (20, 228), (2, 272)],
-                  [(118, 112), (108, 150), (98, 185), (95, 225), (88, 282)],
-                  [(142, 118), (136, 148), (152, 175), (182, 212), (182, 270)]],
-    "fighter-3": [[(76, 70), (80, 98), (59, 135), (56, 185), (56, 266)],
-                  [(97, 68), (97, 100), (96, 150), (104, 210), (114, 278)],
-                  [(118, 70), (114, 100), (132, 138), (152, 190), (184, 268)]],
-    "fighter-4": [[(48, 95), (52, 130), (46, 180), (34, 225), (28, 276)],
-                  [(90, 88), (92, 140), (92, 190), (98, 235), (92, 282)],
-                  [(131, 95), (136, 126), (176, 146), (177, 195), (168, 238)]],
+    "fighter-1": dict(spine=[(101, 118), (96, 146), (97, 178), (100, 225), (101, 266)], wide=(42, 28, 114)),
+    "fighter-2": dict(spine=[(113, 114), (107, 148), (102, 176), (98, 220), (94, 264)], wide=(58, 60, 150)),
+    "fighter-3": dict(spine=[(97, 69), (97, 100), (95, 137), (104, 195), (110, 240)], wide=(42, 48, 134)),
+    "fighter-4": dict(spine=[(90, 92), (94, 130), (97, 175), (94, 220), (90, 262)], wide=(82, 80, 124),
+                      leg=[(113, 182), (134, 146), (150, 132), (200, 132), (200, 290), (143, 290), (139, 220),
+                           (125, 197)]),
     "fighter-5": [[(98, 152), (90, 180), (66, 208), (40, 245), (18, 278)],
                   [(118, 168), (106, 195), (100, 222), (95, 248), (92, 268)],
                   [(134, 176), (128, 196), (150, 208), (174, 228), (172, 272)]],
-    "sorcerer-1": [[(56, 90), (52, 125), (46, 165), (39, 215), (36, 266)],
-                   [(77, 86), (72, 125), (76, 165), (78, 215), (80, 278)],
-                   [(92, 90), (84, 126), (100, 165), (110, 215), (120, 270)]],
-    "sorcerer-2": [[(66, 78), (78, 115), (68, 165), (52, 215), (36, 270)],
-                   [(87, 74), (92, 118), (88, 170), (84, 220), (78, 280)],
-                   [(108, 78), (111, 115), (120, 165), (122, 215), (114, 272)]],
-    "sorcerer-3": [[(62, 106), (72, 130), (64, 165), (56, 215), (54, 270)],
-                   [(86, 104), (92, 132), (88, 168), (88, 220), (86, 282)],
-                   [(110, 106), (112, 132), (114, 165), (120, 215), (122, 272)]],
-    "sorcerer-4": [[(78, 96), (94, 125), (88, 165), (66, 215), (42, 274)],
-                   [(100, 98), (112, 130), (108, 165), (96, 220), (84, 284)],
-                   [(122, 104), (126, 130), (136, 165), (134, 215), (130, 276)]],
-    "sorcerer-5": [[(90, 98), (82, 130), (74, 168), (62, 220), (50, 276)],
-                   [(107, 98), (92, 130), (94, 168), (92, 222), (90, 284)],
-                   [(120, 98), (104, 128), (116, 168), (122, 220), (124, 278)]],
-    "bard-1": [[(98, 58), (110, 95), (98, 160), (74, 215), (46, 276)],
-               [(122, 56), (130, 100), (116, 165), (104, 220), (92, 284)],
-               [(148, 60), (152, 100), (148, 165), (142, 220), (142, 278)]],
-    "bard-2": [[(102, 98), (100, 125), (88, 165), (77, 215), (70, 262)],
-               [(119, 98), (114, 128), (110, 168), (106, 218), (108, 280)],
-               [(134, 106), (123, 130), (131, 165), (142, 212), (150, 258)]],
-    "bard-3": [[(62, 62), (68, 112), (66, 150), (56, 215), (40, 272)],
-               [(92, 62), (92, 112), (94, 152), (92, 215), (88, 284)],
-               [(112, 66), (116, 110), (126, 150), (132, 215), (138, 274)]],
+    "sorcerer-1": dict(spine=[(74, 88), (68, 125), (73, 165), (80, 215), (84, 246)], wide=(36, 34, 118)),
+    "sorcerer-2": dict(spine=[(87, 77), (94, 115), (92, 165), (87, 215), (82, 245)], wide=(44, 36, 122)),
+    "sorcerer-3": dict(spine=[(86, 105), (92, 132), (90, 165), (90, 215), (90, 258)], wide=(48, 42, 112)),
+    "sorcerer-4": dict(spine=[(100, 98), (110, 128), (111, 165), (102, 215), (95, 250)], wide=(44, 34, 112)),
+    "sorcerer-5": dict(spine=[(105, 98), (93, 130), (95, 168), (94, 215), (93, 250)], wide=(30, 26, 110)),
+    "bard-1": dict(spine=[(123, 58), (131, 97), (123, 160), (110, 205), (103, 238)], wide=(50, 42, 125)),
+    "bard-2": dict(spine=[(118, 100), (112, 127), (110, 165), (108, 212), (108, 250)], wide=(32, 26, 112)),
+    "bard-3": dict(spine=[(87, 63), (92, 111), (96, 152), (94, 205), (92, 243)], wide=(50, 48, 130)),
     "bard-4": [[(64, 134), (56, 165), (44, 192), (50, 220), (56, 252)],
                [(92, 138), (84, 172), (90, 198), (95, 228), (96, 266)],
                [(112, 142), (104, 172), (116, 200), (127, 222), (130, 254)]],
-    "bard-5": [[(78, 92), (84, 115), (76, 160), (62, 205), (50, 256)],
-               [(98, 90), (97, 118), (95, 165), (93, 215), (92, 280)],
-               [(120, 92), (114, 118), (116, 160), (128, 205), (138, 254)]],
-}
-
-# Where the hood needs its own numbers: its {size}, how far the {face} and the two {shoulders} are moved, and the
-# line down the chest, from the {neck} to the {tip} of the long point.
-HOOD = {
-    "fighter-2": dict(neck=(122, 103), tip=(112, 162), shoulders=((-2, -5), (0, 0))),
-    "fighter-4": dict(neck=(102, 82), tip=(98, 152), shoulders=((21, -4), (0, -3))),
-    "fighter-5": dict(neck=(125, 170), tip=(118, 218)),
-    "sorcerer-3": dict(size=1.2),
-    "bard-1": dict(face=(0, 1)),
-    "bard-2": dict(shoulders=((0, -9), (0, -9)), neck=(120, 88)),
+    "bard-5": dict(spine=[(99, 91), (99, 117), (96, 160), (95, 205), (94, 238)], wide=(42, 32, 112)),
 }
 
 # The figures with a hand at the head, and which.
@@ -319,37 +290,37 @@ def cloak(name):
     return fit
 
 
+def hung(own, look, lines):
+    """The lines on the figure that the robes' {lines} come to lie on, in the picture's own proportions."""
+    if not isinstance(own, dict):
+        return own
+    left, middle, right = (np.array(line, float) for line in lines)
+    top, bottom = left[0][1], left[-1][1]
+    share = np.linspace(0, 1, 9)
+    spine = curve(own["spine"], len(share))
+    y = top + share * (bottom - top)
+    x0, x, x1 = (np.interp(y, line[:, 1], line[:, 0]) for line in (left, middle, right))
+    wide = (x1 - x0) * np.interp(share, (0, 0.2, 1), np.array(own["wide"]) / np.interp((0, 0.2, 1), share, x1 - x0))
+    # The panel is a little to the side the figure looks to.
+    front = 0.5 + ((x - x0) / (x1 - x0) - 0.5) * (1 if look else 0.2)
+    # Across the shoulders at a right angle to the spine; at the hem level.
+    lean = math.radians(angle_of(way(spine[0], spine[1])) - 90) * np.interp(share, (0, 0.5), (1, 0))
+    across = np.column_stack([np.cos(lean), np.sin(lean)])
+    return [spine + across * (wide * (at - 0.5))[:, None] for at in (0 * front, front, 0 * front + 1)]
+
+
 def star_robes(f):
-    """Robes to the ankles, the arms in front of them, and a small cape with a high collar on top."""
+    """Robes to the shins, the arms in front of them, and a small cape with a high collar on top."""
     img, c = art("star-robes"), STAR
     cape, collar = mantle(f, img, c)
     if f.look < 0:
         img, c = mirror(img, c)
-    robe = outside(drape(img, c["lines"], ROBES[f.name]), unary_union([f.arm("l"), f.arm("r")]))
+    own = ROBES[f.name]
+    limbs = [f.arm("l"), f.arm("r")]
+    if "leg" in own:
+        limbs.append(Polygon(own["leg"]))
+    robe = outside(drape(img, c["lines"], hung(own, f.look, c["lines"])), unary_union(limbs))
     return Worn(back=collar, front=stack(robe, cape))
 
 
-def deep_hood(f):
-    """The hood sits on the head, its cape on the shoulders, and its long point falls down the chest."""
-    img, own, j = art("deep-hood"), HOOD.get(f.name, {}), f.j
-    side = -1 if f.look < 0 else 1   # the picture looks to the right
-    scale = 0.0108 * f.head[1] * own.get("size", 1)
-    face = add(j["head"], own.get("face", (0, 0)))
-
-    def on_head(p):
-        return add(face, rot((side * (p[0] - 200) * scale, (p[1] - 152) * scale), j["head_tilt"]))
-    pins = [(p, on_head(p)) for p in ((195, 0), (40, 198), (305, 197), (228, 80), (143, 226), (245, 231), (200, 270))]
-    ls, rs = (add(j[k], by) for k, by in zip(("ls", "rs"), own.get("shoulders", ((0, 0), (0, 0)))))
-    neck, out = own.get("neck", j["S"]), mul(norm(way(ls, rs)), 5 * f.scale)
-    down = norm(add(norm(way(j["S"], j["P"])), (0, 1)))   # between the way the trunk leans and straight down
-    corners = [((0, 310), (18, 400)), ((341, 308), (323, 400))][::side]
-    for (corner, below), at in zip(corners, (add(ls, mul(out, -1)), add(rs, out))):
-        pins += [(corner, at), (below, add(at, mul(down, 16 * f.scale)))]
-    tip = own.get("tip", add(neck, mul(down, 58 * f.scale)))
-    pins += [((183, 655), tip), ((209, 440), lerp(add(neck, (0, 4)), tip, 0.42))]   # the point, the pendant
-    if side < 0:
-        img, pins = img[:, ::-1], [((img.shape[1] - 1 - x, y), to) for (x, y), to in pins]
-    return Worn(front=outside(bend(img, pins), hand_up(f)))
-
-
-ITEMS = {name: cloak(name) for name in CLOAKS} | {"deep-hood": deep_hood, "star-robes": star_robes}
+ITEMS = {name: cloak(name) for name in CLOAKS} | {"star-robes": star_robes}
