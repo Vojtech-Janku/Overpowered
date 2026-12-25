@@ -41,7 +41,7 @@ POSES = {
         head=(133, 84, 9.5, 12.5, 10), look=1,
         ls=(80, 92), rs=(140, 108), le=(42, 112), re=(160, 160), lw=(33, 135), rw=(174, 188),
         lh=(80, 180), rh=(115, 185), la=(18, 284), ra=(152, 284), hands=dict(l=(30, 142), r=(178, 195)),
-        grip=("r", 75, "front")),
+        grip=("l", 95, "front")),
     # A woman, her blade resting across her shoulders.
     "fighter-3": dict(
         head=(101, 26, 10.5, 14, 0), look=0,
@@ -57,7 +57,7 @@ POSES = {
               Polygon([(119, 32), (121, 37), (127, 43.5), (135, 49), (147, 54.5), (121, 52)])]),
     # A man, one foot on a rock, his sword planted beside him.
     "fighter-4": dict(
-        head=(105, 44, 11, 13, 0), look=-1,
+        head=(105, 44, 11, 13, 0), look=1,
         ls=(45, 80), rs=(131, 86), le=(34, 114), re=(137, 112), lw=(40, 139), rw=(140, 135),
         lh=(62, 192), rh=(118, 190), la=(50, 285), ra=(156, 228), hands=dict(l=(40, 145), r=(140, 138)),
         grip=("l", 102.6, "front"),

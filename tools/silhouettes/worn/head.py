@@ -15,7 +15,7 @@ from raster import art, bend, inside, piece, stack, turned, without
 from worn import Worn
 
 # How far the middle line of the face lies beside the middle of the head: units, for a head 13 high.
-TURN = {"fighter-2": 3.2, "fighter-4": -2, "fighter-5": 3, "sorcerer-1": 3, "sorcerer-3": 2.5, "sorcerer-4": 3,
+TURN = {"fighter-2": 3.2, "fighter-4": 2, "fighter-5": 3, "sorcerer-1": 3, "sorcerer-3": 2.5, "sorcerer-4": 3,
         "sorcerer-5": -3, "bard-3": 2.5, "bard-4": 3, "bard-5": -2.5}
 
 # The eyes lie a little below the middle of the head; lower on a head close to the picture's upper edge.
