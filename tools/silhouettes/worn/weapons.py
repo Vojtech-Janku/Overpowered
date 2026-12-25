@@ -32,7 +32,7 @@ GRIPS = {
 HOLDS = {
     "dark-iron-greatsword": {
         "fighter-1": dict(angle=117, length=118),
-        "fighter-2": dict(angle=95, length=122),
+        "fighter-2": dict(angle=-94, length=118),
         "fighter-3": dict(angle=4, length=150),
         "fighter-4": dict(angle=97, length=142),
         "fighter-5": dict(angle=-74, length=135),
@@ -46,7 +46,7 @@ HOLDS = {
         "bard-5": dict(angle=-66, length=88),
     },
     "broken-sword": {
-        "fighter-2": dict(angle=96, length=112),
+        "fighter-2": dict(angle=-94, length=108),
         "fighter-3": dict(angle=2, length=155),
         "fighter-5": dict(angle=-74, length=115),
         "sorcerer-2": dict(angle=80, to=(22, 145), flip=True),
