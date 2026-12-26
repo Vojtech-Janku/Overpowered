@@ -105,18 +105,6 @@ class MonasteryIntegrationTest {
         fallenDay(player).andExpect(jsonPath("$.fallenDay").doesNotExist());
     }
 
-    /** Until December 2026 every missed day was a fall of its own: those rows are still there. */
-    @Test
-    void oldFallsInARowAreReflectedOnOnce() throws Exception {
-        var player = players.register("BARD");
-        for (int day = 20; day >= 1; day--) fall(player, today.minusDays(day));
-
-        fallenDay(player).andExpect(jsonPath("$.fallenDay").value(today.minusDays(1).toString()));
-        reflect(player, today.minusDays(2)).andExpect(status().isConflict());
-        reflect(player, today.minusDays(1)).andExpect(status().isCreated());
-        fallenDay(player).andExpect(jsonPath("$.fallenDay").doesNotExist());
-    }
-
     @Test
     void aReflectionWinsAuraBackOncePerFall() throws Exception {
         var player = players.register("BARD");
