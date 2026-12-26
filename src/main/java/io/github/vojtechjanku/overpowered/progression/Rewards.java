@@ -129,6 +129,16 @@ public final class Rewards {
     /** How long an Inspiring Shout lasts. A second shout starts it again; shouts don't stack. */
     public static final int SHOUT_HOURS = 24;
 
+    /**
+     * Morale: how much harder every hit in the guild lands today for each member who finished
+     * something yesterday, in percent.
+     */
+    public static final int MORALE_PERCENT = 2;
+    /** How much more such a member adds for each of their Charisma levels, in percent. */
+    public static final int MORALE_PERCENT_PER_CHA_LEVEL = 1;
+    /** The most that morale adds, in percent, however big the guild. */
+    public static final int MORALE_LIMIT_PERCENT = 50;
+
     // --- The Agora (the market) -------------------------------------------------------------------
 
     /** The player's day on which the Agora (the market) opens; the day of registering is day 1. */
