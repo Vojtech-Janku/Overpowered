@@ -1,15 +1,16 @@
-// The boss of the week in the raid panel. A boss with art has three pictures of the same size:
-// resting, attacking and taking damage (img/bosses/<boss>/idle|attack|hit.webp). The page uses
-// the resting and the hit ones; nothing makes a boss attack yet (whether bosses deal damage is an
-// open question in the spec), so attack.webp waits. The pictures in use are in the page at once,
-// stacked, and data-pose on the stage says which one shows, so a change of pose never waits for
-// a download.
+// The boss of the week in the raid panel. A boss with art has pictures of the same size: resting,
+// attacking, taking damage and defeated (img/bosses/<boss>/idle|attack|hit|defeated.webp). Nothing
+// makes a boss attack yet (whether bosses deal damage is an open question in the spec), so
+// attack.webp waits. The pictures in use are in the page at once, stacked, and data-pose on the
+// stage says which one shows, so a change of pose never waits for a download.
 
 import { el } from "/js/ui.js";
 
-/** The bosses that have their three pictures so far. Add the code here when new art arrives. */
+/** The bosses that have their first three pictures so far. Add the code here when new art arrives. */
 const WITH_ART = new Set(["APPLAUSE", "CORRECTOR", "FLAGELLANT_SAINT", "PALE_WEAVE", "SEALED_KNIGHT", "TWEAKER"]);
-const POSES = ["idle", "hit"];
+/** Those that have the defeated picture too. Until then the hit one stands in for it, drained of colour. */
+const WITH_DEFEATED_ART = new Set([]);
+const POSES = ["idle", "hit", "defeated"];
 
 const HIT_MS = 1300;
 /** How long a skill's effect shows, and when in it the blow lands on the boss. */
@@ -19,7 +20,7 @@ const LANDS_MS = 350;
 /**
  * The stage for a raid, or null when its boss has no art yet. {@code previous} is the stage
  * already on the page: for the same boss it is kept and only updated, so nothing flickers when
- * the raid reloads after a hit. A defeated boss stays beaten.
+ * the raid reloads after a hit. A beaten boss lies defeated until the next one comes.
  */
 export function bossStage(raid, previous) {
   if (!WITH_ART.has(raid.bossCode)) return null;
@@ -27,11 +28,23 @@ export function bossStage(raid, previous) {
   const stage = previous?.dataset.boss === raid.bossCode
     ? previous
     : el("div", { className: "boss-stage", ariaHidden: "true", dataset: { boss: raid.bossCode } },
-        POSES.map((pose) => el("img", { src: `${folder}/${pose}.webp`, alt: "", dataset: { pose } })));
+        POSES.map((pose) => {
+          const standsIn = pose === "defeated" && !WITH_DEFEATED_ART.has(raid.bossCode);
+          return el("img", {
+            src: `${folder}/${standsIn ? "hit" : pose}.webp`,
+            alt: "",
+            className: standsIn ? "stand-in" : "",
+            dataset: { pose },
+          });
+        }));
   stage.dataset.status = raid.status;
-  if (raid.status === "DEFEATED") stage.dataset.pose = "hit";
-  else if (!stage.dataset.pose) stage.dataset.pose = "idle";
+  if (raid.status === "DEFEATED" || !stage.dataset.pose) stage.dataset.pose = restingPose(stage);
   return stage;
+}
+
+/** What the stage shows when nothing happens to the boss. */
+function restingPose(stage) {
+  return stage.dataset.status === "DEFEATED" ? "defeated" : "idle";
 }
 
 /** Shows the boss taking {@code damage}: the hit picture, a shake and the number rising. */
@@ -57,14 +70,14 @@ export function skillEffect(stage, code, damage) {
   if (damage > 0) setTimeout(() => bossHit(stage, damage), LANDS_MS);
 }
 
-const backToIdle = new WeakMap();
+const backToRest = new WeakMap();
 
-/** Shows {@code pose} for {@code ms}, then the resting picture again (unless the boss is beaten). */
+/** Shows {@code pose} for {@code ms}, then the resting picture again, or the defeated one. */
 function show(stage, pose, ms) {
-  clearTimeout(backToIdle.get(stage));
+  clearTimeout(backToRest.get(stage));
   stage.dataset.pose = pose;
-  backToIdle.set(stage, setTimeout(() => {
-    stage.dataset.pose = stage.dataset.status === "DEFEATED" ? "hit" : "idle";
+  backToRest.set(stage, setTimeout(() => {
+    stage.dataset.pose = restingPose(stage);
     stage.classList.remove("struck");
   }, ms));
 }

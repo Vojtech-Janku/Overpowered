@@ -234,7 +234,9 @@ export const copy = {
     raid: "Boss of the week",
     vice: "Vice",
     hp: (left, max) => `${left} / ${max} HP`,
-    raidStatus: { ACTIVE: "", DEFEATED: "Defeated", ESCAPED: "Escaped" },
+    raidStatus: { ESCAPED: "Escaped" },
+    // A beaten boss, on display until the next one comes on Monday.
+    defeated: (bossName) => `${bossName}, defeated`,
     hits: "Recent hits",
     noHits: "No hits yet.",
     hitDamage: (n) => `${n} damage`,

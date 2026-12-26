@@ -948,10 +948,12 @@ button.task:hover .check { border-color: var(--accent); }
   transition: opacity 0.12s;
 }
 .boss-stage[data-pose="idle"] img[data-pose="idle"],
-.boss-stage[data-pose="hit"] img[data-pose="hit"] { opacity: 1; }
+.boss-stage[data-pose="hit"] img[data-pose="hit"],
+.boss-stage[data-pose="defeated"] img[data-pose="defeated"] { opacity: 1; }
 .boss-stage[data-pose="idle"] img[data-pose="idle"] { animation: boss-breathe 4.5s ease-in-out infinite; }
 .boss-stage.struck img[data-pose="hit"] { animation: boss-shake 0.45s ease-out; }
-.boss-stage[data-status="DEFEATED"] img { filter: grayscale(0.85) brightness(0.7); }
+/* The hit picture in the place of a defeated one that is not drawn yet. */
+.boss-stage img.stand-in { filter: grayscale(0.85) brightness(0.7); }
 .boss-stage[data-status="ESCAPED"] { opacity: 0.45; }
 .boss-damage {
   position: absolute;
@@ -1013,7 +1015,7 @@ button.task:hover .check { border-color: var(--accent); }
 }
 /* Several hit pictures show the boss knocked down in their lower half: there the frame looks at
    the bottom of the picture, at the same size, so the boss falls into it as on the stage. */
-.boss-bar .boss-stage img[data-pose="hit"] { top: auto; bottom: -2%; object-position: 50% 100%; }
+.boss-bar .boss-stage img:is([data-pose="hit"], [data-pose="defeated"]) { top: auto; bottom: -2%; object-position: 50% 100%; }
 .boss-bar .boss-damage { top: 34%; font-size: 1.15rem; animation-name: bar-damage; }
 @keyframes bar-damage {
   0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }

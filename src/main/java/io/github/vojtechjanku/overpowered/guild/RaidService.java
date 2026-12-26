@@ -262,7 +262,7 @@ public class RaidService {
     private RaidResponse view(long raidId, long viewerId) {
         RaidRow raid = jdbc.sql("""
                 SELECT r.id, r.guild_id, r.week_start, b.code AS boss_code, b.name AS boss_name, b.tagline AS boss_tagline,
-                       b.vice AS boss_vice,
+                       b.vice AS boss_vice, b.defeated_text AS boss_defeated_text,
                        r.max_hp, r.hp_remaining, r.status
                 FROM raid r
                 JOIN boss b ON b.code = r.boss_code
@@ -288,10 +288,10 @@ public class RaidService {
                 .list();
 
         return new RaidResponse(raid.id(), raid.weekStart(), raid.bossCode(), raid.bossName(), raid.bossTagline(),
-                raid.bossVice(), raid.maxHp(), raid.hpRemaining(), raid.status(), hits,
+                raid.bossVice(), raid.bossDefeatedText(), raid.maxHp(), raid.hpRemaining(), raid.status(), hits,
                 shout(raid.guildId(), clock.instant()).orElse(null));
     }
 
     private record RaidRow(Long id, long guildId, LocalDate weekStart, String bossCode, String bossName, String bossTagline,
-                           String bossVice, int maxHp, int hpRemaining, String status) { }
+                           String bossVice, String bossDefeatedText, int maxHp, int hpRemaining, String status) { }
 }
