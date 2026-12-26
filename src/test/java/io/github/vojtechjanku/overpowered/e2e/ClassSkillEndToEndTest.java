@@ -107,8 +107,16 @@ class ClassSkillEndToEndTest extends EndToEndTest {
                 .param("yesterday", LocalDate.now(ZoneId.of("Europe/Prague")).minusDays(1))
                 .param("username", username)
                 .update();
+        jdbc.sql("""
+                INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
+                SELECT id, 'CHA', 312, 'STREAK', :day, now() FROM app_user WHERE username = :username
+                """)
+                .param("day", LocalDate.now().minusDays(9))
+                .param("username", username)
+                .update();
         page.reload();
-        assertThat(page.locator("#raid .buff")).hasText("Morale +2%: 1 of you fought yesterday");
+        // Level 3, times one person, times half a percent, rounded up.
+        assertThat(page.locator("#raid .buff")).hasText("Morale +2%: 1 fought yesterday with 3 CHA");
 
         jdbc.sql("""
                 UPDATE raid SET hp_remaining = 0, status = 'DEFEATED'

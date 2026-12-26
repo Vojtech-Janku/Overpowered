@@ -2,6 +2,7 @@ package io.github.vojtechjanku.overpowered.guild;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.stream.Stream;
 
 import com.jayway.jsonpath.JsonPath;
@@ -26,9 +27,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Morale: everyone in the guild who finished something yesterday makes all of the guild's hits
- * harder today, by 2% and 1% more for each of their Charisma levels, up to 50% together. An EASY
- * quest hits for 10 without it.
+ * Morale: the Charisma levels of everyone in the guild who finished something yesterday, times how
+ * many they were, times half a percent, make all of the guild's hits harder today, up to 50%. An
+ * EASY quest hits for 10 without it.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -53,7 +54,7 @@ class MoraleIntegrationTest {
     }
 
     @Test
-    void everyoneWhoFinishedSomethingYesterdayMakesEveryHitHarder() throws Exception {
+    void theCharismaOfThoseWhoFoughtYesterdayTimesTheirNumberRaisesEveryHit() throws Exception {
         var fighter = players.register("FIGHTER");
         var bard = players.register("BARD");
         var sorcerer = players.register("SORCERER");
@@ -63,12 +64,27 @@ class MoraleIntegrationTest {
         didSomething(fighter, "QUEST", YESTERDAY); // the same person counts once
         didSomething(bard, "QUEST", YESTERDAY);
         didSomething(sorcerer, "MISSION", YESTERDAY);
-        train(bard, 700); // level 5: 2 + 5, and 2 for each of the others
+        train(bard, 1900); // level 10
+        train(sorcerer, 60); // level 1
+        train(resting, 700); // level 5, but rested
 
-        assertMorale(resting, 3, 11);
-        // 10 raised by 11%, rounded up: also for whoever rested yesterday.
+        // (10 + 1 + 0) * 3 halves of a percent: 16.5, rounded up.
+        assertMorale(resting, 3, 11, 17);
+        // 10 raised by 17%, rounded up: also for whoever rested yesterday.
         assertThat(easyHit(resting)).isEqualTo(12);
         assertThat(easyHit(fighter)).isEqualTo(12);
+    }
+
+    @Test
+    void withoutCharismaThereIsNoMorale() throws Exception {
+        var fighter = players.register("FIGHTER");
+        var sorcerer = players.register("SORCERER");
+        players.newGuild(fighter, sorcerer);
+        didSomething(fighter, "HABIT", YESTERDAY);
+        didSomething(sorcerer, "HABIT", YESTERDAY);
+
+        assertThat(JsonPath.<Object>read(raid(fighter), "$.morale")).isNull();
+        assertThat(easyHit(fighter)).isEqualTo(10);
     }
 
     @Test
@@ -82,20 +98,19 @@ class MoraleIntegrationTest {
         didSomething(fighter, "QUEST", TODAY.minusDays(2));
         didSomething(practising, "PRACTICE", YESTERDAY); // charges a skill, but isn't a hit
         didSomething(stranger, "HABIT", YESTERDAY);
+        for (Player player : List.of(fighter, practising, stranger)) train(player, 170); // level 2
 
         assertThat(JsonPath.<Object>read(raid(fighter), "$.morale")).isNull();
         assertThat(easyHit(fighter)).isEqualTo(10);
-        assertMorale(stranger, 1, 2);
+        assertMorale(stranger, 1, 2, 1);
     }
 
     @Test
     void moraleStopsAtHalf() throws Exception {
         var bard = players.register("BARD");
-        players.newGuild(bard);
-        didSomething(bard, "HABIT", YESTERDAY);
-        train(bard, 21_000); // level 49
+        inHighSpirits(bard);
 
-        assertMorale(bard, 1, 50);
+        assertMorale(bard, 2, 98, 50);
         assertThat(easyHit(bard)).isEqualTo(15);
     }
 
@@ -103,10 +118,7 @@ class MoraleIntegrationTest {
     @Test
     void moraleAddsToTheShout() throws Exception {
         var bard = players.register("BARD");
-        long guildId = players.newGuild(bard);
-        didSomething(bard, "HABIT", YESTERDAY);
-        train(bard, 21_000);
-        shout(bard, guildId);
+        shout(bard, inHighSpirits(bard));
 
         assertThat(easyHit(bard)).isEqualTo(18);
     }
@@ -120,18 +132,31 @@ class MoraleIntegrationTest {
         var fighter = players.register("FIGHTER");
         var traveller = players.register("BARD", faraway);
         players.newGuild(fighter, traveller);
+        train(traveller, 170); // level 2
         didSomething(traveller, "HABIT", YESTERDAY);
         assertThat(JsonPath.<Object>read(raid(fighter), "$.morale")).isNull();
 
         didSomething(traveller, "QUEST", LocalDate.now(ZoneId.of(faraway)).minusDays(1));
-        assertMorale(fighter, 1, 2);
+        assertMorale(fighter, 1, 2, 1);
     }
 
     // --- Helpers ------------------------------------------------------------------------------
 
-    private void assertMorale(Player viewer, int members, int percent) throws Exception {
+    /** A guild of two whose morale is past the limit; returns its id. */
+    private long inHighSpirits(Player bard) throws Exception {
+        var friend = players.register("BARD");
+        long guildId = players.newGuild(bard, friend);
+        for (Player player : List.of(bard, friend)) {
+            didSomething(player, "HABIT", YESTERDAY);
+            train(player, 21_000); // level 49
+        }
+        return guildId;
+    }
+
+    private void assertMorale(Player viewer, int members, int charisma, int percent) throws Exception {
         String raid = raid(viewer);
         assertThat(JsonPath.<Integer>read(raid, "$.morale.members")).isEqualTo(members);
+        assertThat(JsonPath.<Integer>read(raid, "$.morale.charisma")).isEqualTo(charisma);
         assertThat(JsonPath.<Integer>read(raid, "$.morale.percent")).isEqualTo(percent);
     }
 

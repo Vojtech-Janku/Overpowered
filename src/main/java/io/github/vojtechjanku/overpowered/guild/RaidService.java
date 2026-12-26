@@ -246,10 +246,11 @@ public class RaidService {
     }
 
     /**
-     * What yesterday did for the guild: everyone who finished a habit, a quest or a mission makes
-     * all of today's hits harder, the more the higher their Charisma. Yesterday, not today, so that
-     * whoever comes first in the morning hits as hard as whoever comes last. It is each member's
-     * own yesterday, by their time zone. Empty when nobody finished anything.
+     * What yesterday did for the guild: the Charisma of everyone who finished a habit, a quest or a
+     * mission makes all of today's hits harder, and the more of them there were, the further each
+     * level goes. Yesterday, not today, so that whoever comes first in the morning hits as hard as
+     * whoever comes last. It is each member's own yesterday, by their time zone. Empty when nobody
+     * finished anything, or none of those who did has a Charisma level.
      */
     private Optional<RaidResponse.Morale> morale(long guildId, Instant now) {
         List<Long> charisma = jdbc.sql("""
@@ -267,12 +268,12 @@ public class RaidService {
                 .param("now", now.atOffset(ZoneOffset.UTC))
                 .query(Long.class)
                 .list();
-        if (charisma.isEmpty()) return Optional.empty();
-        int percent = charisma.stream()
-                .mapToInt(xp -> Rewards.MORALE_PERCENT
-                        + Rewards.MORALE_PERCENT_PER_CHA_LEVEL * LevelCurve.of(xp).level())
-                .sum();
-        return Optional.of(new RaidResponse.Morale(charisma.size(), Math.min(percent, Rewards.MORALE_LIMIT_PERCENT)));
+        int fought = charisma.size();
+        int levels = charisma.stream().mapToInt(xp -> LevelCurve.of(xp).level()).sum();
+        if (levels == 0) return Optional.empty();
+        // Rounded up, so the first level already gives something.
+        int percent = Math.ceilDiv(levels * fought, Rewards.MORALE_CHA_PER_PERCENT);
+        return Optional.of(new RaidResponse.Morale(fought, levels, Math.min(percent, Rewards.MORALE_LIMIT_PERCENT)));
     }
 
     /**
