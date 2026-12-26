@@ -5,15 +5,16 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * This week's raid as a guild member sees it: the boss, its HP, every hit so far, and the guild's
- * Inspiring Shout while it lasts ({@code buff}, null when none).
+ * This week's raid as a guild member sees it: the boss, its HP, every hit so far, the guild's
+ * Inspiring Shout while it lasts ({@code buff}, null when none), and its morale today
+ * ({@code morale}, null when nobody finished anything yesterday).
  * {@code bossCode} names the boss's pictures for the page; {@code bossVice} is the vice the boss
  * stands for, null until the spec names it. {@code bossDefeatedText} takes the tagline's place once
  * the boss is beaten, null while nobody has written it.
  */
 public record RaidResponse(Long id, LocalDate weekStart, String bossCode, String bossName, String bossTagline,
                            String bossVice, String bossDefeatedText, int maxHp, int hpRemaining, String status,
-                           List<Hit> hits, Buff buff) {
+                           List<Hit> hits, Buff buff, Morale morale) {
 
     /**
      * One hit on the boss. {@code skillCode} names the skill that landed it, null for a finished
@@ -26,4 +27,7 @@ public record RaidResponse(Long id, LocalDate weekStart, String bossCode, String
 
     /** An Inspiring Shout: who shouted, until when it lasts, and how much harder every hit lands. */
     public record Buff(String displayName, OffsetDateTime until, int percent) { }
+
+    /** How many members finished something yesterday, and how much harder every hit lands today for it. */
+    public record Morale(int members, int percent) { }
 }

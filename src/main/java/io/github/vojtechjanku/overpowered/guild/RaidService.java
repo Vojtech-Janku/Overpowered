@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import io.github.vojtechjanku.overpowered.progression.LevelCurve;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
 
 /**
@@ -94,7 +95,7 @@ public class RaidService {
     }
 
     /**
-     * A hit as the player deals it, before the guild's shout. {@code streakDamage} is the part of
+     * A hit as the player deals it, before the guild raises it. {@code streakDamage} is the part of
      * {@code damage} that a habit's streak added.
      */
     public record Blow(int damage, int streakDamage, boolean magical) {
@@ -104,9 +105,14 @@ public class RaidService {
             this(damage, 0, magical);
         }
 
-        private Blow shouted() {
-            int all = RaidService.shouted(damage);
-            return new Blow(all, all - RaidService.shouted(damage - streakDamage), magical);
+        private Blow raisedBy(int percent) {
+            int all = raised(damage, percent);
+            return new Blow(all, all - raised(damage - streakDamage, percent), magical);
+        }
+
+        /** Rounded up, so even a 1 gains something. */
+        private static int raised(int damage, int percent) {
+            return Math.ceilDiv(damage * (100 + percent), 100);
         }
     }
 
@@ -138,15 +144,16 @@ public class RaidService {
 
     /**
      * One hit on this week's boss, caused by a finished activity or by a skill: exactly one of
-     * {@code activityId} and {@code skillUseId} is set. While the guild's Inspiring Shout lasts,
-     * every hit lands harder, whatever its cause. Returns what was dealt; empty when the boss was
-     * already at 0, so nothing landed.
+     * {@code activityId} and {@code skillUseId} is set. The guild's morale and its Inspiring Shout,
+     * while it lasts, make every hit land harder, whatever its cause; their percents add up.
+     * Returns what was dealt; empty when the boss was already at 0, so nothing landed.
      */
     @Transactional
     public Optional<HitResult> hit(long userId, long guildId, Long activityId, Long skillUseId, Blow blow,
                                    Instant now) {
         long raidId = currentRaid(guildId);
-        Blow dealt = shout(guildId, now).isPresent() ? blow.shouted() : blow;
+        Blow dealt = blow.raisedBy(morale(guildId, now).map(RaidResponse.Morale::percent).orElse(0)
+                + shout(guildId, now).map(RaidResponse.Buff::percent).orElse(0));
 
         Optional<Integer> remaining = jdbc.sql("""
                 UPDATE raid 
@@ -238,9 +245,34 @@ public class RaidService {
                 .update();
     }
 
-    /** A hit raised by an Inspiring Shout, rounded up so even a 1 gains something. */
-    static int shouted(int damage) {
-        return Math.ceilDiv(damage * (100 + Rewards.SHOUT_BONUS_PERCENT), 100);
+    /**
+     * What yesterday did for the guild: everyone who finished a habit, a quest or a mission makes
+     * all of today's hits harder, the more the higher their Charisma. Yesterday, not today, so that
+     * whoever comes first in the morning hits as hard as whoever comes last. It is each member's
+     * own yesterday, by their time zone. Empty when nobody finished anything.
+     */
+    private Optional<RaidResponse.Morale> morale(long guildId, Instant now) {
+        List<Long> charisma = jdbc.sql("""
+                        SELECT COALESCE((SELECT SUM(x.amount) FROM xp_event x
+                                         WHERE x.user_id = m.user_id AND x.stat = 'CHA'), 0)
+                        FROM guild_member m
+                        JOIN app_user u ON u.id = m.user_id
+                        WHERE m.guild_id = :guildId
+                          AND EXISTS (SELECT 1 FROM activity a
+                                      WHERE a.user_id = m.user_id
+                                        AND a.kind IN ('HABIT', 'QUEST', 'MISSION')
+                                        AND a.day = (CAST(:now AS timestamptz) AT TIME ZONE u.timezone)::date - 1)
+                        """)
+                .param("guildId", guildId)
+                .param("now", now.atOffset(ZoneOffset.UTC))
+                .query(Long.class)
+                .list();
+        if (charisma.isEmpty()) return Optional.empty();
+        int percent = charisma.stream()
+                .mapToInt(xp -> Rewards.MORALE_PERCENT
+                        + Rewards.MORALE_PERCENT_PER_CHA_LEVEL * LevelCurve.of(xp).level())
+                .sum();
+        return Optional.of(new RaidResponse.Morale(charisma.size(), Math.min(percent, Rewards.MORALE_LIMIT_PERCENT)));
     }
 
     /**
@@ -326,9 +358,10 @@ public class RaidService {
                 .query(RaidResponse.Hit.class)
                 .list();
 
+        Instant now = clock.instant();
         return new RaidResponse(raid.id(), raid.weekStart(), raid.bossCode(), raid.bossName(), raid.bossTagline(),
                 raid.bossVice(), raid.bossDefeatedText(), raid.maxHp(), raid.hpRemaining(), raid.status(), hits,
-                shout(raid.guildId(), clock.instant()).orElse(null));
+                shout(raid.guildId(), now).orElse(null), morale(raid.guildId(), now).orElse(null));
     }
 
     private record RaidRow(Long id, long guildId, LocalDate weekStart, String bossCode, String bossName, String bossTagline,

@@ -89,6 +89,37 @@ class ClassSkillEndToEndTest extends EndToEndTest {
         assertThat(page.locator("#raid .buff")).containsText("Inspired by " + displayName(username));
     }
 
+    /** Yesterday's morale shows by the boss, until he is beaten: there is nothing left to hit. */
+    @Test
+    void theGuildsMoraleShowsOnTheRaid() {
+        String username = uniqueUsername("morale");
+        Page page = register(username, "Bard");
+        foundGuild(page, "High Spirits");
+        goTo(page, "Dungeon");
+        assertThat(page.locator("#raid .boss-name")).isVisible();
+        assertThat(page.locator("#raid .buff")).hasCount(0);
+
+        jdbc.sql("""
+                INSERT INTO activity (user_id, kind, title, day, client_request_id, created_at)
+                SELECT id, 'MISSION', 'Call grandma', :yesterday, gen_random_uuid(), now()
+                FROM app_user WHERE username = :username
+                """)
+                .param("yesterday", LocalDate.now(ZoneId.of("Europe/Prague")).minusDays(1))
+                .param("username", username)
+                .update();
+        page.reload();
+        assertThat(page.locator("#raid .buff")).hasText("Morale +2%: 1 of you fought yesterday");
+
+        jdbc.sql("""
+                UPDATE raid SET hp_remaining = 0, status = 'DEFEATED'
+                WHERE guild_id = (SELECT m.guild_id FROM guild_member m JOIN app_user u ON u.id = m.user_id
+                                  WHERE u.username = :username)
+                """).param("username", username).update();
+        page.reload();
+        assertThat(page.locator("#raid .boss-name")).containsText("defeated");
+        assertThat(page.locator("#raid .buff")).hasCount(0);
+    }
+
     private void foundGuild(Page page, String name) {
         goTo(page, "Aura Farm");
         page.getByLabel("Guild name").fill(name);

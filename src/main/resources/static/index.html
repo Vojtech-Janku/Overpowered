@@ -718,6 +718,9 @@
         el("p", { className: "boss-name" }, bossTitle(raid), " ",
           t.raidStatus[raid.status] && el("span", { className: "raid-status" }, t.raidStatus[raid.status])),
         // replaceChildren, unlike el, would print a null: "" stands for nothing here.
+        // Morale is for hitting, so a beaten boss shows none.
+        raid.morale && raid.status === "ACTIVE" ? el("p", { className: "buff" },
+          t.morale(raid.morale.percent, raid.morale.members)) : "",
         raid.buff ? el("p", { className: "buff" },
           t.inspired(raid.buff.displayName, raid.buff.percent, untilTime(raid.buff.until))) : "",
         tagline ? el("p", { className: "boss-tagline" }, tagline) : "",
