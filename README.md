@@ -63,8 +63,8 @@ lasts 30 days, and with nightly backups.
   Otherwise, the first breathing or wall-staring of the day there charges the class skill.
 - **Guilds and raids.** Friends join a guild with an invite code and fight a weekly boss whose HP
   grows with the guild.
-- **Morale.** Everyone in the guild who finished something yesterday makes all of the guild's hits
-  land harder today, the more the higher their Charisma.
+- **Morale.** The Charisma of everyone in the guild who finished something yesterday makes all of
+  the guild's hits land harder today, and more so the more of them there were.
 - **Wagers.** A player drags a quest onto a coin and stakes gold on it, more for a harder quest.
   The first guildmate to finish it within a week takes the stake, the quest's pay and some Aura.
 - **Class skills.** Each class has one skill against the boss, charged by the day's first

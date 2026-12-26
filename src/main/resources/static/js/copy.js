@@ -43,7 +43,7 @@ export const copy = {
   statInfo: {
     STR: { name: "Strength", text: "Physical strength and body ability: to do, not to be." },
     INT: { name: "Intelligence", text: "Analysing and solving problems. The rational. Brain muscles." },
-    CHA: { name: "Charisma", text: "Social abilities and soft skills. Emotional intelligence. When you finish something, your whole guild hits the boss harder the next day, and Charisma raises by how much." },
+    CHA: { name: "Charisma", text: "Social abilities and soft skills. Emotional intelligence. When you finish something, your Charisma makes the whole guild hit the boss harder the next day, and even more the more of you were active." },
     DEX: { name: "Dexterity", text: "Refined, precise acts, creation and craftsmanship, art." },
     TEN: { name: "Tenacity", text: "The physical and mental ability to overcome hardship: constitution and willpower in one. The longer a habit's streak, the harder it hits the boss, and Tenacity raises how far that goes." },
   },
@@ -257,7 +257,7 @@ export const copy = {
     // What a skill did, after its name: "20 damage", or "+20 Aura · 20 damage · killing blow".
     skillUsed: (name, reward) => `${name}: ${reward}`,
     shouted: (name, percent, hours) => `${name}! Your guild hits ${percent}% harder for ${hours} hours.`,
-    morale: (percent, members) => `Morale +${percent}%: ${members} of you fought yesterday`,
+    morale: ({ percent, members, charisma }) => `Morale +${percent}%: ${members} fought yesterday with ${charisma} CHA`,
     inspired: (name, percent, until) => `Inspired by ${name}: every hit +${percent}% until ${until}`,
     skillErrors: { 409: "Not now: the skill needs a charge from the Monastery and a boss to fight." },
     noGuild: "Bosses are fought by a guild.",

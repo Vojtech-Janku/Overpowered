@@ -130,12 +130,11 @@ public final class Rewards {
     public static final int SHOUT_HOURS = 24;
 
     /**
-     * Morale: how much harder every hit in the guild lands today for each member who finished
-     * something yesterday, in percent.
+     * Morale: the Charisma levels of everyone who finished something yesterday, times how many they
+     * were, and for each this many of that, every hit in the guild lands 1% harder today. So one
+     * Charisma level is half a percent for each person who was there.
      */
-    public static final int MORALE_PERCENT = 2;
-    /** How much more such a member adds for each of their Charisma levels, in percent. */
-    public static final int MORALE_PERCENT_PER_CHA_LEVEL = 1;
+    public static final int MORALE_CHA_PER_PERCENT = 2;
     /** The most that morale adds, in percent, however big the guild. */
     public static final int MORALE_LIMIT_PERCENT = 50;
 
