@@ -90,23 +90,35 @@ public class MonasteryService {
     }
 
     /**
-     * The latest fall the player can still atone for: within the window, without an ATONEMENT
-     * event for the same day, and not skipped. Empty when there is none.
+     * The falls the player can still atone for: neither atoned for nor skipped, and the player got
+     * up from it (did a habit again) less than a week ago, or hasn't yet. Missed days in a row are
+     * one fall. Until December 2026 each was a fall of its own, and of those only the last counts.
      */
+    private static final String OPEN_FALLS = """
+            SELECT fall.period_start
+            FROM xp_event fall
+            WHERE fall.user_id = :userId AND fall.source = 'MISSED_DAY'
+              AND NOT EXISTS (SELECT 1 FROM habit_instance up
+                              WHERE up.user_id = fall.user_id AND up.status = 'DONE'
+                                AND up.period_start > fall.period_start AND up.period_start <= :windowStart)
+              AND NOT EXISTS (SELECT 1 FROM xp_event later
+                              WHERE later.user_id = fall.user_id AND later.source = 'MISSED_DAY'
+                                AND later.period_start > fall.period_start
+                                AND NOT EXISTS (SELECT 1 FROM habit_instance up
+                                                WHERE up.user_id = fall.user_id AND up.status = 'DONE'
+                                                  AND up.period_start > fall.period_start
+                                                  AND up.period_start < later.period_start))
+              AND NOT EXISTS (SELECT 1 FROM xp_event atonement
+                              WHERE atonement.user_id = fall.user_id AND atonement.source = 'ATONEMENT'
+                                AND atonement.period_start = fall.period_start)
+              AND NOT EXISTS (SELECT 1 FROM skipped_fall skipped
+                              WHERE skipped.user_id = fall.user_id AND skipped.fall_day = fall.period_start)
+            """;
+
+    /** The latest fall the player can still atone for. Empty when there is none. */
     @Transactional(readOnly = true)
     public Optional<LocalDate> fallenDay(long userId, LocalDate today) {
-        return jdbc.sql("""
-                SELECT fall.period_start
-                FROM xp_event fall
-                WHERE fall.user_id = :userId AND fall.source = 'MISSED_DAY' AND fall.period_start >= :windowStart
-                  AND NOT EXISTS (SELECT 1 FROM xp_event atonement
-                                  WHERE atonement.user_id = fall.user_id AND atonement.source = 'ATONEMENT'
-                                    AND atonement.period_start = fall.period_start)
-                  AND NOT EXISTS (SELECT 1 FROM skipped_fall skipped
-                                  WHERE skipped.user_id = fall.user_id AND skipped.fall_day = fall.period_start)
-                ORDER BY fall.period_start DESC
-                LIMIT 1
-                """)
+        return jdbc.sql(OPEN_FALLS + "ORDER BY fall.period_start DESC LIMIT 1")
                 .param("userId", userId)
                 .param("windowStart", today.minusDays(Rewards.ATONEMENT_WINDOW_DAYS))
                 .query(LocalDate.class)
@@ -196,20 +208,13 @@ public class MonasteryService {
     }
 
     private boolean isOpenFall(long userId, LocalDate fallDay, LocalDate today) {
-        if (fallDay.isBefore(today.minusDays(Rewards.ATONEMENT_WINDOW_DAYS))) {
-            return false;
-        }
-        return jdbc.sql("""
-                SELECT EXISTS (SELECT 1 FROM xp_event
-                               WHERE user_id = :userId AND source = 'MISSED_DAY' AND period_start = :fallDay)
-                   AND NOT EXISTS (SELECT 1 FROM xp_event
-                                   WHERE user_id = :userId AND source = 'ATONEMENT' AND period_start = :fallDay)
-                   AND NOT EXISTS (SELECT 1 FROM skipped_fall WHERE user_id = :userId AND fall_day = :fallDay)
-                """)
+        return jdbc.sql(OPEN_FALLS + "AND fall.period_start = :fallDay")
                 .param("userId", userId)
+                .param("windowStart", today.minusDays(Rewards.ATONEMENT_WINDOW_DAYS))
                 .param("fallDay", fallDay)
-                .query(Boolean.class)
-                .single();
+                .query(LocalDate.class)
+                .optional()
+                .isPresent();
     }
 
     private boolean practiceDoneOn(long userId, LocalDate day) {

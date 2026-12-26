@@ -89,7 +89,7 @@ public final class Rewards {
 
     /** Aura won back by the reflection written after a fall, once per fall. */
     public static final int REFLECTION_AURA = 3;
-    /** Days after a fall in which it can still be atoned for with a reflection. */
+    /** Days after the last missed day of a fall in which it can still be atoned for with a reflection. */
     public static final int ATONEMENT_WINDOW_DAYS = 7;
 
     // --- Aura from the day, the raid and the Aura Farm ----------------------------------------
@@ -98,7 +98,7 @@ public final class Rewards {
     public static final int PERFECT_DAY_AURA = 10;
     /** Aura for meeting a habit's goal of so many times a week or month, once per habit per period. */
     public static final int HABIT_GOAL_AURA = 10;
-    /** Aura for a day on which no habit was done: a fall. */
+    /** Aura for a day on which no habit was done: a fall. Missed days in a row are one fall. */
     public static final int MISSED_DAY_AURA = -5;
     /** Aura for a beaten boss, the same for every guildmate who landed a hit on it. */
     public static final int BOSS_DEFEATED_AURA = 20;

@@ -70,7 +70,7 @@ export const copy = {
       KUDOS: () => "Each kudos on a flex that earned Aura",
       PRACTICE: () => "The day's first exercise in the Monastery",
       QUESTLINE_FAILED: () => "A failed questline",
-      MISSED_DAY: () => "A fall: a day with habits to do and none of them done",
+      MISSED_DAY: () => "A fall: a day with habits to do and none of them done. Missed days in a row are one fall",
     },
   },
   days: {
