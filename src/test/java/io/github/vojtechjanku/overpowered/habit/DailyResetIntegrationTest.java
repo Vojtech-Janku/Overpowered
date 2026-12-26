@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -125,6 +126,38 @@ class DailyResetIntegrationTest {
         assertThat(count(userId, NOV_23, "FAILED")).isEqualTo(1);
         assertThat(auraEvents(userId, "PERFECT_DAY")).isEmpty();
         assertThat(auraEvents(userId, "MISSED_DAY")).isEmpty();
+    }
+
+    @Test
+    void twoWeeksAwayAreOneFall() throws Exception {
+        var player = newPlayerWithBothHabits("Europe/Prague");
+        for (int day = 1; day <= 14; day++) {
+            clock.set(NOON.plus(Duration.ofDays(day)));
+            job.resetUsers();
+        }
+
+        long userId = userIdOf(player);
+        assertThat(count(userId, NOV_23.plusDays(13), "FAILED")).isEqualTo(2);
+        assertThat(auraEvents(userId, "MISSED_DAY")).containsExactly(-5);
+        // Back after two weeks, the player can still reflect on it.
+        mvc.perform(get("/api/monastery").session(player))
+                .andExpect(jsonPath("$.fallenDay").value("2026-11-23"));
+    }
+
+    @Test
+    void aDayMissedAfterAHabitDoneIsANewFall() throws Exception {
+        var player = newPlayerWithBothHabits("Europe/Prague");
+        clock.set(NOON.plus(Duration.ofDays(1)));
+        job.resetUsers();
+        tap(player, todaysInstanceIds(player).getFirst()).andExpect(status().isOk());
+
+        clock.set(NOON.plus(Duration.ofDays(2)));
+        job.resetUsers();
+        assertThat(auraEvents(userIdOf(player), "MISSED_DAY")).containsExactly(-5);
+
+        clock.set(NOON.plus(Duration.ofDays(3)));
+        job.resetUsers();
+        assertThat(auraEvents(userIdOf(player), "MISSED_DAY")).containsExactly(-5, -5);
     }
 
     @Test

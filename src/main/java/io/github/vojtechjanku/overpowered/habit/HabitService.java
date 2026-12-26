@@ -657,12 +657,33 @@ public class HabitService {
 
         if (result.total() > 0 && result.done() == result.total()) {
             awardAura(userId, Rewards.PERFECT_DAY_AURA, "PERFECT_DAY", yesterday, now);
-        } else if (result.total() > 0 && result.done() == 0 && result.goalTicks() == 0) {
+        } else if (result.total() > 0 && result.done() == 0 && result.goalTicks() == 0
+                && !alreadyFallen(userId, yesterday)) {
             // A fall: it costs Aura, and the Monastery offers a reflection that wins some back.
             awardAura(userId, Rewards.MISSED_DAY_AURA, "MISSED_DAY", yesterday, now);
         }
 
         generateFor(userId, today);
+    }
+
+    /**
+     * Whether a fall before {@code day} still lasts: no habit has been done since. Missed days in
+     * a row are one fall, so two weeks away cost as much as one day.
+     */
+    private boolean alreadyFallen(Long userId, LocalDate day) {
+        return jdbc.sql("""
+            SELECT EXISTS (
+                SELECT 1 FROM xp_event fall
+                WHERE fall.user_id = :userId AND fall.source = 'MISSED_DAY' AND fall.period_start < :day
+                AND NOT EXISTS (
+                    SELECT 1 FROM habit_instance i
+                    WHERE i.user_id = fall.user_id AND i.status = 'DONE'
+                    AND i.period_start > fall.period_start AND i.period_start < :day))
+        """)
+        .param("userId", userId)
+        .param("day", day)
+        .query(Boolean.class)
+        .single();
     }
 
 }

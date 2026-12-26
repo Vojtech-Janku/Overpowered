@@ -27,8 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * The Monastery: a fall can be atoned for with a reflection within a week, once, or skipped for
- * nothing, and the first practice of the day pays a little Aura.
+ * The Monastery: a fall can be atoned for with a reflection within a week of getting up, once, or
+ * skipped for nothing, and the first practice of the day pays a little Aura.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -83,12 +83,38 @@ class MonasteryIntegrationTest {
     }
 
     @Test
-    void aFallOlderThanSevenDaysIsGone() throws Exception {
+    void aFallIsGoneAWeekAfterThePlayerGotUp() throws Exception {
         var player = players.register("BARD");
         fall(player, today.minusDays(8));
+        habitDone(player, today.minusDays(7));
 
         fallenDay(player).andExpect(jsonPath("$.fallenDay").doesNotExist());
         reflect(player, today.minusDays(8)).andExpect(status().isConflict());
+    }
+
+    /** Missed days in a row are one fall, so its week starts with the last of them. */
+    @Test
+    void aLongFallCanBeReflectedOnAfterTheReturn() throws Exception {
+        var player = players.register("BARD");
+        fall(player, today.minusDays(20));
+        fallenDay(player).andExpect(jsonPath("$.fallenDay").value(today.minusDays(20).toString()));
+
+        habitDone(player, today.minusDays(6));
+        fallenDay(player).andExpect(jsonPath("$.fallenDay").value(today.minusDays(20).toString()));
+        reflect(player, today.minusDays(20)).andExpect(status().isCreated());
+        fallenDay(player).andExpect(jsonPath("$.fallenDay").doesNotExist());
+    }
+
+    /** Until December 2026 every missed day was a fall of its own: those rows are still there. */
+    @Test
+    void oldFallsInARowAreReflectedOnOnce() throws Exception {
+        var player = players.register("BARD");
+        for (int day = 20; day >= 1; day--) fall(player, today.minusDays(day));
+
+        fallenDay(player).andExpect(jsonPath("$.fallenDay").value(today.minusDays(1).toString()));
+        reflect(player, today.minusDays(2)).andExpect(status().isConflict());
+        reflect(player, today.minusDays(1)).andExpect(status().isCreated());
+        fallenDay(player).andExpect(jsonPath("$.fallenDay").doesNotExist());
     }
 
     @Test
@@ -180,6 +206,7 @@ class MonasteryIntegrationTest {
     void skippingTheLatestFallLeavesAnOlderOpenOneToReflectOn() throws Exception {
         var player = players.register("BARD");
         fall(player, today.minusDays(5));
+        habitDone(player, today.minusDays(3));
         fall(player, today.minusDays(1));
 
         skip(player, today.minusDays(1)).andExpect(status().isNoContent());
@@ -192,6 +219,7 @@ class MonasteryIntegrationTest {
     void onlyAnOpenFallCanBeSkipped() throws Exception {
         var player = players.register("BARD");
         fall(player, today.minusDays(8));
+        habitDone(player, today.minusDays(7));
         fall(player, today.minusDays(3));
         reflect(player, today.minusDays(3)).andExpect(status().isCreated());
 
@@ -294,6 +322,16 @@ class MonasteryIntegrationTest {
         jdbc.sql("""
                 INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
                 VALUES (:userId, 'AURA', -5, 'MISSED_DAY', :day, now())
+                """)
+                .param("userId", player.id())
+                .param("day", day)
+                .update();
+    }
+
+    private void habitDone(Player player, LocalDate day) {
+        jdbc.sql("""
+                INSERT INTO habit_instance (habit_id, user_id, period_start, status, completed_at)
+                SELECT id, user_id, :day, 'DONE', now() FROM habit WHERE user_id = :userId ORDER BY id LIMIT 1
                 """)
                 .param("userId", player.id())
                 .param("day", day)
