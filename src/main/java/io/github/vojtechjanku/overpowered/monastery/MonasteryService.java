@@ -92,7 +92,7 @@ public class MonasteryService {
     /**
      * The falls the player can still atone for: neither atoned for nor skipped, and the player got
      * up from it (did a habit again) less than a week ago, or hasn't yet. Missed days in a row are
-     * one fall. Until December 2026 each was a fall of its own, and of those only the last counts.
+     * one fall.
      */
     private static final String OPEN_FALLS = """
             SELECT fall.period_start
@@ -101,13 +101,6 @@ public class MonasteryService {
               AND NOT EXISTS (SELECT 1 FROM habit_instance up
                               WHERE up.user_id = fall.user_id AND up.status = 'DONE'
                                 AND up.period_start > fall.period_start AND up.period_start <= :windowStart)
-              AND NOT EXISTS (SELECT 1 FROM xp_event later
-                              WHERE later.user_id = fall.user_id AND later.source = 'MISSED_DAY'
-                                AND later.period_start > fall.period_start
-                                AND NOT EXISTS (SELECT 1 FROM habit_instance up
-                                                WHERE up.user_id = fall.user_id AND up.status = 'DONE'
-                                                  AND up.period_start > fall.period_start
-                                                  AND up.period_start < later.period_start))
               AND NOT EXISTS (SELECT 1 FROM xp_event atonement
                               WHERE atonement.user_id = fall.user_id AND atonement.source = 'ATONEMENT'
                                 AND atonement.period_start = fall.period_start)
