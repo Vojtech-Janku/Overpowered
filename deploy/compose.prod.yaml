@@ -43,6 +43,8 @@ services:
     restart: unless-stopped
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?fill in deploy/.env}
+      # Caddy needs a name here even when there is nothing to forward; .invalid never exists.
+      REDIRECT_FROM: ${REDIRECT_FROM:-http://nothing.invalid}
     ports:
       - "80:80"
       - "443:443"

@@ -148,10 +148,15 @@ anyone can read what the update prints; it prints no secrets and nothing from th
 the key away, delete the line that ends in `overpowered-update` from `~/.ssh/authorized_keys` on the
 server.
 
-## 10. Your own domain later
+## 10. Your own domain
 
 1. Buy the domain from any domain seller.
-2. In its DNS settings, add an `A` record pointing at the server's public IP.
-3. Change `SITE_ADDRESS` in `deploy/.env` to the domain.
-4. Run `docker compose -f deploy/compose.prod.yaml up -d`. Caddy gets a certificate for the new
-   name.
+2. In its DNS settings, delete the seller's parking records and add an `A` record with an empty
+   host (the domain itself) pointing at the server's public IP.
+3. Wait until the domain leads to the server. On the server, `getent ahostsv4 <your domain>` must
+   show its public IP and nothing else. Switching earlier takes the site down until it does.
+4. In `deploy/.env`, set `SITE_ADDRESS` to the domain and `REDIRECT_FROM` to the old address. Keep the
+   old address at DuckDNS, so its links go on working.
+5. Run `~/Overpowered/deploy/update.sh`. Caddy gets a certificate for the new name.
+
+Players log in once more at the new address, and install the app on their phone again from there.
