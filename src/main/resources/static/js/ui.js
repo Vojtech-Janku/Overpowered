@@ -94,6 +94,47 @@ export function updateHeader(status) {
   document.querySelector("[data-aura]").textContent = status.aura;
   document.querySelector("[data-gold]").textContent = status.gold;
   renderPlaces(status);
+  showLoot(status.loot);
+}
+
+/**
+ * The card about what a boss dropped, at the bottom of whichever page is open. It stays, and comes
+ * back with the next page, until the player puts the item on or closes the card. After a killing blow
+ * it waits for the toast to go: first the boss falls, then what it leaves behind.
+ */
+function showLoot(loot) {
+  if (loot && document.querySelector('.toast[data-kind="kill"]:not([hidden])')) {
+    setTimeout(() => showLoot(loot), 300);
+    return;
+  }
+  const shown = document.querySelector(".loot");
+  if (shown?.dataset.item === String(loot?.itemId)) return;
+  shown?.remove();
+  if (!loot) return;
+  const t = copy.loot;
+  const act = async (button, action) => {
+    button.disabled = true;
+    try {
+      await api.post(`/api/market/items/${loot.itemId}/${action}`);
+      card.remove();
+      const status = await refreshHeader();
+      // A page that shows the avatar or the items draws them again.
+      if (action === "equip") document.dispatchEvent(new CustomEvent("equipped", { detail: status }));
+    } catch (error) {
+      toast(messageFor(error), "error");
+      button.disabled = false;
+    }
+  };
+  const card = el("section", { className: "loot", role: "status", dataset: { item: loot.itemId } },
+    el("img", { className: "item-art", dataset: { slot: loot.slot }, src: `/img/items/${loot.art}.webp`, alt: "" }),
+    el("div", {},
+      el("p", { className: "loot-from" }, t.droppedBy(loot.bossName)),
+      el("p", { className: "item-name" }, loot.name),
+      el("p", { className: "desc" }, loot.description),
+      el("div", { className: "loot-actions" },
+        el("button", { type: "button", className: "small", onclick: (event) => act(event.currentTarget, "equip") }, t.equip),
+        el("button", { type: "button", className: "small ghost", onclick: (event) => act(event.currentTarget, "seen") }, t.later))));
+  document.body.append(card);
 }
 
 /**

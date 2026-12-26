@@ -1,9 +1,11 @@
 package io.github.vojtechjanku.overpowered.market;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.vojtechjanku.overpowered.market.MarketService.ItemView;
@@ -36,6 +38,13 @@ public class MarketController {
     @PostMapping("/api/market/items/{id}/equip")
     public ItemView equip(@PathVariable int id, @AuthenticationPrincipal AppUserPrincipal me) {
         return service.equip(me.id(), id);
+    }
+
+    /** The card about loot was closed. An item not owned is ignored. */
+    @PostMapping("/api/market/items/{id}/seen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void seen(@PathVariable int id, @AuthenticationPrincipal AppUserPrincipal me) {
+        service.seen(me.id(), id);
     }
 
     @PostMapping("/api/market/items/{id}/unequip")

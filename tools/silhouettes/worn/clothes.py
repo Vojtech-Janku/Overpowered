@@ -1,4 +1,4 @@
-"""Cloaks and the robes.
+"""Cloaks and robes.
 
 A cloak comes apart into its mantle (the collar and what lies on the shoulders), bent over the shoulders in
 front of the body, and its cloth, hung behind it. Many figures have a cape or a coat of their own that is part of
@@ -11,7 +11,7 @@ from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
 from geo import add, angle_of, dist, lerp, rot, v as way
-from raster import art, bend, curve, drape, inside, outside, piece, shade, stack, without
+from raster import art, bend, curve, drape, inside, outside, piece, shade, spread, stack, untrimmed, without
 from worn import Worn
 
 # The cut-outs, in their pixels. {shoulders}, {clasp} (its middle first), {rim} (the collar's two corners) and
@@ -181,6 +181,29 @@ STAR = dict(
            [(268, 110), (273, 370), (273, 657)],
            [(340, 110), (355, 210), (388, 295), (385, 380), (412, 480), (438, 580), (438, 657)]])
 
+# The Flagellant saint's robe, worn open: marked as the cloaks are, but the clasp is the middle of the chest, with
+# the two lapels round it. {lines} run down its two front panels, which end at the outer ones; {opening} is what
+# shows between the panels, the lining, {tails} are the ragged sides, from their outer edge to the panel, and {sleeve}
+# is the left sleeve from under the cape to its cuff, its two edges.
+SAINT = dict(
+    shoulders=((255, 78), (478, 78)), clasp=[(385, 105), (355, 66), (408, 66), (318, 92), (453, 88), (375, 175), (420, 175)],
+    rim=((322, 26), (428, 26)), tips=((192, 235), (538, 204)),
+    mantle=[(270, -5), (470, -5), (470, 60), (484, 72), (490, 100), (503, 132), (522, 162), (546, 200), (540, 215),
+            (508, 208), (470, 186), (476, 174), (447, 154), (440, 152), (428, 182), (419, 212), (378, 212),
+            (366, 190), (345, 200), (326, 188), (319, 176), (285, 197), (264, 207), (264, 219), (243, 223), (250, 212),
+            (230, 220), (187, 242), (196, 222), (206, 200), (192, 176), (215, 142), (228, 110), (240, 68), (268, 58)],
+    mouth=[(333, -5), (404, -5), (405, 17), (407, 50), (408, 68), (411, 100), (410, 150), (418, 214),
+           (380, 214), (375, 175), (365, 125), (356, 90), (352, 66), (340, 46), (331, 24)], stiff=True,
+    lines=[[(250, 75), (262, 200), (250, 300), (228, 400), (195, 490), (165, 570), (142, 630), (150, 711)],
+           [(385, 75), (397, 250), (385, 450), (362, 600), (362, 711)],
+           [(478, 75), (482, 200), (497, 300), (515, 400), (528, 480), (545, 560), (556, 630), (545, 711)]],
+    opening=[(357, 60), (357, 95), (366, 125), (376, 175), (380, 215), (378, 260), (370, 340), (366, 410), (363, 464),
+             (343, 448), (340, 485), (306, 516), (291, 507), (284, 495), (264, 590), (256, 715), (470, 715), (466, 640), (461, 560),
+             (454, 492), (449, 450), (430, 350), (418, 275), (414, 212), (411, 150), (412, 100), (406, 60)],
+    sleeve=([(196, 252), (168, 305), (138, 345), (126, 378)], [(258, 252), (238, 300), (214, 340), (206, 378)]),
+    tails=([(240, 75), (188, 160), (140, 290), (128, 400), (60, 495), (-3, 600), (0, 711)],
+           [(486, 75), (546, 195), (540, 290), (572, 365), (690, 470), (752, 600), (752, 711)]))
+
 # How the star robes hang from each figure: down its {spine}, from between the shoulders to the hem, and how {wide}
 # they are at the shoulders, at the waist and at the hem. A hem of three quarters of the length is as the picture has
 # it. {leg} is round a raised leg, which comes out in front of them. Or, for a figure that sits or crouches: the left
@@ -212,6 +235,28 @@ ROBES = {
 # The figures with a hand at the head, and which.
 HAND_UP = {"bard-3": "r", "bard-4": "r"}
 
+# The saint's collar on the figures whose neck comes forward out of the shoulders. For each side of the opening: the
+# tip of the collar, the outer and the inner end of its top, the notch, the tip of the lapel and its lower end. And
+# where the cape goes: its two shoulders, its two tips and its top edge beside the collar.
+NECK = [[(295, 58), (322, 5), (333, 4), (352, 66), (316, 92), (375, 200)],
+        [(452, 48), (410, 5), (404, 4), (408, 64), (450, 90), (412, 200)],
+        [(255, 78), (478, 78), (192, 235), (538, 204), (268, 58)]]
+COLLAR = {
+    "fighter-4": [[(72, 67), (85, 53), (90, 53), (95, 74), (81, 84), (92, 124)],
+                  [(129, 70), (120, 57), (117, 57), (111, 76), (124, 86), (104.5, 125)],
+                  [(48, 74), (131, 81), (22, 131), (150, 128), (64, 69)]],
+    "fighter-5": [[(107, 143), (125, 145.5), (128.5, 147), (119, 159), (108, 160), (109.5, 186)],
+                  [(141, 177), (138.5, 165), (137, 164), (127, 171), (133, 184), (114, 195)],
+                  [(96, 143), (142, 188), (67, 167), (138, 208), (101, 139)]],
+}
+
+# Where the saint's robe hangs otherwise than the star robes: open, it falls narrower over a bent leg.
+OPEN = {
+    "fighter-5": [[(98, 152), (90, 180), (66, 208), (40, 245), (18, 278)],
+                  [(118, 168), (111, 195), (108, 222), (106, 248), (104, 268)],
+                  [(136, 172), (141, 196), (150, 218), (158, 244), (162, 270)]],
+}
+
 
 def similar(a, b, to_a, to_b, size=1.0, shift=(0, 0)):
     """The move, turn and scale that brings the points {a} and {b} to {to_a} and {to_b}, as a function; {size}
@@ -232,7 +277,7 @@ def mirror(img, c):
 
     def flip(p):
         return [flip(q) for q in p] if isinstance(p[0], (tuple, list)) else (w - 1 - p[0], p[1])
-    c = {k: flip(v) for k, v in c.items()}
+    c = {k: v if v is True else flip(v) for k, v in c.items()}
     return img[:, ::-1], c | {k: c[k][::-1] for k in ("shoulders", "rim", "tips", "lines")}   # left and right
 
 
@@ -256,11 +301,24 @@ def mantle(f, img, c):
     clasp = move(c["clasp"][0])
     off = way(clasp, own.get("clasp", clasp))
     jaw = [add(j["head"], rot((x * rx, 0.95 * ry), j["head_tilt"])) for x in (-1.15, 1.15)]
-    pins = [(p, move(p)) for p in (*c["shoulders"], *c["tips"])]
+    stiff = c.get("stiff", False)   # a collar that stands by itself, in the picture's own form
+
+    def end(p, side):
+        """Where a shoulder or a tip of the cape comes to lie. One that a stiff collar is moved towards makes room,
+        or the lapel between them would crumple."""
+        room = 0.8 if stiff and off[0] * side > 0 else 0
+        return p, add(move(p), (off[0] * room, off[1] * room))
+    pins = [end(p, side) for pair in (c["shoulders"], c["tips"]) for p, side in zip(pair, (-1, 1))]
     pins += [(p, add(move(p), off)) for p in c["clasp"]]   # all moved alike: the clasp keeps its form
-    pins += zip(c["rim"], own.get("rim", jaw))
+    if stiff and f.name in COLLAR:
+        pins = [pin for part in zip(NECK, COLLAR[f.name]) for pin in zip(*part)]
+    elif stiff:
+        pins += [(p, add(move(p), off)) for p in c["rim"]]
+    else:
+        pins += zip(c["rim"], own.get("rim", jaw))
     whole = piece(img, c["mantle"])
-    front, collar = bend(without(whole, c["mouth"]), pins), bend(piece(whole, c["mouth"]), pins)
+    mouth = Polygon(c["mouth"]).buffer(5 if stiff else 0)   # it goes on a little behind the front: no seam
+    front, collar = bend(without(whole, c["mouth"]), pins), bend(piece(whole, mouth), pins)
     return outside(front, hand_up(f)), collar
 
 
@@ -323,4 +381,65 @@ def star_robes(f):
     return Worn(back=collar, front=stack(robe, cape))
 
 
-ITEMS = {name: cloak(name) for name in CLOAKS} | {"star-robes": star_robes}
+def sleeve(f, side):
+    """A sleeve of the saint's robe on the arm on the {side}, "l" or "r", from under the short cape to below the
+    elbow, or to the elbow of an arm bent sharply."""
+    img, (outer, inner) = art("saint-robe"), SAINT["sleeve"]
+    s, e, w = (f.j[side + k] for k in "sew")
+    if side == "r":
+        img, m = mirror(img, SAINT | dict(outer=outer, inner=inner))
+        outer, inner = m["outer"], m["inner"]
+    fold = abs((angle_of(way(e, w)) - angle_of(way(s, e)) + 180) % 360 - 180)
+    end = lerp(e, w, 0.12 if fold > 75 else 0.55)
+    line = curve([lerp(s, e, 0.3), lerp(s, e, 0.75), lerp(e, end, 0.4), end], 12)
+    d = np.gradient(line, axis=0)
+    n = np.column_stack([-d[:, 1], d[:, 0]]) / np.hypot(*d.T)[:, None]
+    if side == "r":
+        n = -n
+    wide = np.linspace(7.0, 10.5, 12)[:, None] * f.scale
+    pair = [(outer, line + n * wide), (inner, line - n * wide)][::1 if side == "l" else -1]
+    return drape(img, [p[0] for p in pair], [p[1] for p in pair])
+
+
+def saint_robe(f):
+    """An open robe: its tails and its lining behind the body, a panel down each side of it, the arms in front of
+    them, and the collar and the short cape on the shoulders on top."""
+    img, c, own, robe = art("saint-robe"), SAINT, CLOTH[f.name], OPEN.get(f.name, ROBES[f.name])
+    cape, collar = mantle(f, img, c)
+    if f.look < 0:
+        img, m = mirror(img, {k: v for k, v in c.items() if k != "tails"} | dict(outer=c["tails"][0], inner=c["tails"][1]))
+        c = m | dict(tails=(m["inner"], m["outer"]))
+    lines = c["lines"]
+    left, middle, right = (curve(line, 24) for line in hung(robe, f.look, lines))
+    limbs = [f.arm("l"), f.arm("r")]
+    if "leg" in robe:
+        # The panel ends at the raised leg: it does not come out again below the knee.
+        leg = robe["leg"][:5]
+        limbs.append(Polygon([*leg, (leg[0][0], leg[-1][1])]))
+    outer = Polygon([*lines[0], *lines[2][::-1]]).buffer(0)
+    panels = outside(drape(without(piece(img, outer), c["opening"]), lines, [left, middle, right]), unary_union(limbs))
+    panels = panels * (1 - collar[..., 3:])   # nothing of them between the lapels of the cape
+
+    cloth_only = untrimmed(img)   # the cuffs are on the arms, not among the tails
+    behind = [drape(piece(img, c["opening"]), lines, [left, middle, right])]
+    for side, edge, art_edge, art_panel, to in ((-1, left, c["tails"][0], lines[0], own["left"]),
+                                                (1, right, c["tails"][1], lines[2], own["right"])):
+        # As far out as the cloaks hang, or as far beyond the panel as in the picture.
+        t = np.linspace(0, 1, len(edge))
+        flare = np.clip(edge[:, 0] + side * 34 * t ** 1.5, 3, 197)
+        hang = curve(to, len(edge))
+        x = np.maximum(hang[:, 0] * side, flare * side) * side
+        out = np.column_stack([x, np.maximum(hang[:, 1], edge[:, 1])])
+        inner = edge + (middle - edge) * 0.3
+        pair = [(art_edge, out), (art_panel, inner)][::-side]
+        behind.append(drape(cloth_only, [p[0] for p in pair], [p[1] for p in pair]))
+    cloth = coat = stack(*behind)
+    cover = own_cape(f)
+    if not cover.is_empty and not own.get("rock"):
+        # Between the ragged tails the own cape would show black: it takes the cloth's colours, in its shadow.
+        coat = stack(shade(spread(cloth), 0.6), cloth)
+    return Worn(back=stack(cloth, collar), coat=None if cover.is_empty else inside(coat, cover),
+                front=stack(panels, sleeve(f, "l"), sleeve(f, "r"), cape))
+
+
+ITEMS = {name: cloak(name) for name in CLOAKS} | {"star-robes": star_robes, "saint-robe": saint_robe}

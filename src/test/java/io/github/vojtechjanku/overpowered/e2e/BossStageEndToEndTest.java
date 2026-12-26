@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.assertions.LocatorAssertions;
 import com.microsoft.playwright.options.AriaRole;
 
 import org.junit.jupiter.api.Test;
@@ -90,6 +91,49 @@ class BossStageEndToEndTest extends EndToEndTest {
         assertThat(number).containsText("+3 streak");
         assertThat(number).hasAttribute("data-kind", "magical");
         assertThat(page.locator(".toast")).containsText("13 damage (3 from the streak)");
+    }
+
+    /** The Saint falls and leaves his robe: the card says so on any page until it is put on or closed. */
+    @Test
+    void aBeatenSaintLeavesHisRobeAndTheCardPutsItOn() {
+        String username = uniqueUsername("looter");
+        Page page = register(username, "Fighter");
+        goTo(page, "Aura Farm");
+        page.getByLabel("Guild name").fill("Finders");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create")).click();
+        assertThat(page.locator(".guild-name")).hasText("Finders");
+        goTo(page, "Dungeon");
+        assertThat(page.locator("#raid .boss-name")).not().isEmpty();
+        meet(username, "FLAGELLANT_SAINT");
+        jdbc.sql("UPDATE raid SET hp_remaining = 1 WHERE guild_id = (SELECT m.guild_id FROM guild_member m "
+                        + "JOIN app_user u ON u.id = m.user_id WHERE u.username = :username)")
+                .param("username", username)
+                .update();
+        page.reload();
+        Locator card = page.locator(".loot");
+        assertThat(card).isHidden();
+
+        openHabits(page).first().click();
+        // First the boss falls; the card comes when the toast of the killing blow is gone.
+        assertThat(page.locator(".toast")).containsText("killing blow");
+        assertThat(card).isHidden();
+        assertThat(card).isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(10_000));
+        assertThat(card).containsText("Dropped by Flagellant saint");
+        assertThat(page.locator("#raid .boss-tagline")).hasText(Pattern.compile(
+                "^You restrained the saint so he can no longer harm himself\\. .* the wounds he caused\\.$"));
+        assertThat(card).containsText("Vestments of the Saint");
+        page.waitForFunction("() => { const img = document.querySelector('.loot img'); return img.complete && img.naturalWidth > 0 }");
+
+        // Not answered yet: the next page still tells it.
+        goTo(page, "Aura Farm");
+        assertThat(card).isVisible();
+        assertThat(page.locator("#gear")).not().containsText("Vestments of the Saint");
+        card.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Put it on")).click();
+        assertThat(card).isHidden();
+        assertThat(page.locator("#gear")).containsText("Vestments of the Saint");
+        page.reload();
+        assertThat(page.locator("#gear")).containsText("Vestments of the Saint");
+        assertThat(card).isHidden();
     }
 
     /** A beaten boss stays on display for the rest of the week, and says so. */

@@ -19,8 +19,9 @@ import io.github.vojtechjanku.overpowered.user.PlayerLock;
 /**
  * The market, called the Agora on the pages; the code keeps the plain word.
  * Gear for gold, looks only. Five items of each group are for sale; an item no longer sold stays
- * with the players who bought it. Gold is a ledger like XP: the balance is the sum of gold_event, so
- * every coin can be explained, and a purchase is one more (negative) row.
+ * with the players who bought it, and one dropped by a boss is seen only by those who have it.
+ * Gold is a ledger like XP: the balance is the sum of gold_event, so every coin can be explained,
+ * and a purchase is one more (negative) row.
  */
 @Service
 public class MarketService {
@@ -41,25 +42,32 @@ public class MarketService {
 
     /**
      * An item as this player sees it. {@code buff} is a joke, never a number; null for most items.
-     * {@code forSale} is false for an item the Agora no longer sells, which only its owners see.
-     * {@code art} names its drawing, the picture and the layer the avatar wears; null for an item
-     * no longer sold.
+     * {@code name} is null for all but loot. {@code forSale} is false for an item the Agora no
+     * longer sells, or never did, which only its owners see. {@code art} names its drawing, the
+     * picture and the layer the avatar wears; null for an item no longer sold. {@code droppedBy} is
+     * the boss an item comes from, and such an item has no price (0); null for the rest.
      */
-    public record ItemView(int id, String slot, String category, String description, String buff, int price,
-                           boolean nod, boolean owned, boolean equipped, boolean forSale, String art) { }
+    public record ItemView(int id, String slot, String category, String name, String description, String buff,
+                           int price, boolean nod, boolean owned, boolean equipped, boolean forSale, String art,
+                           String droppedBy) { }
 
     public record Purchase(long gold, ItemView item) { }
 
-    public record EquippedItem(int itemId, String slot, String description, String art) { }
+    public record EquippedItem(int itemId, String slot, String name, String description, String art) { }
+
+    /** An item a boss dropped, for the card that tells the player about it. */
+    public record Loot(int itemId, String slot, String name, String description, String art, String bossName) { }
 
     /** The slots in the order the Market and the avatar list them. */
     private static final String SLOT_ORDER =
             "array_position(ARRAY['WEAPON', 'SHIELD', 'ARMOUR', 'HEAD', 'CLOTHES', 'GEAR', 'EFFECT'], i.slot::text)";
 
     private static final String ITEMS = """
-            SELECT i.id, i.slot, i.category, i.description, i.buff, i.price, i.nod,
-                   p.user_id IS NOT NULL AS owned, COALESCE(p.equipped, false) AS equipped, i.for_sale, i.art
+            SELECT i.id, i.slot, i.category, i.name, i.description, i.buff, COALESCE(i.price, 0) AS price, i.nod,
+                   p.user_id IS NOT NULL AS owned, COALESCE(p.equipped, false) AS equipped, i.for_sale, i.art,
+                   b.name AS dropped_by
             FROM item i
+            LEFT JOIN boss b ON b.code = i.boss_code
             LEFT JOIN player_item p ON p.item_id = i.id AND p.user_id = :userId
             """;
 
@@ -106,7 +114,7 @@ public class MarketService {
             return new Purchase(gold, item);
         }
         if (!item.forSale()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This item is no longer sold");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This item is not for sale");
         }
         if (gold < item.price()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough gold");
@@ -148,6 +156,7 @@ public class MarketService {
                 .param("itemId", itemId)
                 .update();
         setEquipped(userId, itemId, true);
+        seen(userId, itemId);
         return item(userId, itemId);
     }
 
@@ -159,11 +168,37 @@ public class MarketService {
         return item(userId, itemId);
     }
 
+    /** The oldest loot the player hasn't seen yet, if any. */
+    @Transactional(readOnly = true)
+    public Optional<Loot> newLoot(long userId) {
+        return jdbc.sql("""
+                SELECT i.id AS item_id, i.slot, i.name, i.description, i.art, b.name AS boss_name
+                FROM player_item p
+                JOIN item i ON i.id = p.item_id
+                JOIN boss b ON b.code = i.boss_code
+                WHERE p.user_id = :userId AND p.unseen
+                ORDER BY p.bought_at, i.id
+                LIMIT 1
+                """)
+                .param("userId", userId)
+                .query(Loot.class)
+                .optional();
+    }
+
+    /** The player has seen this loot: its card doesn't come back. */
+    @Transactional
+    public void seen(long userId, int itemId) {
+        jdbc.sql("UPDATE player_item SET unseen = false WHERE user_id = :userId AND item_id = :itemId")
+                .param("userId", userId)
+                .param("itemId", itemId)
+                .update();
+    }
+
     /** What the avatar wears, in slot order. */
     @Transactional(readOnly = true)
     public List<EquippedItem> equipped(long userId) {
         return jdbc.sql("""
-                SELECT i.id AS item_id, i.slot, i.description, i.art
+                SELECT i.id AS item_id, i.slot, i.name, i.description, i.art
                 FROM player_item p
                 JOIN item i ON i.id = p.item_id
                 WHERE p.user_id = :userId AND p.equipped

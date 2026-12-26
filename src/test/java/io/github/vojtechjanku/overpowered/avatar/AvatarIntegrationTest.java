@@ -139,11 +139,12 @@ class AvatarIntegrationTest {
     }
 
     @Test
-    void everyItemForSaleHasAPictureAndIsDrawnOnEveryPose() {
-        List<String> sold = jdbc.sql("SELECT art FROM item WHERE for_sale ORDER BY id").query(String.class).list();
+    void everyItemForSaleOrDroppedHasAPictureAndIsDrawnOnEveryPose() {
+        List<String> items = jdbc.sql("SELECT art FROM item WHERE for_sale OR boss_code IS NOT NULL ORDER BY id")
+                .query(String.class).list();
 
-        assertThat(sold).hasSize(35).doesNotContainNull().doesNotHaveDuplicates();
-        for (String item : sold) {
+        assertThat(items).hasSize(36).doesNotContainNull().doesNotHaveDuplicates();
+        for (String item : items) {
             assertThat(new ClassPathResource("static/img/items/" + item + ".webp").exists()).as(item).isTrue();
             for (String pose : POSES) {
                 String svg = art.compose(pose, Set.of(item), true).orElseThrow();

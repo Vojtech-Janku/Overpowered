@@ -98,7 +98,9 @@
         itemPicture(item) ?? el("span"),
         el("div", {},
           withSlot && el("span", { className: "slot-name" }, t.slot[item.slot] ?? item.slot),
+          item.name && el("p", { className: "item-name" }, item.name),
           el("p", { className: "desc" }, item.description),
+          item.droppedBy && el("p", { className: "dropped-by" }, copy.loot.droppedBy(item.droppedBy)),
           item.buff && el("p", { className: "buff" }, item.buff)),
         el("div", { className: "side" }, side));
     }
@@ -115,6 +117,9 @@
         button.disabled = false;
       }
     }
+
+    // Loot put on from its card is worn here too.
+    document.addEventListener("equipped", () => load().catch(showLoadFailure));
 
     try {
       await mountNav("agora");
