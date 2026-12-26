@@ -64,6 +64,34 @@ class BossStageEndToEndTest extends EndToEndTest {
         assertThat(stage).hasAttribute("data-pose", "idle");
     }
 
+    /** A habit with a streak lands harder: the number on the boss and the toast both say by how much. */
+    @Test
+    void aStreakShowsInTheHit() {
+        String username = uniqueUsername("streaky");
+        Page page = register(username, "Sorcerer");
+        goTo(page, "Aura Farm");
+        page.getByLabel("Guild name").fill("Day After Day");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create")).click();
+        assertThat(page.locator(".guild-name")).hasText("Day After Day");
+        goTo(page, "Dungeon");
+        assertThat(page.locator("#raid .boss-name")).not().isEmpty();
+        meet(username, "SEALED_KNIGHT");
+        jdbc.sql("""
+                INSERT INTO habit_instance (habit_id, user_id, period_start, status, completed_at)
+                SELECT h.id, h.user_id, current_date - d, 'DONE', now()
+                FROM habit h JOIN app_user u ON u.id = h.user_id, generate_series(2, 4) AS d
+                WHERE u.username = :username
+                """).param("username", username).update();
+        page.reload();
+
+        openHabits(page).first().click();
+
+        Locator number = page.locator("#raid .boss-damage");
+        assertThat(number).containsText("+3 streak");
+        assertThat(number).hasAttribute("data-kind", "magical");
+        assertThat(page.locator(".toast")).containsText("13 damage (3 from the streak)");
+    }
+
     /** A beaten boss stays on display for the rest of the week, and says so. */
     @Test
     void aBeatenBossStaysOnDisplayDefeated() {

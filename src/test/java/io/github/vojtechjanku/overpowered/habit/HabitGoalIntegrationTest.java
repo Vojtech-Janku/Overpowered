@@ -597,6 +597,21 @@ class HabitGoalIntegrationTest {
 
     // --- helpers ---------------------------------------------------------------------------
 
+    /** A goal's streak is in weeks; for the hit it counts the times: two weeks of 2 are 4. */
+    @Test
+    void aGoalsStreakHitsHarderForEveryTimeInIt() throws Exception {
+        var p = player();
+        new TestPlayers(mvc, jdbc).newGuild(p);
+        on(NOV_23);
+        long habit = goalHabit(p, "Cello", 2, "WEEK");
+        for (LocalDate day : List.of(NOV_23, NOV_24, NOV_30, DEC_1)) {
+            on(day);
+            tap(p, habit, UUID.randomUUID()).andExpect(jsonPath("$.reward.streakDamage").value(day.isBefore(NOV_30) ? 0 : 2));
+        }
+        on(DEC_7);
+        tap(p, habit, UUID.randomUUID()).andExpect(jsonPath("$.reward.streakDamage").value(4));
+    }
+
     private Player player() throws Exception {
         Player p = new TestPlayers(mvc, jdbc).register("BARD", "Europe/Prague");
         String body = mvc.perform(get("/api/me/habits").session(p.session()))

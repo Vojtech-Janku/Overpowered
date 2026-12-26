@@ -4,6 +4,7 @@
 // attack.webp waits. The pictures in use are in the page at once, stacked, and data-pose on the
 // stage says which one shows, so a change of pose never waits for a download.
 
+import { copy } from "/js/copy.js";
 import { el } from "/js/ui.js";
 
 /** The bosses that have their first three pictures so far. Add the code here when new art arrives. */
@@ -47,13 +48,18 @@ function restingPose(stage) {
   return stage.dataset.status === "DEFEATED" ? "defeated" : "idle";
 }
 
-/** Shows the boss taking {@code damage}: the hit picture, a shake and the number rising. */
-export function bossHit(stage, damage) {
+/**
+ * Shows the boss taking the hit of {@code reward}: the hit picture, a shake and the damage rising,
+ * coloured by whether it is physical or magical, with what the habit's streak added under it.
+ */
+export function bossHit(stage, { damage, streakDamage, magical }) {
   show(stage, "hit", HIT_MS);
   stage.classList.remove("struck");
   void stage.offsetWidth; // restarts the shake when two hits come quickly
   stage.classList.add("struck");
-  const number = el("span", { className: "boss-damage" }, `\u2212${damage}`);
+  const number = el("span", { className: "boss-damage", dataset: { kind: magical ? "magical" : "physical" } },
+    `\u2212${damage}`,
+    streakDamage ? el("small", {}, copy.reward.fromStreak(streakDamage)) : "");
   stage.append(number);
   setTimeout(() => number.remove(), HIT_MS + 200);
 }
@@ -61,13 +67,13 @@ export function bossHit(stage, damage) {
 /**
  * Shows a class skill on the boss: a slash for the Devastating Blow, a falling bolt for the
  * Astral Bolt, a golden pulse for the Inspiring Shout (all drawn in CSS, by data-skill). A damage
- * skill then lands as a hit of {@code damage}.
+ * skill then lands as the hit of {@code reward}.
  */
-export function skillEffect(stage, code, damage) {
+export function skillEffect(stage, code, reward) {
   const effect = el("span", { className: "skill-effect", dataset: { skill: code } });
   stage.append(effect);
   setTimeout(() => effect.remove(), EFFECT_MS);
-  if (damage > 0) setTimeout(() => bossHit(stage, damage), LANDS_MS);
+  if (reward.damage > 0) setTimeout(() => bossHit(stage, reward), LANDS_MS);
 }
 
 const backToRest = new WeakMap();

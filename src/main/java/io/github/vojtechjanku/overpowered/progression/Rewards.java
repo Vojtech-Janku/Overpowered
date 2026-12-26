@@ -110,7 +110,15 @@ public final class Rewards {
     /** Aura for a flex's author per kudos from a guildmate, only on a flex that earned Aura itself. */
     public static final int KUDOS_AURA = 1;
 
-    // --- Class skills ---------------------------------------------------------------------------
+    // --- Hits on the boss and class skills ---------------------------------------------------------------------------
+
+    /**
+     * A habit hits for one more damage for each time in its streak, up to this much for a player
+     * without Tenacity.
+     */
+    public static final int STREAK_DAMAGE_LIMIT = 5;
+    /** How much more a streak can add for each Tenacity level. */
+    public static final int STREAK_DAMAGE_PER_TEN_LEVEL = 2;
 
     /** Damage of a Devastating Blow or an Astral Bolt at level 0 of its stat. */
     public static final int SKILL_BASE_DAMAGE = 20;

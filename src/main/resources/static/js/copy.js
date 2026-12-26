@@ -45,7 +45,7 @@ export const copy = {
     INT: { name: "Intelligence", text: "Analysing and solving problems. The rational. Brain muscles." },
     CHA: { name: "Charisma", text: "Social abilities and soft skills. Emotional intelligence." },
     DEX: { name: "Dexterity", text: "Refined, precise acts, creation and craftsmanship, art." },
-    TEN: { name: "Tenacity", text: "The physical and mental ability to overcome hardship: constitution and willpower in one." },
+    TEN: { name: "Tenacity", text: "The physical and mental ability to overcome hardship: constitution and willpower in one. The longer a habit's streak, the harder it hits the boss, and Tenacity raises how far that goes." },
   },
   // The "?" by a stat list or picker, and the box it opens.
   statHelp: { button: "What the stats mean", title: "What the stats mean" },
@@ -100,7 +100,9 @@ export const copy = {
     xp: (amount, stat) => `+${amount} ${stat}`,
     aura: (amount) => `${amount > 0 ? "+" : ""}${amount} Aura`,
     gold: (amount) => `+${amount} gold`,
-    damage: (amount) => `${amount} damage`,
+    damage: (amount, fromStreak) => `${amount} damage${fromStreak ? ` (${fromStreak} from the streak)` : ""}`,
+    // On the boss, under the number of the hit.
+    fromStreak: (amount) => `+${amount} streak`,
     killingBlow: "killing blow",
     separator: " · ",
     // A completion the server recorded but did not pay (the daily quest limit).

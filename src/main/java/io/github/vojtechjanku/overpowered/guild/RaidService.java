@@ -93,6 +93,23 @@ public class RaidService {
                 .single();
     }
 
+    /**
+     * A hit as the player deals it, before the guild's shout. {@code streakDamage} is the part of
+     * {@code damage} that a habit's streak added.
+     */
+    public record Blow(int damage, int streakDamage, boolean magical) {
+
+        /** A hit without a streak in it. */
+        public Blow(int damage, boolean magical) {
+            this(damage, 0, magical);
+        }
+
+        private Blow shouted() {
+            int all = RaidService.shouted(damage);
+            return new Blow(all, all - RaidService.shouted(damage - streakDamage), magical);
+        }
+    }
+
     /** What one hit did to the boss. */
     public record HitResult(int damage, boolean killingBlow) { }
 
@@ -111,16 +128,12 @@ public class RaidService {
 
     /**
      * Called at the end of {@code ActivityService.complete}, inside its transaction
-     * ({@code REQUIRED} joins it). No guild, or an activity that paid no XP, means no hit: the
-     * {@code damage > 0} check on raid_hit would reject a zero hit anyway.
+     * ({@code REQUIRED} joins it), for an activity that paid XP. No guild means no hit.
      */
     @Transactional
-    public void hitForActivity(long userId, long activityId, int damage, Instant now) {
-        if (damage <= 0) {
-            return;
-        }
+    public void hitForActivity(long userId, long activityId, Blow blow, Instant now) {
         members.findById(userId)
-                .ifPresent(m -> hit(userId, m.getGuildId(), activityId, null, damage, now));
+                .ifPresent(m -> hit(userId, m.getGuildId(), activityId, null, blow, now));
     }
 
     /**
@@ -130,10 +143,10 @@ public class RaidService {
      * already at 0, so nothing landed.
      */
     @Transactional
-    public Optional<HitResult> hit(long userId, long guildId, Long activityId, Long skillUseId, int damage,
+    public Optional<HitResult> hit(long userId, long guildId, Long activityId, Long skillUseId, Blow blow,
                                    Instant now) {
         long raidId = currentRaid(guildId);
-        int dealt = shout(guildId, now).isPresent() ? shouted(damage) : damage;
+        Blow dealt = shout(guildId, now).isPresent() ? blow.shouted() : blow;
 
         Optional<Integer> remaining = jdbc.sql("""
                 UPDATE raid 
@@ -142,7 +155,7 @@ public class RaidService {
                 WHERE id = :raidId AND hp_remaining > 0 
                 RETURNING hp_remaining
         """)
-        .param("damage", dealt)
+        .param("damage", dealt.damage())
         .param("raidId", raidId)
         .query(Integer.class)
         .optional();
@@ -150,14 +163,18 @@ public class RaidService {
         if (remaining.isEmpty()) return Optional.empty();
         boolean killingBlow = remaining.get() == 0;
         jdbc.sql("""
-                INSERT INTO raid_hit (raid_id, activity_id, skill_use_id, user_id, damage, killing_blow, created_at) 
-                VALUES (:raidId, :activityId, :skillUseId, :userId, :damage, :killingBlow, :now)    
+                INSERT INTO raid_hit (raid_id, activity_id, skill_use_id, user_id, damage, streak_damage, magical,
+                                      killing_blow, created_at)
+                VALUES (:raidId, :activityId, :skillUseId, :userId, :damage, :streakDamage, :magical,
+                        :killingBlow, :now)    
         """)
         .param("raidId", raidId)
         .param("activityId", activityId, Types.BIGINT)
         .param("skillUseId", skillUseId, Types.BIGINT)
         .param("userId", userId)
-        .param("damage", dealt)
+        .param("damage", dealt.damage())
+        .param("streakDamage", dealt.streakDamage())
+        .param("magical", dealt.magical())
         .param("killingBlow", killingBlow)
         .param("now", now.atOffset(ZoneOffset.UTC))
         .update();
@@ -165,7 +182,7 @@ public class RaidService {
         if (killingBlow) {
             payForDefeat(raidId, guildId, userId, activityId, skillUseId, now);
         }
-        return Optional.of(new HitResult(dealt, killingBlow));
+        return Optional.of(new HitResult(dealt.damage(), killingBlow));
     }
 
     /**

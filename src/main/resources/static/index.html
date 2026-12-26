@@ -256,8 +256,8 @@
       }
       showReward(result.reward);
       // XP, gold, Aura and the boss's HP may all have changed: the server is the authority.
-      const { damage } = result.reward;
-      await Promise.allSettled([reload(), refreshHeader(), damage > 0 && hitBoss(damage)]);
+      const { reward } = result;
+      await Promise.allSettled([reload(), refreshHeader(), reward.damage > 0 && hitBoss(reward)]);
       return true;
     }
 
@@ -655,10 +655,10 @@
     /** How long the bar stays after the killing blow: the hit, and a moment of the beaten boss. */
     const BAR_LEAVES_MS = 2600;
 
-    /** Reloads the raid and shows the boss taking {@code damage}, in the panel and in the bar. */
-    async function hitBoss(damage) {
+    /** Reloads the raid and shows the boss taking the hit of {@code reward}, in the panel and in the bar. */
+    async function hitBoss(reward) {
       const stage = await loadRaid();
-      for (const shown of [stage, barStage]) if (shown) bossHit(shown, damage);
+      for (const shown of [stage, barStage]) if (shown) bossHit(shown, reward);
     }
 
     /** The boss's name, and that it is beaten. */
@@ -790,8 +790,8 @@
       } else {
         toast(t.skillUsed(copy.skills[code], rewardText(reward)), reward.killingBlow ? "kill" : "ok");
       }
-      if (stage) skillEffect(stage, code, reward.damage);
-      if (barStage && reward.damage > 0) bossHit(barStage, reward.damage);
+      if (stage) skillEffect(stage, code, reward);
+      if (barStage && reward.damage > 0) bossHit(barStage, reward);
       if (reward.aura) await refreshHeader();
     }
 

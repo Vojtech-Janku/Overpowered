@@ -184,7 +184,7 @@ class DemoDataLoader implements ApplicationRunner {
                         .single();
                 if (done) {
                     var completion = Completion.habit(instanceId, habit.getTitle(), habit.getDifficulty(),
-                            habit.getStats(), day);
+                            habit.getStats(), day, 0);
                     pastActivity(userId, completion, habit.getDifficulty().xpFor(habit.getStats()),
                             habit.getDifficulty().gold(), 0);
                 }

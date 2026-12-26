@@ -420,7 +420,7 @@ public class HabitService {
 
         // DONE falls through: the activity service finds the activity it recorded then.
         var result = activityService.complete(userId, Completion.habit(instanceId, habit.getTitle(),
-                habit.getDifficulty(), habit.getStats(), instance.getPeriodStart()));
+                habit.getDifficulty(), habit.getStats(), instance.getPeriodStart(), timesInARow(userId, instanceId, today)));
         if (result.created()) {
             int opened = jdbc.sql("""
                     UPDATE habit_instance SET status = 'DONE', completed_at = :at
@@ -446,6 +446,15 @@ public class HabitService {
         return new HabitCompletion(view(userId, instanceId, today), result.reward());
 	}
 
+    /**
+     * The habit's streak as it stands, in times done: a goal's weeks or months count as many times
+     * as the goal asks for in each.
+     */
+    private int timesInARow(Long userId, Long instanceId, LocalDate today) {
+        TodayHabit habit = view(userId, instanceId, today);
+        return habit.goal() == null ? habit.streak() : habit.streak() * habit.goal().times();
+    }
+
     /** One tap of a goal habit's item of today; see {@link #complete}. Under the player's lock. */
     private HabitCompletion tap(Long userId, HabitInstance instance, Habit habit, UUID tapId, LocalDate today) {
         if (instance.getStatus().equals("FAILED")) {
@@ -459,7 +468,7 @@ public class HabitService {
 
         long instanceId = instance.getId();
         var result = activityService.complete(userId, Completion.goalHabitTap(instanceId, tapId, habit.getTitle(),
-                habit.getDifficulty(), habit.getStats(), today));
+                habit.getDifficulty(), habit.getStats(), today, timesInARow(userId, instanceId, today)));
         if (!result.created()) {
             return new HabitCompletion(view(userId, instanceId, today), result.reward());
         }
