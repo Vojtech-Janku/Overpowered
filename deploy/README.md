@@ -62,12 +62,11 @@ Oracle blocks web traffic in two places, and both must let ports 80 and 443 thro
 ```bash
 sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 docker-buildx git
 sudo usermod -aG docker ubuntu   # then log out and back in, so `docker` works without sudo
-git clone --branch spec_rebuild https://github.com/Vojtech-Janku/Overpowered.git
+git clone https://github.com/Vojtech-Janku/Overpowered.git
 cd Overpowered
 ```
 
-The server runs the `spec_rebuild` branch. An update brings in whatever was last pushed to that
-branch. To run a different branch later: `git switch <branch>`, then the update in step 9.
+The server runs the `main` branch. An update (step 9) brings in whatever was last merged into it.
 
 Ubuntu installs its security updates on its own. Reboot now and then with `sudo reboot`; Docker
 starts the app again by itself.
@@ -127,15 +126,27 @@ The restore command is at the top of `backup.sh`.
 
 ## 9. Updating
 
-`git pull` fetches the latest commits of the branch the server is on, `spec_rebuild`.
-
 ```bash
-cd ~/Overpowered
-git pull
-docker compose -f deploy/compose.prod.yaml up -d --build
+~/Overpowered/deploy/update.sh
 ```
 
+It makes a backup, fetches the latest `main`, rebuilds, restarts, and waits until the site answers.
 Players stay logged in through a restart: the login cookie lasts 30 days.
+
+**From a phone.** Once this is set up, open the repository in the GitHub app or on github.com, then
+*Actions → Update the server → Run workflow*. It runs the same script. Nothing updates on its own.
+
+Set it up once, from a computer:
+
+1. On the server, run `~/Overpowered/deploy/phone-key.sh`. It makes a new SSH key that can start the
+   update and nothing else, and prints it.
+2. On github.com, in the repository: *Settings → Secrets and variables → Actions → New repository
+   secret*. Name: `SERVER_KEY`. Secret: everything the script printed between the two lines.
+
+Only people with write access to the repository can press the button. The repository is public, so
+anyone can read what the update prints; it prints no secrets and nothing from the app's log. To take
+the key away, delete the line that ends in `overpowered-update` from `~/.ssh/authorized_keys` on the
+server.
 
 ## 10. Your own domain later
 

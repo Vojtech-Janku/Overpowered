@@ -1,0 +1,37 @@
+# Puts the latest main on the server, when someone with write access presses "Run workflow":
+# on github.com or in GitHub's phone app. Set up once, see deploy/README.md, step 9.
+name: Update the server
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-server
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Run deploy/update.sh on the server
+        env:
+          # The server's name and host key on the first line, then the private key.
+          SERVER_KEY: ${{ secrets.SERVER_KEY }}
+        run: |
+          if [ -z "$SERVER_KEY" ]; then
+            echo "::error::The secret SERVER_KEY is missing. How to set it up: deploy/README.md, step 9."
+            exit 1
+          fi
+          umask 077
+          cd "$(mktemp -d)"
+          printf '%s\n' "$SERVER_KEY" | tr -d '\r' > secret
+          head -n 1 secret > known_hosts
+          tail -n +2 secret > key
+          host="$(cut -d ' ' -f 1 known_hosts)"
+          echo "::add-mask::$host"
+          # The key can start only that script, so there is no command to give.
+          ssh -T -i key -o IdentitiesOnly=yes -o UserKnownHostsFile=known_hosts -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 "ubuntu@$host" < /dev/null
