@@ -652,23 +652,34 @@
     /** The boss in the bar that stays on screen on a phone; null without a guild or art. */
     let barStage = null;
 
+    /** How long the bar stays after the killing blow: the hit, and a moment of the beaten boss. */
+    const BAR_LEAVES_MS = 2600;
+
     /** Reloads the raid and shows the boss taking {@code damage}, in the panel and in the bar. */
     async function hitBoss(damage) {
       const stage = await loadRaid();
       for (const shown of [stage, barStage]) if (shown) bossHit(shown, damage);
     }
 
+    /** The boss's name, and that it is beaten. */
+    function bossTitle(raid) {
+      return raid.status === "DEFEATED" ? t.defeated(raid.bossName) : raid.bossName;
+    }
+
     /**
      * The bar that keeps the boss in view on a phone: its picture, its name and its HP. The HP
      * meter is kept from one draw to the next, so a hit slides it down instead of redrawing it.
+     * Only while there is a fight: with the killing blow the bar shows the boss fall, then goes.
      */
     function drawBossBar(raid) {
       const box = document.getElementById("boss-bar");
-      box.hidden = !raid;
-      if (!raid) {
+      const over = raid?.status !== "ACTIVE";
+      if (!raid || (over && box.hidden)) {
+        box.hidden = true;
         barStage = null;
         return;
       }
+      box.hidden = false;
       barStage = bossStage(raid, box.querySelector(".boss-stage"));
       const left = Math.max(raid.hpRemaining, 0);
       const fill = box.querySelector(".bar-hp span") ?? el("span", {});
@@ -679,6 +690,7 @@
           el("p", { className: "bar-name" }, raid.bossName),
           el("div", { className: "bar-hp" }, fill),
           el("small", { className: "bar-hp-text" }, t.hp(left, raid.maxHp))));
+      if (over) setTimeout(() => { if (shownRaid?.status !== "ACTIVE") box.hidden = true; }, BAR_LEAVES_MS);
     }
 
     /**
@@ -697,16 +709,18 @@
         return null;
       }
       const stage = bossStage(raid, box.querySelector(".boss-stage"));
+      // A beaten boss has a text of its own, once the owner has written it.
+      const tagline = (raid.status === "DEFEATED" && raid.bossDefeatedText) || raid.bossTagline;
       // Newest first, compared as instants: the strings may carry different UTC offsets.
       const hits = [...raid.hits].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5);
       box.replaceChildren(
         stage ?? "",
-        el("p", { className: "boss-name" }, raid.bossName, " ",
+        el("p", { className: "boss-name" }, bossTitle(raid), " ",
           t.raidStatus[raid.status] && el("span", { className: "raid-status" }, t.raidStatus[raid.status])),
         // replaceChildren, unlike el, would print a null: "" stands for nothing here.
         raid.buff ? el("p", { className: "buff" },
           t.inspired(raid.buff.displayName, raid.buff.percent, untilTime(raid.buff.until))) : "",
-        raid.bossTagline ? el("p", { className: "boss-tagline" }, raid.bossTagline) : "",
+        tagline ? el("p", { className: "boss-tagline" }, tagline) : "",
         // The first bosses stand for no vice yet (null): no line rather than "null".
         raid.bossVice ? el("p", { className: "boss-vice" }, `${t.vice}: `, el("strong", {}, raid.bossVice)) : "",
         bar(raid.hpRemaining, raid.maxHp, t.hp(raid.hpRemaining, raid.maxHp), "hp"),

@@ -8,11 +8,12 @@ import java.util.List;
  * This week's raid as a guild member sees it: the boss, its HP, every hit so far, and the guild's
  * Inspiring Shout while it lasts ({@code buff}, null when none).
  * {@code bossCode} names the boss's pictures for the page; {@code bossVice} is the vice the boss
- * stands for, null until the spec names it.
+ * stands for, null until the spec names it. {@code bossDefeatedText} takes the tagline's place once
+ * the boss is beaten, null while nobody has written it.
  */
 public record RaidResponse(Long id, LocalDate weekStart, String bossCode, String bossName, String bossTagline,
-                           String bossVice, int maxHp, int hpRemaining, String status, List<Hit> hits,
-                           Buff buff) {
+                           String bossVice, String bossDefeatedText, int maxHp, int hpRemaining, String status,
+                           List<Hit> hits, Buff buff) {
 
     /**
      * One hit on the boss. {@code skillCode} names the skill that landed it, null for a finished

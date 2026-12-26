@@ -2,6 +2,7 @@ package io.github.vojtechjanku.overpowered.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+import java.sql.Types;
 import java.util.regex.Pattern;
 
 import com.microsoft.playwright.Locator;
@@ -61,6 +62,63 @@ class BossStageEndToEndTest extends EndToEndTest {
         assertThat(stage).hasAttribute("data-pose", "hit");
         assertThat(stage.locator(".boss-damage")).hasText(Pattern.compile("−\\d+"));
         assertThat(stage).hasAttribute("data-pose", "idle");
+    }
+
+    /** A beaten boss stays on display for the rest of the week, and says so. */
+    @Test
+    void aBeatenBossStaysOnDisplayDefeated() {
+        String username = uniqueUsername("victor");
+        Page page = register(username, "Fighter");
+        goTo(page, "Aura Farm");
+        page.getByLabel("Guild name").fill("Last Hit");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create")).click();
+        assertThat(page.locator(".guild-name")).hasText("Last Hit");
+        goTo(page, "Dungeon"); // the first look at the raid starts it
+        assertThat(page.locator("#raid .boss-name")).not().isEmpty();
+        meet(username, "SEALED_KNIGHT");
+        jdbc.sql("UPDATE raid SET hp_remaining = 1 WHERE guild_id = (SELECT m.guild_id FROM guild_member m "
+                        + "JOIN app_user u ON u.id = m.user_id WHERE u.username = :username)")
+                .param("username", username)
+                .update();
+        page.reload();
+        Locator name = page.locator("#raid .boss-name");
+        Locator tagline = page.locator("#raid .boss-tagline");
+        Locator stage = page.locator("#raid .boss-stage");
+        assertThat(name).hasText("The sealed knight");
+
+        // The killing blow: the boss takes the hit, then lies defeated.
+        openHabits(page).first().click();
+        assertThat(stage).hasAttribute("data-pose", "hit");
+        assertThat(stage).hasAttribute("data-pose", "defeated");
+        assertThat(stage.locator("img[data-pose='defeated']")).hasCSS("opacity", "1");
+        assertThat(name).hasText("The sealed knight, defeated");
+        // The phone's bar shows the boss fall, then goes: there is no fight to keep in view.
+        assertThat(page.locator("#boss-bar .boss-stage")).hasAttribute("data-pose", "defeated");
+        assertThat(page.locator("#boss-bar")).isHidden();
+
+        // Its own text for the defeat takes the place of the usual one, which stays until there is one.
+        defeatedText("SEALED_KNIGHT", null);
+        page.reload();
+        assertThat(tagline).containsText("A knight who had his armour welded shut");
+        try {
+            defeatedText("SEALED_KNIGHT", "The armour lies open.");
+            page.reload();
+            assertThat(name).hasText("The sealed knight, defeated");
+            assertThat(tagline).hasText("The armour lies open.");
+            assertThat(stage).hasAttribute("data-pose", "defeated");
+            assertThat(page.locator("#boss-bar")).isHidden();
+            page.waitForFunction("() => [...document.querySelectorAll('.boss-stage img')]"
+                    + ".every((img) => img.complete && img.naturalWidth > 0)");
+        } finally {
+            defeatedText("SEALED_KNIGHT", null);
+        }
+    }
+
+    private void defeatedText(String bossCode, String text) {
+        jdbc.sql("UPDATE boss SET defeated_text = :text WHERE code = :code")
+                .param("text", text, Types.VARCHAR)
+                .param("code", bossCode)
+                .update();
     }
 
     private void meet(String username, String bossCode) {
