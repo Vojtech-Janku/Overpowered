@@ -1679,4 +1679,32 @@ body.at-the-wall { overflow: hidden; }
 .toast[data-kind="error"] { border-color: var(--danger); color: #ffd0d0; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
 .toast[data-kind="kill"] { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 28px rgba(242, 193, 78, 0.45); }
 @keyframes pop { from { transform: translate(-50%, 8px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+/* What a boss dropped: a card at the bottom of the page until it is answered. */
+.loot {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  width: min(420px, calc(100% - 32px));
+  padding: 14px;
+  transform: translateX(-50%);
+  background: #12121c;
+  border: 1px solid var(--gold);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 28px rgba(242, 193, 78, 0.3);
+  animation: pop 0.35s ease-out;
+}
+/* A toast stands above the card, not on its buttons; also where the boss bar would place it. */
+body:has(section.loot) .toast:not([hidden]) { bottom: calc(180px + env(safe-area-inset-bottom, 0px)); }
+.loot .item-art { flex: none; width: 96px; height: 96px; }
+.loot p { margin: 0; }
+.loot-from { font-size: 0.85rem; font-weight: 600; color: var(--gold); }
+.item-name { display: block; margin: 0; font-family: var(--serif); font-size: 1.05rem; font-weight: 700; }
+.loot .item-name { margin-top: 4px; }
+.loot .desc { margin-top: 2px; font-size: 0.92rem; }
+.loot-actions { display: flex; gap: 8px; margin-top: 10px; }
+.item .dropped-by { margin: 4px 0 0; font-size: 0.85rem; color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .toast, .loot { animation: none; } }

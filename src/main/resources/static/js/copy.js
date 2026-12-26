@@ -108,6 +108,12 @@ export const copy = {
     // A completion the server recorded but did not pay (the daily quest limit).
     nothing: "Done. Nothing paid this time.",
   },
+  // The card about what a beaten boss left behind, and the same line by the item in the Agora.
+  loot: {
+    droppedBy: (boss) => `Dropped by ${boss}`,
+    equip: "Put it on",
+    later: "Later",
+  },
   // Each class's skill, by the code the API sends.
   skills: {
     DEVASTATING_BLOW: "Devastating Blow",

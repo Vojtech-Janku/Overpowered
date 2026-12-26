@@ -17,6 +17,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 from scipy.interpolate import PchipInterpolator, RBFInterpolator
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
@@ -225,6 +226,25 @@ def shade(canvas, k):
     out = canvas.copy()
     out[..., :3] = np.minimum(out[..., :3] * k, out[..., 3:])
     return out
+
+
+def untrimmed(img, bright=0.3, wide=3):
+    """A cut-out without its gold and other bright trimmings: the cloth beside them goes on over them."""
+    trim = ndimage.binary_dilation(img[..., 1] > bright, iterations=wide) & (img[..., 3] > 0)
+    near = ndimage.distance_transform_edt(trim | (img[..., 3] < 0.9), return_distances=False, return_indices=True)
+    cloth = img[near[0], near[1]]
+    return np.where(trim[..., None], cloth * img[..., 3:], img)
+
+
+def spread(canvas, soft=1.2, dark=0.27):
+    """The canvas's dark colours (its cloth, not its trimmings) carried on past its edges, over the whole
+    picture, blurred by {soft} units."""
+    small = cv2.resize(canvas, (W * 4, H * 4), interpolation=cv2.INTER_AREA)
+    trim = ndimage.binary_dilation(small[..., 1] > dark, iterations=4)
+    near = ndimage.distance_transform_edt((small[..., 3] < 0.95) | trim, return_distances=False, return_indices=True)
+    out = cv2.GaussianBlur(small[near[0], near[1]], (0, 0), soft * 4)
+    out[..., 3] = 1
+    return cv2.resize(out, (canvas.shape[1], canvas.shape[0]), interpolation=cv2.INTER_LINEAR)
 
 
 def shape_of(canvas, solid=0.45, least=0.8):

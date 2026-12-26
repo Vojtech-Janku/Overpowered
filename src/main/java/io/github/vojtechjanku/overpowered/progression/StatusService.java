@@ -12,6 +12,7 @@ import io.github.vojtechjanku.overpowered.guild.GuildResponse;
 import io.github.vojtechjanku.overpowered.guild.GuildService;
 import io.github.vojtechjanku.overpowered.market.MarketService;
 import io.github.vojtechjanku.overpowered.market.MarketService.EquippedItem;
+import io.github.vojtechjanku.overpowered.market.MarketService.Loot;
 import io.github.vojtechjanku.overpowered.monastery.MonasteryService;
 import io.github.vojtechjanku.overpowered.user.AppUser;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
@@ -52,13 +53,14 @@ public class StatusService {
      * {@code fallenDay} and {@code guild} are null when there is none, and {@code silhouette}
      * until the player has picked one. {@code today} is the player's own day, in their time zone,
      * for a page that counts from it. {@code wagerNews} is whether the guild's wagers hold
-     * something the player hasn't seen.
+     * something the player hasn't seen, and {@code loot} what a boss dropped that they haven't seen
+     * yet, or null.
      */
     public record StatusResponse(String displayName, String classCode, String className, Stat mainStat,
                                  Integer silhouette, long aura, long gold,
                                  LocalDate fallenDay, int dayNumber, LocalDate today, boolean marketOpen,
                                  List<StatLevel> stats,
-                                 List<EquippedItem> equipped, GuildResponse guild, boolean wagerNews) { }
+                                 List<EquippedItem> equipped, GuildResponse guild, boolean wagerNews, Loot loot) { }
 
     public record StatLevel(String code, String name, long totalXp, int level, long xpIntoLevel,
                             long xpForNextLevel) { }
@@ -104,6 +106,7 @@ public class StatusService {
                 playerClass.getMainStat(), user.getSilhouette(), aura, market.goldOf(userId),
                 monastery.fallenDay(userId, today).orElse(null), dayNumber, today,
                 MarketService.isOpen(dayNumber), stats, market.equipped(userId),
-                guilds.findGuildOf(userId).orElse(null), wagers.hasNews(userId));
+                guilds.findGuildOf(userId).orElse(null), wagers.hasNews(userId),
+                market.newLoot(userId).orElse(null));
     }
 }

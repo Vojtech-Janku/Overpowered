@@ -181,6 +181,7 @@ public class RaidService {
 
         if (killingBlow) {
             payForDefeat(raidId, guildId, userId, activityId, skillUseId, now);
+            dropLoot(raidId, guildId, now);
         }
         return Optional.of(new HitResult(dealt.damage(), killingBlow));
     }
@@ -212,6 +213,27 @@ public class RaidService {
                 .param("amount", Rewards.BOSS_DEFEATED_AURA)
                 .param("activityId", activityId, Types.BIGINT)
                 .param("skillUseId", skillUseId, Types.BIGINT)
+                .param("now", now.atOffset(ZoneOffset.UTC))
+                .update();
+    }
+
+    /**
+     * What the beaten boss leaves behind, if it has anything: one for each member of the guild who
+     * landed a hit on it, like the Aura. Whoever has it from an earlier fight gets no second one.
+     */
+    private void dropLoot(long raidId, long guildId, Instant now) {
+        jdbc.sql("""
+                INSERT INTO player_item (user_id, item_id, slot, bought_at, unseen)
+                SELECT m.user_id, i.id, i.slot, :now, true
+                FROM raid r
+                JOIN item i ON i.boss_code = r.boss_code
+                JOIN guild_member m ON m.guild_id = :guildId
+                WHERE r.id = :raidId
+                  AND EXISTS (SELECT 1 FROM raid_hit h WHERE h.raid_id = r.id AND h.user_id = m.user_id)
+                ON CONFLICT (user_id, item_id) DO NOTHING
+                """)
+                .param("raidId", raidId)
+                .param("guildId", guildId)
                 .param("now", now.atOffset(ZoneOffset.UTC))
                 .update();
     }
