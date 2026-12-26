@@ -4,3 +4,9 @@
 	encode zstd gzip
 	reverse_proxy app:8080
 }
+
+# Other addresses of this server, e.g. the one it had before: they send visitors on to the same page
+# at SITE_ADDRESS.
+{$REDIRECT_FROM} {
+	redir https://{$SITE_ADDRESS}{uri} permanent
+}
