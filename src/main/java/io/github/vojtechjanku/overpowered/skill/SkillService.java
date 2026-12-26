@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import io.github.vojtechjanku.overpowered.guild.GuildMember;
 import io.github.vojtechjanku.overpowered.guild.GuildMemberRepository;
 import io.github.vojtechjanku.overpowered.guild.RaidService;
+import io.github.vojtechjanku.overpowered.guild.RaidService.Blow;
 import io.github.vojtechjanku.overpowered.progression.LevelCurve;
 import io.github.vojtechjanku.overpowered.progression.Reward;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
@@ -91,11 +92,13 @@ public class SkillService {
         if (skill.scalingStat().isPresent()) {
             int damage = Rewards.SKILL_BASE_DAMAGE
                     + Rewards.SKILL_DAMAGE_PER_LEVEL * level(userId, skill.scalingStat().get());
+            boolean magical = skill.scalingStat().get() == Stat.INT;
             // Another member may have landed the killing blow since the check above: then the
             // whole use rolls back, and the charge stays for the next boss.
-            var hit = raids.hit(userId, guildId, null, skillUseId, damage, now).orElseThrow(SkillService::noBoss);
-            reward = new Reward(List.of(), hit.killingBlow() ? Rewards.BOSS_DEFEATED_AURA : 0, 0, hit.damage(),
-                    hit.killingBlow());
+            var hit = raids.hit(userId, guildId, null, skillUseId, new Blow(damage, magical), now)
+                    .orElseThrow(SkillService::noBoss);
+            reward = new Reward(List.of(), hit.killingBlow() ? Rewards.BOSS_DEFEATED_AURA : 0, 0, hit.damage(), 0,
+                    magical, hit.killingBlow());
         }
         return new SkillResult(view(userId), reward);
     }

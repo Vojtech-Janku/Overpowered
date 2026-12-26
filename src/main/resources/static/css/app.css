@@ -967,7 +967,11 @@ button.task:hover .check { border-color: var(--accent); }
   text-shadow: 0 0 10px rgba(255, 110, 40, 0.8), 0 2px 0 #000;
   pointer-events: none;
   animation: boss-damage 1.4s ease-out forwards;
+  text-align: center;
+  line-height: 1.1;
 }
+.boss-damage[data-kind="magical"] { color: #a9d4ff; text-shadow: 0 0 10px rgba(70, 130, 255, 0.85), 0 2px 0 #000; }
+.boss-damage small { display: block; font-size: 0.55em; white-space: nowrap; }
 /* On a phone the boss stays in view: a small bar at the bottom of the screen, by the thumb, so a
    finished habit visibly hits it. Wide screens show the raid panel beside the lists. */
 .boss-bar { display: none; }

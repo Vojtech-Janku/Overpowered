@@ -180,7 +180,7 @@ export function rewardText(reward) {
   if (reward.xp?.length) parts.push(reward.xp.map((x) => t.xp(x.amount, x.stat)).join(" "));
   if (reward.aura) parts.push(t.aura(reward.aura));
   if (reward.gold) parts.push(t.gold(reward.gold));
-  if (reward.damage) parts.push(t.damage(reward.damage));
+  if (reward.damage) parts.push(t.damage(reward.damage, reward.streakDamage));
   if (reward.killingBlow) parts.push(t.killingBlow);
   return parts.length ? parts.join(t.separator) : t.nothing;
 }

@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.github.vojtechjanku.overpowered.guild.RaidService;
+import io.github.vojtechjanku.overpowered.guild.RaidService.Blow;
 import io.github.vojtechjanku.overpowered.progression.Difficulty;
 import io.github.vojtechjanku.overpowered.progression.LevelCurve;
 import io.github.vojtechjanku.overpowered.progression.Reward;
@@ -52,22 +53,23 @@ public class ActivityService {
     /**
      * What was done. {@code requestKey} names the thing itself ("quest:42"), so a retry, a double
      * tap or a second device all arrive with the same key and are recognised as one completion.
-     * {@code day} is the player's local date, worked out once by the caller.
+     * {@code day} is the player's local date, worked out once by the caller. {@code streak} is how
+     * many times in a row a habit was done before this one.
      */
     public record Completion(ActivityKind kind, String title, Difficulty difficulty, Set<Stat> stats,
                              LocalDate day, String requestKey, Long habitInstanceId, Long questId,
-                             boolean goalTap) {
+                             boolean goalTap, int streak) {
 
-        /** Every completion but a goal habit's tap. */
+        /** Everything but a habit: nothing else has a streak. */
         public Completion(ActivityKind kind, String title, Difficulty difficulty, Set<Stat> stats,
                           LocalDate day, String requestKey, Long habitInstanceId, Long questId) {
-            this(kind, title, difficulty, stats, day, requestKey, habitInstanceId, questId, false);
+            this(kind, title, difficulty, stats, day, requestKey, habitInstanceId, questId, false, 0);
         }
 
         public static Completion habit(long instanceId, String title, Difficulty difficulty,
-                                       Collection<Stat> stats, LocalDate day) {
+                                       Collection<Stat> stats, LocalDate day, int streak) {
             return new Completion(ActivityKind.HABIT, title, difficulty, Set.copyOf(stats), day,
-                    "habit-instance:" + instanceId, instanceId, null);
+                    "habit-instance:" + instanceId, instanceId, null, false, streak);
         }
 
         /**
@@ -75,9 +77,9 @@ public class ActivityService {
          * completion and every new one is another.
          */
         public static Completion goalHabitTap(long instanceId, UUID tapId, String title, Difficulty difficulty,
-                                              Collection<Stat> stats, LocalDate day) {
+                                              Collection<Stat> stats, LocalDate day, int streak) {
             return new Completion(ActivityKind.HABIT, title, difficulty, Set.copyOf(stats), day,
-                    "habit-tap:" + tapId, instanceId, null, true);
+                    "habit-tap:" + tapId, instanceId, null, true, streak);
         }
 
         public static Completion quest(long questId, String title, Difficulty difficulty,
@@ -110,7 +112,7 @@ public class ActivityService {
         static final Pay NOTHING = new Pay(List.of(), 0, 0);
     }
 
-    private record XpTotals(long strength, long intelligence, long dexterity) { }
+    private record XpTotals(long strength, long intelligence, long dexterity, long tenacity, boolean magicClass) { }
 
     /**
      * Records the completion once and pays for it, or returns the one already recorded.
@@ -152,12 +154,25 @@ public class ActivityService {
         if (pay.gold() > 0) {
             dropGold(userId, saved.getId(), pay.gold(), now);
         }
-        // Damage is the stat XP plus the better of the weapon (STR) and magic (INT) level, never
-        // Aura. Nothing paid means no hit, whatever the levels.
-        int damage = statXp == 0 ? 0
-                : statXp + Math.max(levelOf(before.strength()), levelOf(before.intelligence()));
-        raids.hitForActivity(userId, saved.getId(), damage, now);
+        // Nothing paid means no hit, whatever the levels.
+        if (statXp > 0) {
+            raids.hitForActivity(userId, saved.getId(), blow(statXp, completion.streak(), before), now);
+        }
         return new Result(saved, true, rewardOf(saved.getId()));
+    }
+
+    /**
+     * How hard an activity hits: its stat XP plus the better of the weapon (STR) and magic (INT)
+     * level, never Aura. The better one also makes the hit physical or magical; while they are even,
+     * the class does. A habit's streak adds to it, and Tenacity sets how much it can add.
+     */
+    private static Blow blow(int statXp, int streak, XpTotals before) {
+        int fight = levelOf(Math.max(before.strength(), before.intelligence()));
+        int streakDamage = Math.min(streak, Rewards.STREAK_DAMAGE_LIMIT
+                + Rewards.STREAK_DAMAGE_PER_TEN_LEVEL * levelOf(before.tenacity()));
+        boolean magical = before.intelligence() > before.strength()
+                || before.intelligence() == before.strength() && before.magicClass();
+        return new Blow(statXp + fight + streakDamage, streakDamage, magical);
     }
 
     /** The rules of what each kind pays; the numbers themselves are in {@link Rewards}. */
@@ -188,14 +203,17 @@ public class ActivityService {
                 .single();
     }
 
-    /** The player's total XP in the stats whose levels change a reward. */
+    /** The player's total XP in the stats whose levels change a reward, and whether their class fights with magic. */
     private XpTotals xpTotals(long userId) {
         return jdbc.sql("""
                 SELECT COALESCE(SUM(amount) FILTER (WHERE stat = 'STR'), 0) AS strength,
                        COALESCE(SUM(amount) FILTER (WHERE stat = 'INT'), 0) AS intelligence,
-                       COALESCE(SUM(amount) FILTER (WHERE stat = 'DEX'), 0) AS dexterity
+                       COALESCE(SUM(amount) FILTER (WHERE stat = 'DEX'), 0) AS dexterity,
+                       COALESCE(SUM(amount) FILTER (WHERE stat = 'TEN'), 0) AS tenacity,
+                       EXISTS (SELECT 1 FROM app_user u JOIN player_class c ON c.code = u.class_code
+                               WHERE u.id = :userId AND c.main_stat = 'INT') AS magic_class
                 FROM xp_event
-                WHERE user_id = :userId AND stat IN ('STR', 'INT', 'DEX')
+                WHERE user_id = :userId AND stat IN ('STR', 'INT', 'DEX', 'TEN')
                 """)
                 .param("userId", userId)
                 .query(XpTotals.class)
@@ -218,7 +236,7 @@ public class ActivityService {
                 .update();
     }
 
-    private record Totals(int aura, int gold, int damage, boolean killingBlow) { }
+    private record Totals(int aura, int gold, int damage, int streakDamage, boolean magical, boolean killingBlow) { }
 
     /**
      * The reward read back from the rows the activity wrote, for the first answer and every
@@ -240,11 +258,15 @@ public class ActivityService {
                         WHERE activity_id = :activityId AND stat = 'AURA') AS aura,
                        (SELECT COALESCE(SUM(amount), 0) FROM gold_event WHERE activity_id = :activityId) AS gold,
                        (SELECT COALESCE(SUM(damage), 0) FROM raid_hit WHERE activity_id = :activityId) AS damage,
+                       (SELECT COALESCE(SUM(streak_damage), 0) FROM raid_hit WHERE activity_id = :activityId)
+                           AS streak_damage,
+                       EXISTS (SELECT 1 FROM raid_hit WHERE activity_id = :activityId AND magical) AS magical,
                        EXISTS (SELECT 1 FROM raid_hit WHERE activity_id = :activityId AND killing_blow) AS killing_blow
                 """)
                 .param("activityId", activityId)
                 .query(Totals.class)
                 .single();
-        return new Reward(xp, totals.aura(), totals.gold(), totals.damage(), totals.killingBlow());
+        return new Reward(xp, totals.aura(), totals.gold(), totals.damage(), totals.streakDamage(), totals.magical(),
+                totals.killingBlow());
     }
 }
