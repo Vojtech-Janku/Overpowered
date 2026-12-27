@@ -1,7 +1,7 @@
--- The lender of days drops his broken clock ring: a shield that floats behind the head instead of
+-- The lender of days drops The Midnight Toll, his broken clock ring: a shield that floats behind the head instead of
 -- hanging on the arm.
 INSERT INTO item (slot, name, description, for_sale, boss_code, art)
-VALUES ('SHIELD', 'Broken Clock Ring', 'The cracked ring of a great clock. It floats behind the head like a halo.', false, 'LENDER_OF_DAYS', 'broken-clock-ring');
+VALUES ('SHIELD', 'The Midnight Toll', 'The cracked ring of a great clock. It floats behind the head like a halo.', false, 'LENDER_OF_DAYS', 'broken-clock-ring');
 
 -- A guild that beat him before this runs, in the week the ring was made for (28 December) or later,
 -- gets it too, as the Saint's robe was given out in V37.
