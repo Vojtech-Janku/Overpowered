@@ -7,9 +7,14 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** The Aura Farm: the avatar's silhouette, a flex in the feed, and kudos from a guildmate. */
 class AuraFarmEndToEndTest extends EndToEndTest {
+
+    @Autowired
+    JdbcClient jdbc;
 
     @Test
     void theSilhouetteIsPickedOnTheFirstVisitAndAFlexEarnsAuraInTheFeed() {
@@ -72,6 +77,40 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         assertThat(page.getByRole(AriaRole.REGION, new Page.GetByRoleOptions().setName("Your character"))).hasCount(1);
         var heading = page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Your character"));
         org.assertj.core.api.Assertions.assertThat(heading.boundingBox().height).isLessThanOrEqualTo(1);
+    }
+
+    /** The clock ring floats behind the head, over the figure's own picture: it gets a larger one, at the same scale. */
+    @Test
+    void theClockRingGetsRoomAboveTheHeadAndTheFigureKeepsItsSize() {
+        String username = uniqueUsername("halo");
+        Page page = register(username, "Bard");
+        goTo(page, "Aura Farm");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Hand raised")).click();
+        Locator figure = page.locator(".avatar .figure");
+        assertThat(figure).hasAttribute("src", "/avatar/bard-1.svg");
+        var before = figure.boundingBox();
+
+        jdbc.sql("""
+                INSERT INTO player_item (user_id, item_id, slot, equipped, bought_at)
+                SELECT u.id, i.id, i.slot, true, now() FROM app_user u, item i
+                WHERE u.username = :username AND i.art = 'broken-clock-ring'
+                """).param("username", username).update();
+        page.reload();
+
+        assertThat(figure).hasAttribute("src", "/avatar/bard-1.svg?wear=broken-clock-ring&wide=true");
+        var after = figure.boundingBox();
+        // The figure's own picture is 200 by 300, the larger one 224 by 348: 12 more at the sides, 48 more above.
+        double unit = before.height / 300;
+        var close = org.assertj.core.data.Offset.offset(0.5);
+        org.assertj.core.api.Assertions.assertThat(after.height).isCloseTo(348 * unit, close);
+        org.assertj.core.api.Assertions.assertThat(after.width).isCloseTo(224 * unit, close);
+        org.assertj.core.api.Assertions.assertThat(after.x).isCloseTo(before.x - 12 * unit, close);
+        org.assertj.core.api.Assertions.assertThat(after.y).isCloseTo(before.y - 48 * unit, close);
+        // The Bard's illusions wear it too, in the same frame.
+        Locator illusion = page.locator(".avatar .illusion").first();
+        assertThat(illusion).hasAttribute("style", java.util.regex.Pattern.compile("effects=false&wide=true"));
+        org.assertj.core.api.Assertions.assertThat(((Number) illusion.evaluate("e => e.offsetHeight")).doubleValue())
+                .isCloseTo(after.height, org.assertj.core.data.Offset.offset(1.0));
     }
 
     /** Each class has its own five poses, side by side in one row; a Fighter sees the Fighter's. */

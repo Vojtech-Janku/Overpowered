@@ -39,6 +39,10 @@ public class AvatarArt {
 
     record Pose(List<Layer> layers) { }
 
+    private static final String FRAME = "0 0 200 300";
+    /** With room round the figure, for what floats about it. The .avatar.wide rules in app.css have the same numbers. */
+    private static final String WIDE_FRAME = "-12 -48 224 348";
+
     private final Map<String, Pose> poses;
 
     public AvatarArt(JsonMapper json) throws IOException {
@@ -55,14 +59,16 @@ public class AvatarArt {
     /**
      * The SVG of {@code pose}, such as {@code bard-2}, wearing the items named in {@code wear};
      * empty for an unknown pose. An item it does not know is ignored. Without {@code effects}, the
-     * outline the aura is cut to: plain shapes, no glowing eyes, no sparks, no element.
+     * outline the aura is cut to: plain shapes, no glowing eyes, no sparks, no element. With
+     * {@code wide}, in the frame with room round the figure.
      */
-    public Optional<String> compose(String pose, Set<String> wear, boolean effects) {
+    public Optional<String> compose(String pose, Set<String> wear, boolean effects, boolean wide) {
         Pose found = poses.get(pose);
         if (found == null) {
             return Optional.empty();
         }
-        StringBuilder svg = new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 300\">");
+        StringBuilder svg = new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"")
+                .append(wide ? WIDE_FRAME : FRAME).append("\">");
         for (Layer layer : found.layers()) {
             if (!shows(layer, wear, effects)) {
                 continue;

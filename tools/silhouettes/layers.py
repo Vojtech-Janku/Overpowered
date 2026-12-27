@@ -15,12 +15,13 @@ import json
 from shapely.geometry import Polygon
 
 from raster import blank, image, shape_of
-from render import fill_path, wrap
+from render import fill_path, fmt, wrap
 from worn import armour, clothes, effects, element, gear, head, hood, shields, weapons
 
 # The Agora's items by the slot they are worn in.
 SLOTS = {"WEAPON": weapons.ITEMS, "SHIELD": shields.ITEMS, "ARMOUR": armour.ITEMS, "HEAD": head.ITEMS,
          "CLOTHES": clothes.ITEMS | hood.ITEMS, "GEAR": gear.ITEMS, "EFFECT": effects.ITEMS}
+WIDE = "-12 -48 224 348"   # the app's frame with room round the figure (AvatarArt)
 ELEMENT = "element-weapon"
 SLOT_OF = {art: slot for slot, arts in SLOTS.items() for art in arts}
 
@@ -45,11 +46,12 @@ class Pose:
                 layer["shape"] = shape
             self.layers.append(layer)
 
-    def canvas(self, z, name, canvas, over="", **rule):
-        """A layer painted from a canvas, with {over}, plain SVG shapes, on top."""
+    def canvas(self, z, name, canvas, over="", move=None, **rule):
+        """A layer painted from a canvas, with {over}, plain SVG shapes, on top, all of it moved by {move}."""
         if not blank(canvas):
             outline = "" if rule.get("fx") else fill_path(shape_of(canvas), hole=2.0)
-            self.add(z, name, image(canvas) + over, shape=outline + over, **rule)
+            put = "{}" if move is None else f'<g transform="translate({fmt(move[0])} {fmt(move[1])})">{{}}</g>'
+            self.add(z, name, put.format(image(canvas) + over), shape=put.format(outline + over), **rule)
 
 
 def at_hand(behind):
@@ -90,7 +92,7 @@ def item(p, art):
     w = SLOTS[slot][art](p.f)
     front = FRONT.get(art, FRONT[slot])
     fx = slot == "EFFECT"
-    p.canvas(BACK.get(art, BACK.get(slot, 18)), f"{art}-back", w.back, when=[art], fx=fx)
+    p.canvas(BACK.get(art, BACK.get(slot, 18)), f"{art}-back", w.back, move=w.move, when=[art], fx=fx)
     p.canvas(COAT, f"{art}-coat", w.coat, when=[art], fx=fx)
     p.canvas(front, art, w.front, gripping_hand(p.f) if slot == "WEAPON" else "", when=[art], fx=fx)
     if w.svg:
@@ -122,7 +124,7 @@ def pose_layers(f, only=None):
 
 
 def compose(layers, wear=(), effects=True):
-    """The SVG of the figure wearing {wear}: what the app does, here to look at the result."""
+    """The SVG of the figure wearing {wear} in the wide frame: what the app does, here to look at the result."""
     wear = set(wear)
     out = []
     for layer in layers:
@@ -131,7 +133,7 @@ def compose(layers, wear=(), effects=True):
         if not wear.issuperset(layer["also"]) or wear.intersection(layer["unless"]) or (layer["fx"] and not effects):
             continue
         out.append(f'<g class="{layer["name"]}">{layer["svg"] if effects else layer.get("shape", layer["svg"])}</g>')
-    return wrap("".join(out))
+    return wrap("".join(out), WIDE)
 
 
 def write(path, f):

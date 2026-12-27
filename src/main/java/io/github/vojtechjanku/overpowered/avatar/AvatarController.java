@@ -31,10 +31,11 @@ public class AvatarController {
 
     @GetMapping("/avatar/{pose}.svg")
     public ResponseEntity<String> avatar(@PathVariable String pose, @RequestParam(defaultValue = "") String wear,
-                                         @RequestParam(defaultValue = "true") boolean effects, WebRequest request) {
+                                         @RequestParam(defaultValue = "true") boolean effects,
+                                         @RequestParam(defaultValue = "false") boolean wide, WebRequest request) {
         // copyOf, not of: an item named twice is worn once instead of failing.
         Set<String> items = Set.copyOf(Arrays.asList(StringUtils.commaDelimitedListToStringArray(wear)));
-        return art.compose(pose, items, effects)
+        return art.compose(pose, items, effects, wide)
                 .map(svg -> {
                     String etag = "\"" + Integer.toHexString(svg.hashCode()) + "\"";
                     if (request.checkNotModified(etag)) {

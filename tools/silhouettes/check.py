@@ -36,7 +36,7 @@ def main():
     a = p.parse_args()
     outfits = ([[]] if a.bare else []) + [[i] for i in a.items.split(",") if i] + [w.split(",") for w in a.wear]
     names = [n for n in NAMES if any(n.startswith(x) for x in a.poses.split(","))]
-    w = a.height * 2 // 3
+    w = a.height * 224 // 348
     with ProcessPoolExecutor(2) as pool:
         rows = list(pool.map(row, [(n, outfits) for n in names]))
     cells = []

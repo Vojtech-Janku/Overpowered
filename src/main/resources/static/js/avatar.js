@@ -30,6 +30,11 @@ export function classSilhouetteSrc(classCode) {
   return silhouetteSrc(classCode, CLASS_POSE[classCode] ?? 1);
 }
 
+// What floats about the head reaches over the figure's own picture: wearing it, the avatar comes in
+// a larger one with room round the figure, and .avatar.wide (app.css) shows it at the same scale.
+const FLOATING = ["broken-clock-ring"];
+const isWide = (equipped) => equipped.some((item) => FLOATING.includes(item.art));
+
 /**
  * The avatar as one picture: the pose wearing the equipped items, put together by the server
  * (AvatarController). A bought weapon takes the place of the figure's own sword, staff or fiddle.
@@ -38,7 +43,8 @@ export function classSilhouetteSrc(classCode) {
 export function avatarSrc(classCode, silhouette, equipped = [], effects = true) {
   // Item names are lower case words and hyphens: safe in a URL as they are.
   const wear = equipped.map((item) => item.art).filter(Boolean).sort();
-  const query = [wear.length ? `wear=${wear.join(",")}` : "", effects ? "" : "effects=false"].filter(Boolean);
+  const query = [wear.length ? `wear=${wear.join(",")}` : "", effects ? "" : "effects=false",
+    isWide(equipped) ? "wide=true" : ""].filter(Boolean);
   return `/avatar/${classCode.toLowerCase()}-${silhouette}.svg${query.length ? `?${query.join("&")}` : ""}`;
 }
 
@@ -217,7 +223,7 @@ export function avatarStage({ classCode, silhouette, aura, equipped = [] }, labe
     el("img", { className: "figure", src, alt: "" }));
 
   return el("div", {
-    className: "avatar",
+    className: isWide(equipped) ? "avatar wide" : "avatar",
     role: "img",
     ariaLabel: label,
     dataset: { class: classCode },
