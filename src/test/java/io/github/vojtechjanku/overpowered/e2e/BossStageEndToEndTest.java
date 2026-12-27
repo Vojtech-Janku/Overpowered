@@ -52,6 +52,15 @@ class BossStageEndToEndTest extends EndToEndTest {
                     + ".every((img) => img.complete && img.naturalWidth > 0)");
         }
 
+        // The lender of days has a picture of his own for the defeat, not the hit one drained of colour.
+        meet(username, "LENDER_OF_DAYS");
+        page.reload();
+        assertThat(stage.locator("img[data-pose='defeated']"))
+                .hasAttribute("src", "/img/bosses/lender-of-days/defeated.webp");
+        assertThat(stage.locator("img.stand-in")).hasCount(0);
+        page.waitForFunction("() => [...document.querySelectorAll('.boss-stage img')]"
+                + ".every((img) => img.complete && img.naturalWidth > 0)");
+
         meet(username, "SEALED_KNIGHT");
         page.reload();
         assertThat(stage).hasAttribute("data-pose", "idle");

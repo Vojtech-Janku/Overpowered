@@ -7,10 +7,11 @@
 import { copy } from "/js/copy.js";
 import { el } from "/js/ui.js";
 
-/** The bosses that have their first three pictures so far. Add the code here when new art arrives. */
-const WITH_ART = new Set(["APPLAUSE", "CORRECTOR", "FLAGELLANT_SAINT", "PALE_WEAVE", "SEALED_KNIGHT", "TWEAKER"]);
+/** The bosses that have pictures so far. Add the code here when new art arrives. */
+const WITH_ART = new Set(["APPLAUSE", "CORRECTOR", "FLAGELLANT_SAINT", "LENDER_OF_DAYS", "PALE_WEAVE", "SEALED_KNIGHT",
+  "TWEAKER"]);
 /** Those that have the defeated picture too. Until then the hit one stands in for it, drained of colour. */
-const WITH_DEFEATED_ART = new Set([]);
+const WITH_DEFEATED_ART = new Set(["LENDER_OF_DAYS"]);
 const POSES = ["idle", "hit", "defeated"];
 
 const HIT_MS = 1300;
