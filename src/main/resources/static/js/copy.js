@@ -25,8 +25,8 @@ export const copy = {
     aura: "Aura",
     gold: "Gold",
     // The person in the corner; on screen it is only an icon.
-    account: "Account",
-    // Read out after "Account" while the player has no email; on screen it is a small dot.
+    account: "Settings",
+    // Read out after "Settings" while the player has no email; on screen it is a small dot.
     addEmail: "add your email",
   },
   common: {
@@ -168,7 +168,7 @@ export const copy = {
     on: "Go on",
     errors: {
       409: "Another player already has this email, and it can belong to only one.",
-      410: "This link does not work any more. You can get a new one on your account page.",
+      410: "This link does not work any more. You can get a new one in your settings.",
     },
   },
   register: {
@@ -195,8 +195,11 @@ export const copy = {
     },
   },
   // The page behind the person in the top bar.
+  // The settings, behind the person in the top bar.
   account: {
-    title: "Account",
+    title: "Settings",
+    userAccount: "User account",
+    preferences: "Preferences",
     save: "Save",
     nickname: "Nickname",
     newNickname: "New nickname",
@@ -234,11 +237,9 @@ export const copy = {
     day: "End of the day",
     dayNote: "For everything daily: habits, streaks, the mission. A change starts with your next day.",
     dayEndsAt: "My day ends at",
-    // By the full hour: 0 is midnight.
-    dayHours: ["Midnight", "1 a.m.", "2 a.m.", "3 a.m.", "4 a.m.", "5 a.m.", "6 a.m."],
     timezone: "Time zone",
-    zonesNear: "Yours and this device's",
-    zonesOther: "All",
+    zoneNone: "Nothing found. Try the country, or an offset like GMT+1.",
+    zoneDevice: (city) => `This device is in ${city}. Use that.`,
     dayChanged: "Saved. It starts with your next day.",
     logout: "Log out",
   },

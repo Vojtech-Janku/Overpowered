@@ -2,6 +2,9 @@ package io.github.vojtechjanku.overpowered.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+import java.time.Instant;
+import java.time.ZoneId;
+
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
@@ -28,10 +31,10 @@ class AccountEndToEndTest extends EndToEndTest {
         String before = uniqueUsername("before");
         String after = uniqueUsername("After");
         Page page = register(before, "Fighter");
-        openAccount(page);
+        openSettings(page);
         assertThat(row(page, "Nickname")).containsText(before);
 
-        // One row is open at a time, and none at first.
+        // No row is open at first.
         assertThat(page.getByLabel("New nickname")).isHidden();
         open(page, "Nickname");
         assertThat(page.getByLabel("New nickname")).hasValue(before);
@@ -61,7 +64,7 @@ class AccountEndToEndTest extends EndToEndTest {
         logIn(phone, username, "correct horse");
         phone.waitForURL(url("/"));
 
-        openAccount(page);
+        openSettings(page);
         open(page, "Password");
         page.getByLabel("Current password").fill("wrong horse");
         exactly(page, "New password").fill("battery staple");
@@ -98,7 +101,7 @@ class AccountEndToEndTest extends EndToEndTest {
         page.reload();
         // The dot says so on every page.
         Locator person = page.locator(".topbar").getByRole(AriaRole.LINK,
-                new Locator.GetByRoleOptions().setName("Account, add your email"));
+                new Locator.GetByRoleOptions().setName("Settings, add your email"));
         assertThat(person.locator(".marker")).isVisible();
         person.click();
 
@@ -119,7 +122,7 @@ class AccountEndToEndTest extends EndToEndTest {
         button(page, "Confirm my email").click();
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Go on")).click();
         page.waitForURL(url("/"));
-        openAccount(page);
+        openSettings(page);
         assertThat(row(page, "Email").locator("summary")).containsText(email);
 
         Page phone = newPlayerPage();
@@ -130,7 +133,7 @@ class AccountEndToEndTest extends EndToEndTest {
 
         // Another player with the same address learns it only from the link in the mailbox.
         Page second = register(uniqueUsername("second"), "Bard");
-        openAccount(second);
+        openSettings(second);
         open(second, "Email");
         second.getByLabel("New email").fill(email);
         second.getByLabel("Your password").fill("correct horse");
@@ -157,36 +160,124 @@ class AccountEndToEndTest extends EndToEndTest {
     @Test
     void theDayEndsWhenThePlayerSays() {
         Page page = register(uniqueUsername("owl"), "Bard");
-        openAccount(page);
-        assertThat(row(page, "End of the day").locator("summary")).containsText("Midnight");
+        openSettings(page);
+        assertThat(row(page, "End of the day").locator("summary")).containsText("00:00");
         open(page, "End of the day");
-        assertThat(page.getByLabel("Time zone")).hasValue("Europe/Prague");
-        page.getByLabel("My day ends at").selectOption("3 a.m.");
+        Locator slider = page.getByRole(AriaRole.SLIDER, new Page.GetByRoleOptions().setName("My day ends at"));
+        assertThat(slider).hasValue("0");
+        slider.press("ArrowRight");
+        slider.press("ArrowRight");
+        slider.press("ArrowRight");
+        assertThat(row(page, "End of the day").locator("output")).hasText("03:00");
+        assertThat(slider).hasAttribute("aria-valuetext", "03:00");
+        assertThat(zone(page)).hasValue("Prague, Czechia, " + offsetNow("Europe/Prague"));
+        assertThat(page.getByText("This device is in")).isHidden();
         button(page, "Save").click();
         assertThat(toast(page)).hasText("Saved. It starts with your next day.");
-        assertThat(row(page, "End of the day").locator("summary")).containsText("3 a.m.");
-        assertThat(page.getByLabel("Time zone")).isHidden();
+        assertThat(row(page, "End of the day").locator("summary")).containsText("03:00");
+        assertThat(zone(page)).isHidden();
+        page.reload();
+        open(page, "End of the day");
+        assertThat(slider).hasValue("3");
+    }
 
-        // Away from home the zone of this device comes first in the list; nothing changes by itself.
-        Page abroad = samePlayerIn(page, "Asia/Tokyo");
-        abroad.navigate(url("/account.html"));
-        open(abroad, "End of the day");
-        assertThat(abroad.getByLabel("My day ends at")).hasValue("3");
-        assertThat(abroad.getByLabel("Time zone")).hasValue("Europe/Prague");
-        assertThat(abroad.getByLabel("Time zone").locator("optgroup").first().locator("option"))
-                .hasText(new String[] {"Asia/Tokyo", "Europe/Prague"});
-        abroad.getByLabel("Time zone").selectOption("Asia/Tokyo");
-        button(abroad, "Save").click();
-        assertThat(toast(abroad)).hasText("Saved. It starts with your next day.");
-        abroad.reload();
-        open(abroad, "End of the day");
-        assertThat(abroad.getByLabel("Time zone")).hasValue("Asia/Tokyo");
+    @Test
+    void theTimeZoneIsFoundByTypingACityACountryOrTheOffset() {
+        Page page = register(uniqueUsername("zone"), "Bard");
+        openSettings(page);
+        open(page, "End of the day");
+        Locator found = page.getByRole(AriaRole.OPTION);
+        String prague = "Prague, Czechia, " + offsetNow("Europe/Prague");
+        zone(page).click();
+        assertThat(found).hasCount(0);
+
+        type(page, "zur");
+        assertThat(found).hasText(new String[] {"Zurich, Switzerland" + offsetNow("Europe/Zurich")});
+        type(page, "switz");
+        assertThat(found).hasText(new String[] {"Zurich, Switzerland" + offsetNow("Europe/Zurich")});
+        type(page, "sao pa");
+        assertThat(found).hasText(new String[] {"Sao Paulo, BrazilGMT-3"});
+        type(page, "usa");
+        assertThat(found.first()).hasText("New York, United States" + offsetNow("America/New_York"));
+        // A city no time zone is named after.
+        type(page, "Brno");
+        assertThat(found).hasText(new String[] {"Prague, Czechia" + offsetNow("Europe/Prague")});
+        type(page, "gmt");
+        assertThat(found.filter(new Locator.FilterOptions().setHasText("Reykjavik, Iceland"))).hasText("Reykjavik, IcelandGMT");
+        type(page, "gmt+5:45");
+        assertThat(found).hasText(new String[] {"Kathmandu, NepalGMT+5:45"});
+        type(page, "+9");
+        assertThat(found.filter(new Locator.FilterOptions().setHasText("Tokyo, Japan"))).hasCount(1);
+        assertThat(found.filter(new Locator.FilterOptions().setHasNotText("GMT+9"))).hasCount(0);
+        type(page, "nowhere");
+        assertThat(found).hasCount(0);
+        assertThat(page.getByText("Nothing found. Try the country, or an offset like GMT+1.")).isVisible();
+
+        // Leaving without a choice keeps what was there.
+        page.keyboard().press("Escape");
+        assertThat(zone(page)).hasValue(prague);
+        type(page, "tok");
+        zone(page).press("Tab");
+        assertThat(zone(page)).hasValue(prague);
+
+        // Enter takes the marked one, and doesn't send the form yet. A tap works too.
+        type(page, "to");
+        assertThat(found.first()).hasAttribute("aria-selected", "true");
+        // The mouse and the arrow keys move the same mark.
+        found.nth(2).hover();
+        assertThat(page.locator("[role=option][aria-selected=true]")).hasCount(1);
+        assertThat(found.nth(2)).hasAttribute("aria-selected", "true");
+        zone(page).press("ArrowDown");
+        assertThat(found.nth(3)).hasAttribute("aria-selected", "true");
+        type(page, "tok");
+        zone(page).press("Enter");
+        assertThat(zone(page)).hasValue("Tokyo, Japan, GMT+9");
+        assertThat(toast(page)).hasCount(0);
+        type(page, "nepal");
+        found.first().click();
+        assertThat(zone(page)).hasValue("Kathmandu, Nepal, GMT+5:45");
+        button(page, "Save").click();
+        assertThat(toast(page)).hasText("Saved. It starts with your next day.");
+        page.reload();
+        open(page, "End of the day");
+        assertThat(zone(page)).hasValue("Kathmandu, Nepal, GMT+5:45");
+    }
+
+    @Test
+    void aDeviceElsewhereOffersItsOwnTimeZone() {
+        Page home = register(uniqueUsername("away"), "Bard");
+        Page page = samePlayerIn(home, "Asia/Tokyo");
+        page.navigate(url("/account.html"));
+        open(page, "End of the day");
+        assertThat(zone(page)).hasValue("Prague, Czechia, " + offsetNow("Europe/Prague"));
+
+        button(page, "This device is in Tokyo. Use that.").click();
+        assertThat(zone(page)).hasValue("Tokyo, Japan, GMT+9");
+        assertThat(page.getByText("This device is in")).isHidden();
+        button(page, "Save").click();
+        assertThat(toast(page)).hasText("Saved. It starts with your next day.");
+        page.reload();
+        open(page, "End of the day");
+        assertThat(zone(page)).hasValue("Tokyo, Japan, GMT+9");
+    }
+
+    @Test
+    void theRowsStayOpenAndEachIsInItsSection() {
+        Page page = register(uniqueUsername("rows"), "Fighter");
+        openSettings(page);
+        for (String row : new String[] {"Nickname", "Password", "End of the day"}) open(page, row);
+        for (String row : new String[] {"Nickname", "Password", "End of the day"}) {
+            assertThat(row(page, row)).hasAttribute("open", "");
+        }
+        assertThat(section(page, "User account").locator("summary h3"))
+                .hasText(new String[] {"Nickname", "Email", "Password"});
+        assertThat(section(page, "Preferences").locator("summary h3")).hasText(new String[] {"End of the day"});
     }
 
     @Test
     void thePageFitsASmallPhone() {
         Page page = register("w" + "x".repeat(20) + uniqueUsername("").substring(0, 9), "Fighter");
-        openAccount(page);
+        openSettings(page);
         page.setViewportSize(320, 640);
         for (String row : new String[] {"Nickname", "Email", "Password", "End of the day"}) {
             open(page, row);
@@ -194,15 +285,36 @@ class AccountEndToEndTest extends EndToEndTest {
         }
     }
 
-    private static void openAccount(Page page) {
-        page.locator(".topbar").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Account")).click();
-        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Account"))).isVisible();
+    private static void openSettings(Page page) {
+        page.locator(".topbar").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Settings")).click();
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Settings"))).isVisible();
         assertThat(row(page, "Nickname")).isVisible();
     }
 
     private static Locator row(Page page, String name) {
         return page.locator("details.setting").filter(new Locator.FilterOptions()
-                .setHas(page.locator("summary h2").getByText(name, new Locator.GetByTextOptions().setExact(true))));
+                .setHas(page.locator("summary h3").getByText(name, new Locator.GetByTextOptions().setExact(true))));
+    }
+
+    private static Locator section(Page page, String name) {
+        return page.locator("section").filter(new Locator.FilterOptions()
+                .setHas(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName(name))));
+    }
+
+    private static Locator zone(Page page) {
+        return page.getByRole(AriaRole.COMBOBOX, new Page.GetByRoleOptions().setName("Time zone"));
+    }
+
+    private static void type(Page page, String text) {
+        zone(page).click();
+        zone(page).fill(text);
+    }
+
+    /** As the page shows it, such as GMT+1: in summer Prague's is another one. */
+    private static String offsetNow(String zone) {
+        int minutes = ZoneId.of(zone).getRules().getOffset(Instant.now()).getTotalSeconds() / 60;
+        String rest = minutes % 60 == 0 ? "" : ":%02d".formatted(Math.abs(minutes % 60));
+        return minutes == 0 ? "GMT" : "GMT%+d%s".formatted(minutes / 60, rest);
     }
 
     private static void open(Page page, String name) {
