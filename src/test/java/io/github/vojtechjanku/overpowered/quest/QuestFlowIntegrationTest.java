@@ -218,8 +218,7 @@ class QuestFlowIntegrationTest {
         long doneYesterday = players.newQuest(player, "Done yesterday", "EASY", "[]");
         players.completeQuest(player, done);
         players.completeQuest(player, doneYesterday);
-        jdbc.sql("UPDATE quest SET completed_at = completed_at - interval '1 day' WHERE id = :id")
-                .param("id", doneYesterday).update();
+        jdbc.sql("UPDATE activity SET day = day - 1 WHERE quest_id = :id").param("id", doneYesterday).update();
 
         mvc.perform(get("/api/me/quests").session(player.session()))
                 .andExpect(status().isOk())

@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import io.github.vojtechjanku.overpowered.TestMailbox;
 
-/** The account page behind the person in the top bar: nickname, email, password, and the way out. */
+/** The account page behind the person in the top bar: nickname, email, password, the end of the day, and the way out. */
 class AccountEndToEndTest extends EndToEndTest {
 
     @Autowired
@@ -155,11 +155,40 @@ class AccountEndToEndTest extends EndToEndTest {
     }
 
     @Test
+    void theDayEndsWhenThePlayerSays() {
+        Page page = register(uniqueUsername("owl"), "Bard");
+        openAccount(page);
+        assertThat(row(page, "End of the day").locator("summary")).containsText("Midnight");
+        open(page, "End of the day");
+        assertThat(page.getByLabel("Time zone")).hasValue("Europe/Prague");
+        page.getByLabel("My day ends at").selectOption("3 a.m.");
+        button(page, "Save").click();
+        assertThat(toast(page)).hasText("Saved. It starts with your next day.");
+        assertThat(row(page, "End of the day").locator("summary")).containsText("3 a.m.");
+        assertThat(page.getByLabel("Time zone")).isHidden();
+
+        // Away from home the zone of this device comes first in the list; nothing changes by itself.
+        Page abroad = samePlayerIn(page, "Asia/Tokyo");
+        abroad.navigate(url("/account.html"));
+        open(abroad, "End of the day");
+        assertThat(abroad.getByLabel("My day ends at")).hasValue("3");
+        assertThat(abroad.getByLabel("Time zone")).hasValue("Europe/Prague");
+        assertThat(abroad.getByLabel("Time zone").locator("optgroup").first().locator("option"))
+                .hasText(new String[] {"Asia/Tokyo", "Europe/Prague"});
+        abroad.getByLabel("Time zone").selectOption("Asia/Tokyo");
+        button(abroad, "Save").click();
+        assertThat(toast(abroad)).hasText("Saved. It starts with your next day.");
+        abroad.reload();
+        open(abroad, "End of the day");
+        assertThat(abroad.getByLabel("Time zone")).hasValue("Asia/Tokyo");
+    }
+
+    @Test
     void thePageFitsASmallPhone() {
         Page page = register("w" + "x".repeat(20) + uniqueUsername("").substring(0, 9), "Fighter");
         openAccount(page);
         page.setViewportSize(320, 640);
-        for (String row : new String[] {"Nickname", "Email", "Password"}) {
+        for (String row : new String[] {"Nickname", "Email", "Password", "End of the day"}) {
             open(page, row);
             assertThat(page.locator("html")).hasJSProperty("scrollWidth", 320);
         }

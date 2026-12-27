@@ -72,10 +72,9 @@ public class QuestService {
      */
     @Transactional(readOnly = true)
     public List<QuestView> list(long userId) {
-        AppUser user = users.findById(userId).orElseThrow();
-        Instant startOfToday = user.today(clock).atStartOfDay(user.getTimezone()).toInstant();
+        LocalDate today = users.findById(userId).orElseThrow().today(clock);
         List<Quest> result = new ArrayList<>(quests.findLooseOpen(userId));
-        result.addAll(quests.findLooseDoneSince(userId, startOfToday));
+        result.addAll(quests.findLooseDoneOn(userId, today));
         return result.stream().map(QuestView::of).toList();
     }
 

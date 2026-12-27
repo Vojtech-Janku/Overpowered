@@ -11,9 +11,9 @@
   <meta name="theme-color" content="#070b14">
   <script type="module" src="/js/pwa.js"></script>
 </head>
-<!-- The account: what the player logs in with, and the way out. Not a place of the game, so it is
-     behind the person in the top bar and borrows the Aura Farm's look. Each row says what is set
-     and opens into its form, one at a time. -->
+<!-- The account: what the player logs in with, when their day ends, and the way out. Not a place
+     of the game, so it is behind the person in the top bar and borrows the Aura Farm's look. Each
+     row says what is set and opens into its form, one at a time. -->
 <body data-place="aura-farm">
   <header class="topbar"></header>
   <main class="place narrow">
@@ -58,6 +58,17 @@
           <label><span data-copy="passwordRepeat"></span>
             <input name="passwordRepeat" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
           <button type="submit" data-copy="passwordChange"></button>
+        </form>
+      </details>
+      <details class="setting" name="setting" id="day">
+        <summary><h2 data-copy="day"></h2><span class="value"></span></summary>
+        <p class="hint" data-copy="dayNote"></p>
+        <form>
+          <label><span data-copy="dayEndsAt"></span>
+            <select name="endsAt"></select></label>
+          <label><span data-copy="timezone"></span>
+            <select name="timezone"></select></label>
+          <button type="submit" data-copy="save"></button>
         </form>
       </details>
     </section>
@@ -155,6 +166,31 @@
       toast(t.passwordChanged);
     });
 
+    // ---- End of the day ----
+
+    const day = formOf("day").elements;
+    const zoneOption = (zone) => el("option", { value: zone }, zone.replaceAll("_", " "));
+    day.endsAt.append(...t.dayHours.map((hour, value) => el("option", { value }, hour)));
+
+    function renderDay({ dayEndsAt, timezone }) {
+      say("day", t.dayHours[dayEndsAt]);
+      day.endsAt.value = dayEndsAt;
+      // This device's zone and the saved one come first. The browser's own list can lack the saved
+      // one, when it knows it by a newer name.
+      const near = [...new Set([Intl.DateTimeFormat().resolvedOptions().timeZone, timezone])];
+      const others = (Intl.supportedValuesOf?.("timeZone") ?? []).filter((zone) => !near.includes(zone));
+      day.timezone.replaceChildren(
+        el("optgroup", { label: t.zonesNear }, near.map(zoneOption)),
+        el("optgroup", { label: t.zonesOther }, others.map(zoneOption)));
+      day.timezone.value = timezone;
+    }
+
+    onSubmit("day", undefined, async ({ endsAt, timezone }) => {
+      renderDay(await api.put("/api/me/day", { endsAt: Number(endsAt), timezone }));
+      row("day").open = false;
+      toast(t.dayChanged);
+    });
+
     // Before anything else, and whatever happens to the rest: the way out always works.
     const logout = addCsrfField(document.getElementById("logout"));
     try {
@@ -162,6 +198,7 @@
         [api.get("/api/me"), api.get("/api/me/email"), mountNav("account")]);
       renderNickname(me);
       renderEmail(email);
+      renderDay(me);
       document.getElementById("settings").hidden = false;
       await logout;
     } catch (error) {

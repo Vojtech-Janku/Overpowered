@@ -5,6 +5,8 @@ import io.github.vojtechjanku.overpowered.user.MeController.MeResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -24,7 +26,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** What the player logs in with: the nickname, the password and the email. Nobody else ever sees the email. */
+/**
+ * What the player logs in with (the nickname, the password, and the email, which nobody else ever
+ * sees), and when their day ends.
+ */
 @RestController
 @RequestMapping("/api/me")
 class AccountController {
@@ -65,6 +70,12 @@ class AccountController {
         rememberMe.loginSuccess(request, response, login);
     }
 
+    /** When the player's day ends. It starts with their next day. 400 for an unknown time zone. */
+    @PutMapping("/day")
+    MeResponse changeDay(@Valid @RequestBody DayRequest body, @AuthenticationPrincipal AppUserPrincipal me) {
+        return MeResponse.of(accounts.changeDay(me.id(), body.timezone(), body.endsAt()));
+    }
+
     @GetMapping("/email")
     PlayerEmail email(@AuthenticationPrincipal AppUserPrincipal me) {
         return accounts.email(me.id());
@@ -88,6 +99,10 @@ class AccountController {
     }
 
     record PasswordRequest(@NotBlank String current, @NewPassword String password) {
+    }
+
+    /** {@code endsAt} is a full hour from midnight to six in the morning. */
+    record DayRequest(@NotNull @Min(0) @Max(6) Integer endsAt, @NotBlank String timezone) {
     }
 
     record EmailRequest(

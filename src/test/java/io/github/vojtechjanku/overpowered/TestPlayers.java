@@ -100,7 +100,7 @@ public class TestPlayers {
 
     /** Moves the registration back, as if the player had registered that many days ago. */
     public void registeredDaysAgo(Player player, int days) {
-        jdbc.sql("UPDATE app_user SET created_at = created_at - make_interval(days => :days) WHERE id = :id")
+        jdbc.sql("UPDATE app_user SET first_day = first_day - :days WHERE id = :id")
                 .param("days", days)
                 .param("id", player.id())
                 .update();

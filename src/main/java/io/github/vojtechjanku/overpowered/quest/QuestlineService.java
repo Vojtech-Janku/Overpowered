@@ -20,7 +20,6 @@ import io.github.vojtechjanku.overpowered.habit.HabitService.QuestlineHabit;
 import io.github.vojtechjanku.overpowered.progression.Reward;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
 import io.github.vojtechjanku.overpowered.quest.QuestService.QuestView;
-import io.github.vojtechjanku.overpowered.user.AppUser;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
@@ -107,7 +106,7 @@ public class QuestlineService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "The deadline must be from today to %d days ahead".formatted(Rewards.QUESTLINE_MAX_DAYS_AHEAD));
         }
-        Questline questline = questlines.save(new Questline(userId, title.strip(), deadline, clock.instant()));
+        Questline questline = questlines.save(new Questline(userId, title.strip(), deadline, today, clock.instant()));
         return QuestlineView.of(questline, today, List.of(), List.of());
     }
 
@@ -149,10 +148,9 @@ public class QuestlineService {
         }
         Instant now = clock.instant();
         questline.finish(now);
-        AppUser user = users.findById(userId).orElseThrow();
-        LocalDate today = user.today(clock);
+        LocalDate today = today(userId);
         habits.endWithQuestline(questlineId, today);
-        boolean startedEarlier = LocalDate.ofInstant(questline.getCreatedAt(), user.getTimezone()).isBefore(today);
+        boolean startedEarlier = questline.getStartedOn().isBefore(today);
         int paid = startedEarlier ? closingAura(userId, questline, "QUESTLINE", Rewards.QUESTLINE_AURA, now) : 0;
         return new QuestlineResult(QuestlineView.of(questline, today, List.of(), stackOf(questlineId)),
                 paid == 1 ? Reward.aura(Rewards.QUESTLINE_AURA) : Reward.NOTHING);

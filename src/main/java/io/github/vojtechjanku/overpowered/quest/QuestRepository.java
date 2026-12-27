@@ -1,6 +1,6 @@
 package io.github.vojtechjanku.overpowered.quest;
 
-import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 
@@ -24,14 +24,15 @@ public interface QuestRepository extends JpaRepository<Quest, Long> {
     @Query("SELECT q FROM Quest q WHERE q.userId = :userId AND q.status = 'DORMANT' ORDER BY q.position, q.id")
     List<Quest> findDormant(long userId);
 
-    /** The quests in no questline done since the given instant, in the order they were done. */
+    /** The quests in no questline done on this day of the player's, in the order they were done. */
     @EntityGraph(attributePaths = "stats")
     @Query("""
             SELECT q FROM Quest q
-            WHERE q.userId = :userId AND q.status = 'DONE' AND q.completedAt >= :since AND q.questlineId IS NULL
+            WHERE q.userId = :userId AND q.status = 'DONE' AND q.questlineId IS NULL
+              AND q.id IN (SELECT a.questId FROM Activity a WHERE a.userId = :userId AND a.day = :day)
             ORDER BY q.completedAt, q.id
             """)
-    List<Quest> findLooseDoneSince(long userId, Instant since);
+    List<Quest> findLooseDoneOn(long userId, LocalDate day);
 
     /** Every quest of these questlines, open and done, in the player's order: one query for all the stacks. */
     @EntityGraph(attributePaths = "stats")
