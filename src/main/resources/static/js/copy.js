@@ -135,6 +135,32 @@ export const copy = {
     wrongPassword: "Wrong username or password.",
     loggedOut: "Logged out.",
     registered: "Registered. Log in to begin.",
+    forgot: "Forgot your password?",
+  },
+  reset: {
+    title: "Overpowered",
+    player: "Username or email",
+    playerHint: "A link to set a new password goes to the email of your player.",
+    ask: "Send the link",
+    asked: "If that player has an email, a link is on its way. It works for an hour.",
+    noEmail: "Ask whoever runs this server for a link to set a new password.",
+    password: "New password",
+    passwordRepeat: "Repeat new password",
+    passwordMismatch: "The two passwords are not the same.",
+    set: "Set the password",
+    login: "Log in",
+    failed: (status) => `That did not work (${status}).`,
+    errors: {
+      400: "The password must have 8 to 72 characters.",
+      410: "This link does not work any more.",
+    },
+  },
+  confirmEmail: {
+    title: "Overpowered",
+    button: "Confirm my email",
+    confirmed: "Email confirmed.",
+    ended: "This link does not work any more. You can add your email again in the Aura Farm.",
+    on: "Go on",
   },
   register: {
     title: "Overpowered",
@@ -144,6 +170,8 @@ export const copy = {
     password: "Password",
     passwordRepeat: "Repeat password",
     passwordMismatch: "The two passwords are not the same.",
+    email: "Email (optional)",
+    emailHint: "Only for a forgotten password. No other player sees it.",
     classLegend: "Class",
     mainStat: "Main stat",
     button: "Register",
@@ -326,6 +354,20 @@ export const copy = {
     changeClassConfirm: (name) =>
       `Become a ${name}? You keep your Aura, gold, gear, levels, habits and guild, and pick a new silhouette.`,
     classChanged: (name) => `You are a ${name} now. Pick your silhouette.`,
+    // The email, behind a fold of its own; only where the server can send one.
+    emailTitle: "Email",
+    emailNote: "Only for a forgotten password: a link to set a new one goes there. No other player sees it.",
+    emailYours: (email) => `Your email: ${email}`,
+    emailPending: (email) => `Open the link sent to ${email} to confirm it.`,
+    email: "Email",
+    emailPassword: "Your password",
+    emailSend: "Send the link",
+    emailRemove: "Remove",
+    emailErrors: {
+      400: "That is not an email address.",
+      403: "That is not your password.",
+      429: "That address got too many emails. Try again in an hour.",
+    },
     // Each class's five silhouettes, in order; the n-th is /img/silhouettes/<class>-<n>.svg.
     poses: {
       FIGHTER: ["Blade lowered", "Fists up", "Blade on the shoulders", "Foot on a rock", "Crouched lunge"],

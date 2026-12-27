@@ -24,6 +24,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    // The links for a forgotten password go out by email (SMTP).
+    implementation("org.springframework.boot:spring-boot-starter-mail")
     // Boot 4 only auto-configures Flyway when its starter is present; the Postgres
     // support lives in a separate Flyway module.
     implementation("org.springframework.boot:spring-boot-starter-flyway")

@@ -28,6 +28,41 @@ export async function postJson(url, body) {
   });
 }
 
+/**
+ * Logs a player in with a password they have just chosen: an ordinary form POST to Spring
+ * Security's /login filter, the same request the login page sends. Spring answers with a redirect
+ * to "/", the Dungeon. A fresh CSRF field, because the token must belong to this session.
+ */
+export async function logIn(username, password) {
+  const login = document.createElement("form");
+  login.method = "post";
+  login.action = "/login";
+  login.hidden = true;
+  for (const [name, value] of Object.entries({ username, password })) {
+    const input = document.createElement("input");
+    input.name = name;
+    input.value = value;
+    login.append(input);
+  }
+  await addCsrfField(login);
+  document.body.append(login);
+  login.submit();
+}
+
+/** Has the form refuse two different passwords, checked on every keystroke. */
+export function checkRepeated(password, repeated, message) {
+  const check = () => repeated.setCustomValidity(
+    repeated.value && repeated.value !== password.value ? message : "");
+  password.addEventListener("input", check);
+  repeated.addEventListener("input", check);
+}
+
+/** Can the server send email? Where it can't, the pages don't mention any. */
+export async function sendsEmail() {
+  const res = await fetch("/api/auth/options").catch(() => null);
+  return res?.ok ? (await res.json()).email : false;
+}
+
 /** Shows a message in the page's [data-message] element. */
 export function showMessage(text, kind = "info") {
   const el = document.querySelector("[data-message]");

@@ -8,11 +8,14 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 /**
  * Session-cookie login for a same-origin frontend: Spring's form login, CSRF on, no JWT.
@@ -38,7 +41,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRegistry sessions) {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login.html", "/register.html", "/css/**", "/js/**", "/img/**").permitAll()
@@ -47,9 +50,12 @@ public class SecurityConfig {
                         .requestMatchers("/manifest.webmanifest", "/sw.js", "/icons/**", "/favicon.ico").permitAll()
                         // Which Android app is ours (android/README.md): the phone reads it without a login.
                         .requestMatchers("/.well-known/assetlinks.json").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+                        // The pages the links in our emails open.
+                        .requestMatchers("/reset.html", "/confirm-email.html").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/auth/options").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/classes").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/password/*",
+                                "/api/auth/email/confirm").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .anyRequest().authenticated())
@@ -64,6 +70,14 @@ public class SecurityConfig {
                         .key(rememberMeKey)
                         .alwaysRemember(true)
                         .tokenValiditySeconds((int) STAY_LOGGED_IN.toSeconds()))
+                // No limit on devices. The registry knows them all, so a new password can log them out.
+                // Such a device is sent to the same address once more, now as nobody: an open page
+                // still loads, and anything else ends as it does without a login.
+                .sessionManagement(session -> session
+                        .maximumSessions(-1)
+                        .sessionRegistry(sessions)
+                        .expiredSessionStrategy(expired -> expired.getResponse()
+                                .sendRedirect(expired.getRequest().getRequestURI())))
                 .logout(logout -> logout.logoutSuccessUrl("/login.html?logout"))
                 // A browser page that needs a login is redirected to the login page;
                 // an API call gets a plain 401 that the JavaScript can react to.
@@ -71,6 +85,17 @@ public class SecurityConfig {
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                         PathPatternRequestMatcher.withDefaults().matcher("/api/**")));
         return http.build();
+    }
+
+    @Bean
+    SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    /** Tells the registry about sessions that ended by themselves, so it doesn't grow forever. */
+    @Bean
+    HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 
     @Bean

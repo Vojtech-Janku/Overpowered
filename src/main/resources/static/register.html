@@ -26,6 +26,11 @@
                              minlength="8" maxlength="72"></label>
       <label><span data-copy="passwordRepeat"></span> <input name="passwordRepeat" type="password" autocomplete="new-password"
                              required minlength="8" maxlength="72"></label>
+      <div class="field" id="email-field" hidden>
+        <label><span data-copy="email"></span> <input name="email" type="email" autocomplete="email" maxlength="254"
+                               aria-describedby="email-hint"></label>
+        <small class="hint" id="email-hint" data-copy="emailHint"></small>
+      </div>
       <input type="hidden" name="timezone">
       <!-- A radio group: one click picks a class, no typing. None is pre-selected on purpose. -->
       <fieldset class="classes" aria-labelledby="class-legend">
@@ -37,7 +42,7 @@
     <p class="alt"><span data-copy="already"></span> <a href="/login.html" data-copy="login"></a></p>
   </main>
   <script type="module">
-    import { addCsrfField, postJson, showMessage } from "/js/auth.js";
+    import { checkRepeated, logIn, postJson, sendsEmail, showMessage } from "/js/auth.js";
     import { classSilhouetteSrc } from "/js/avatar.js";
     import { copy } from "/js/copy.js";
     import { applyCopy, el, statChips, statHelpButton } from "/js/ui.js";
@@ -55,10 +60,8 @@
     const { username, password, passwordRepeat } = form.elements;
     username.addEventListener("input", () =>
       username.setCustomValidity(username.validity.patternMismatch ? t.usernameHint : ""));
-    const checkRepeat = () => passwordRepeat.setCustomValidity(
-      passwordRepeat.value && passwordRepeat.value !== password.value ? t.passwordMismatch : "");
-    password.addEventListener("input", checkRepeat);
-    passwordRepeat.addEventListener("input", checkRepeat);
+    checkRepeated(password, passwordRepeat, t.passwordMismatch);
+    sendsEmail().then((yes) => { document.getElementById("email-field").hidden = !yes; });
 
     // The class list comes from the player_class table, so a new class needs no change here.
     // Each card shows one of the class's figures, its thesis and the stat its habits and quests
@@ -97,27 +100,6 @@
       const problem = await res.json().catch(() => ({}));
       showMessage(t.errors[res.status] ?? problem.detail ?? problem.title ?? t.failed(res.status), "error");
     });
-
-    // Logs the new player in with the credentials they just typed: an ordinary form POST to
-    // Spring Security's /login filter, the same request the login page sends. Spring answers
-    // with a redirect to "/", the Dungeon, where the class's starter habits already wait (the
-    // server adds them at registration). A fresh CSRF field, because the token must belong to
-    // this session.
-    async function logIn(username, password) {
-      const login = document.createElement("form");
-      login.method = "post";
-      login.action = "/login";
-      login.hidden = true;
-      for (const [name, value] of Object.entries({ username, password })) {
-        const input = document.createElement("input");
-        input.name = name;
-        input.value = value;
-        login.append(input);
-      }
-      await addCsrfField(login);
-      document.body.append(login);
-      login.submit();
-    }
   </script>
 </body>
 </html>

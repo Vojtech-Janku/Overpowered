@@ -10,8 +10,7 @@ public record RegistrationRequest(
         @Pattern(regexp = "[A-Za-z0-9_.-]{3,32}", message = "3 to 32 letters, digits, '.', '_' or '-'")
         String username,
 
-        // BCrypt only uses the first 72 bytes of a password.
-        @NotBlank @Size(min = 8, max = 72)
+        @NewPassword
         String password,
 
         @Size(max = 64)
@@ -22,5 +21,11 @@ public record RegistrationRequest(
         String timezone,
 
         @NotBlank
-        String classCode) {
+        String classCode,
+        /** Optional: for a forgotten password. The form sends the empty field too. */
+        @Size(max = 254) @Pattern(regexp = "|" + EMAIL, message = "an email address")
+        String email) {
+
+    /** One address and nothing more: no spaces, no second address after a comma. */
+    static final String EMAIL = "[^\\s@,;<>\"]+@[^\\s@,;<>\"]+\\.[^\\s@,;<>\"]+";
 }

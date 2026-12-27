@@ -33,6 +33,10 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       REMEMBER_ME_KEY: ${REMEMBER_ME_KEY:?fill in deploy/.env}
+      # For the links in emails, and the address they come from.
+      SITE_ADDRESS: ${SITE_ADDRESS}
+      # Empty: the game sends no email and doesn't offer any.
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy

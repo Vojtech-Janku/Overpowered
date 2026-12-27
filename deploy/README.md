@@ -160,3 +160,42 @@ server.
 5. Run `~/Overpowered/deploy/update.sh`. Caddy gets a certificate for the new name.
 
 Players log in once more at the new address, and install the app on their phone again from there.
+
+## 11. A forgotten password
+
+**For one player, without any setup.** This prints a link that sets a new password. It works once,
+within a day. Send it to that player only, because whoever opens it gets the account:
+
+```bash
+~/Overpowered/deploy/reset-link.sh <username>
+```
+
+**So that players can help themselves,** the game needs to send email. Then the login page offers
+*Forgot your password?*, and a player can add an email when registering or in the Aura Farm. This
+takes your own domain (step 10) and a free account at [Resend](https://resend.com):
+
+1. At Resend, *Domains → Add domain*: your domain. It shows a few DNS records. Add them where you
+   bought the domain, and wait until Resend says *Verified*.
+2. *API keys → Create API key*: permission *Sending access*, for your domain only. Resend shows the
+   key once.
+3. On the server, put it into `deploy/.env` as `MAIL_PASSWORD=<the key>` and nowhere else.
+4. Run `~/Overpowered/deploy/update.sh`, add your own email in the Aura Farm and confirm it.
+
+If no email comes, look into the spam folder first, then for `Could not send` in
+`docker compose -f deploy/compose.prod.yaml logs app`. Emails come from `noreply@<your domain>`.
+
+## 12. Looking into the database
+
+```bash
+~/Overpowered/deploy/psql.sh
+```
+
+It opens PostgreSQL's own command line. `\dt` lists the tables, `\d app_user` shows what one holds,
+`\q` leaves, and anything that ends with a `;` is SQL:
+
+```sql
+SELECT username, display_name, class_code FROM app_user ORDER BY created_at;
+```
+
+A change is made at once and can't be undone, so run `./deploy/backup.sh` before one. Passwords can't
+be read there: the database holds only their hashes.
