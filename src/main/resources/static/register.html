@@ -22,15 +22,17 @@
                                pattern="[A-Za-z0-9_.\-]{3,32}" aria-describedby="username-hint"></label>
         <small class="hint" id="username-hint" data-copy="usernameHint"></small>
       </div>
+      <!-- Shown, and then required, where the server can send email. -->
+      <div class="field" id="email-field" hidden>
+        <label><span data-copy="email"></span> <input name="email" type="email" autocomplete="email" maxlength="254"
+                               pattern="[^\s@]+@[^\s@]+\.[^\s@]+"
+                               aria-describedby="email-hint"></label>
+        <small class="hint" id="email-hint" data-copy="emailHint"></small>
+      </div>
       <label><span data-copy="password"></span> <input name="password" type="password" autocomplete="new-password" required
                              minlength="8" maxlength="72"></label>
       <label><span data-copy="passwordRepeat"></span> <input name="passwordRepeat" type="password" autocomplete="new-password"
                              required minlength="8" maxlength="72"></label>
-      <div class="field" id="email-field" hidden>
-        <label><span data-copy="email"></span> <input name="email" type="email" autocomplete="email" maxlength="254"
-                               aria-describedby="email-hint"></label>
-        <small class="hint" id="email-hint" data-copy="emailHint"></small>
-      </div>
       <input type="hidden" name="timezone">
       <!-- A radio group: one click picks a class, no typing. None is pre-selected on purpose. -->
       <fieldset class="classes" aria-labelledby="class-legend">
@@ -57,11 +59,16 @@
     // The browser's own checks, with the page's words: what a username may hold, and the
     // password typed twice the same. Each runs on every keystroke, so the message is current
     // when the form is sent.
-    const { username, password, passwordRepeat } = form.elements;
+    const { username, email, password, passwordRepeat } = form.elements;
     username.addEventListener("input", () =>
       username.setCustomValidity(username.validity.patternMismatch ? t.usernameHint : ""));
+    email.addEventListener("input", () =>
+      email.setCustomValidity(email.validity.patternMismatch ? t.emailWrong : ""));
     checkRepeated(password, passwordRepeat, t.passwordMismatch);
-    sendsEmail().then((yes) => { document.getElementById("email-field").hidden = !yes; });
+    sendsEmail().then((yes) => {
+      document.getElementById("email-field").hidden = !yes;
+      email.required = yes;
+    });
 
     // The class list comes from the player_class table, so a new class needs no change here.
     // Each card shows one of the class's figures, its thesis and the stat its habits and quests

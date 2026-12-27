@@ -101,13 +101,14 @@ abstract class EndToEndTest {
     }
 
     /**
-     * The zero-setup path: register (a username and the password, twice, are the only fields
-     * typed) and pick a class. Ends in the Dungeon, where the class's starter habits already wait.
+     * The zero-setup path: register (a nickname, an email and the password, twice, are the only
+     * fields typed) and pick a class. Ends in the Dungeon, where the class's starter habits already wait.
      */
     Page register(String username, String className) {
         Page page = newPlayerPage();
         page.navigate(url("/register.html"));
-        page.getByLabel("Username").fill(username);
+        page.getByLabel("Nickname").fill(username);
+        page.getByLabel("Email").fill(username + "@example.com");
         page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("correct horse");
         page.getByLabel("Repeat password").fill("correct horse");
         page.getByRole(AriaRole.RADIO, new Page.GetByRoleOptions().setName(className)).check();

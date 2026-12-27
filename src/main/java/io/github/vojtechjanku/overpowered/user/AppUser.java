@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -49,7 +50,7 @@ public class AppUser {
     @Column
     private Short silhouette;
 
-    /** A confirmed address, for a forgotten password only. Null for most players. */
+    /** A confirmed address, unique whatever its case (V41): a second login and the way to a forgotten password. */
     @Column
     private String email;
 
@@ -93,6 +94,12 @@ public class AppUser {
 
     public String getDisplayName() {
         return displayName;
+    }
+
+    /** The name the player logs in with and the one others see: the same but for its capitals. */
+    void rename(String nickname) {
+        this.username = nickname.toLowerCase(Locale.ROOT);
+        this.displayName = nickname;
     }
 
     public ZoneId getTimezone() {

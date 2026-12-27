@@ -24,7 +24,10 @@ export const copy = {
     brand: "Overpowered",
     aura: "Aura",
     gold: "Gold",
-    logout: "Log out",
+    // The person in the corner; on screen it is only an icon.
+    account: "Account",
+    // Read out after "Account" while the player has no email; on screen it is a small dot.
+    addEmail: "add your email",
   },
   common: {
     loadFailed: "Could not load this place. Reload the page.",
@@ -127,19 +130,22 @@ export const copy = {
   },
   login: {
     title: "Overpowered",
-    username: "Username",
+    username: "Nickname",
     password: "Password",
     button: "Log in",
     newPlayer: "New player?",
     register: "Register",
-    wrongPassword: "Wrong username or password.",
+    wrongPassword: "Wrong nickname or password.",
+    // The same two where the server can send email.
+    usernameOrEmail: "Nickname or email",
+    wrongPasswordOrEmail: "Wrong login or password. An email works once you have confirmed it.",
     loggedOut: "Logged out.",
     registered: "Registered. Log in to begin.",
     forgot: "Forgot your password?",
   },
   reset: {
     title: "Overpowered",
-    player: "Username or email",
+    player: "Nickname or email",
     playerHint: "A link to set a new password goes to the email of your player.",
     ask: "Send the link",
     asked: "If that player has an email, a link is on its way. It works for an hour.",
@@ -159,19 +165,24 @@ export const copy = {
     title: "Overpowered",
     button: "Confirm my email",
     confirmed: "Email confirmed.",
-    ended: "This link does not work any more. You can add your email again in the Aura Farm.",
     on: "Go on",
+    errors: {
+      409: "Another player already has this email, and it can belong to only one.",
+      410: "This link does not work any more. You can get a new one on your account page.",
+    },
   },
   register: {
     title: "Overpowered",
     subtitle: "A new player has been detected.",
-    username: "Username",
+    username: "Nickname",
     usernameHint: "3 to 32 characters: letters, digits, dots, dashes and underscores. No spaces.",
     password: "Password",
     passwordRepeat: "Repeat password",
     passwordMismatch: "The two passwords are not the same.",
-    email: "Email (optional)",
-    emailHint: "Only for a forgotten password. No other player sees it.",
+    // Only where the server can send email.
+    email: "Email",
+    emailHint: "For logging in and a forgotten password. No other player sees it. Confirm it later with the link we send.",
+    emailWrong: "That is not an email address.",
     classLegend: "Class",
     mainStat: "Main stat",
     button: "Register",
@@ -180,8 +191,47 @@ export const copy = {
     failed: (status) => `Registration failed (${status}).`,
     classesFailed: (status) => `Could not load the classes (${status}).`,
     errors: {
-      409: "That username is taken.",
+      409: "That nickname is taken.",
     },
+  },
+  // The page behind the person in the top bar.
+  account: {
+    title: "Account",
+    save: "Save",
+    nickname: "Nickname",
+    newNickname: "New nickname",
+    nicknameHint: "3 to 32 characters: letters, digits, dots, dashes and underscores. No spaces.",
+    nicknameChanged: "Nickname changed.",
+    nicknameErrors: {
+      409: "That nickname is taken.",
+    },
+    email: "Email",
+    emailNote: "For logging in and a forgotten password. No other player sees it.",
+    // Beside "Email" while there is none, or one that waits to be confirmed.
+    emailNone: "None yet",
+    emailWaiting: "Not confirmed yet",
+    emailPending: (email) => `Open the link sent to ${email} to confirm it.`,
+    newEmail: "New email",
+    yourPassword: "Your password",
+    emailSend: "Send the link",
+    emailRemove: "Remove",
+    emailErrors: {
+      400: "That is not an email address.",
+      403: "That is not your password.",
+      429: "That address got too many emails. Try again in an hour.",
+    },
+    password: "Password",
+    currentPassword: "Current password",
+    newPassword: "New password",
+    passwordRepeat: "Repeat new password",
+    passwordMismatch: "The two passwords are not the same.",
+    passwordChange: "Change the password",
+    passwordChanged: "Password changed. Your other devices are logged out.",
+    passwordErrors: {
+      400: "The password must have 8 to 72 characters.",
+      403: "That is not your password.",
+    },
+    logout: "Log out",
   },
   dungeon: {
     title: "Dungeon",
@@ -354,20 +404,6 @@ export const copy = {
     changeClassConfirm: (name) =>
       `Become a ${name}? You keep your Aura, gold, gear, levels, habits and guild, and pick a new silhouette.`,
     classChanged: (name) => `You are a ${name} now. Pick your silhouette.`,
-    // The email, behind a fold of its own; only where the server can send one.
-    emailTitle: "Email",
-    emailNote: "Only for a forgotten password: a link to set a new one goes there. No other player sees it.",
-    emailYours: (email) => `Your email: ${email}`,
-    emailPending: (email) => `Open the link sent to ${email} to confirm it.`,
-    email: "Email",
-    emailPassword: "Your password",
-    emailSend: "Send the link",
-    emailRemove: "Remove",
-    emailErrors: {
-      400: "That is not an email address.",
-      403: "That is not your password.",
-      429: "That address got too many emails. Try again in an hour.",
-    },
     // Each class's five silhouettes, in order; the n-th is /img/silhouettes/<class>-<n>.svg.
     poses: {
       FIGHTER: ["Blade lowered", "Fists up", "Blade on the shoulders", "Foot on a rock", "Crouched lunge"],

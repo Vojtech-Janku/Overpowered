@@ -172,8 +172,9 @@ class AuthFlowIntegrationTest {
 
     private static String json(String username, String password, String displayName, String timezone, String classCode) {
         return """
-                {"username": "%s", "password": "%s", "displayName": "%s", "timezone": "%s", "classCode": "%s"}
-                """.formatted(username, password, displayName, timezone, classCode);
+                {"username": "%s", "password": "%s", "displayName": "%s", "timezone": "%s", "classCode": "%s",
+                 "email": "%s@example.com"}
+                """.formatted(username, password, displayName, timezone, classCode, username);
     }
 
     private static String json(String username, String password, String displayName, String timezone) {

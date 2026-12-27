@@ -14,6 +14,7 @@ import io.github.vojtechjanku.overpowered.market.MarketService;
 import io.github.vojtechjanku.overpowered.market.MarketService.EquippedItem;
 import io.github.vojtechjanku.overpowered.market.MarketService.Loot;
 import io.github.vojtechjanku.overpowered.monastery.MonasteryService;
+import io.github.vojtechjanku.overpowered.user.AccountService;
 import io.github.vojtechjanku.overpowered.user.AppUser;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerClass;
@@ -33,11 +34,12 @@ public class StatusService {
     private final MonasteryService monastery;
     private final GuildService guilds;
     private final WagerService wagers;
+    private final AccountService accounts;
     private final JdbcClient jdbc;
     private final Clock clock;
 
     public StatusService(AppUserRepository users, PlayerClassRepository classes, MarketService market,
-                         MonasteryService monastery, GuildService guilds, WagerService wagers,
+                         MonasteryService monastery, GuildService guilds, WagerService wagers, AccountService accounts,
                          JdbcClient jdbc, Clock clock) {
         this.users = users;
         this.classes = classes;
@@ -45,6 +47,7 @@ public class StatusService {
         this.monastery = monastery;
         this.guilds = guilds;
         this.wagers = wagers;
+        this.accounts = accounts;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -54,13 +57,14 @@ public class StatusService {
      * until the player has picked one. {@code today} is the player's own day, in their time zone,
      * for a page that counts from it. {@code wagerNews} is whether the guild's wagers hold
      * something the player hasn't seen, and {@code loot} what a boss dropped that they haven't seen
-     * yet, or null.
+     * yet, or null. {@code emailMissing} is whether to remind the player to add an email.
      */
     public record StatusResponse(String displayName, String classCode, String className, Stat mainStat,
                                  Integer silhouette, long aura, long gold,
                                  LocalDate fallenDay, int dayNumber, LocalDate today, boolean marketOpen,
                                  List<StatLevel> stats,
-                                 List<EquippedItem> equipped, GuildResponse guild, boolean wagerNews, Loot loot) { }
+                                 List<EquippedItem> equipped, GuildResponse guild, boolean wagerNews, Loot loot,
+                                 boolean emailMissing) { }
 
     public record StatLevel(String code, String name, long totalXp, int level, long xpIntoLevel,
                             long xpForNextLevel) { }
@@ -107,6 +111,6 @@ public class StatusService {
                 monastery.fallenDay(userId, today).orElse(null), dayNumber, today,
                 MarketService.isOpen(dayNumber), stats, market.equipped(userId),
                 guilds.findGuildOf(userId).orElse(null), wagers.hasNews(userId),
-                market.newLoot(userId).orElse(null));
+                market.newLoot(userId).orElse(null), accounts.emailMissing(user));
     }
 }

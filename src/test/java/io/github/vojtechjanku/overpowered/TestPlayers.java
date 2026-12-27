@@ -42,8 +42,8 @@ public class TestPlayers {
         mvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"username": "%s", "password": "long enough", "displayName": "%s",
-                                 "timezone": "%s", "classCode": "%s"}
+                                {"username": "%1$s", "password": "long enough", "email": "%1$s@example.com", "displayName": "%2$s",
+                                 "timezone": "%3$s", "classCode": "%4$s"}
                                 """.formatted(username, username, timezone, classCode)))
                 .andExpect(status().isCreated());
         var login = mvc.perform(formLogin("/login").user(username).password("long enough")).andReturn();

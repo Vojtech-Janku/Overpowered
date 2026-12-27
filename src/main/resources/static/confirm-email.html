@@ -39,7 +39,7 @@
       try {
         const res = await postJson("/api/auth/email/confirm", { token: location.hash.slice(1) });
         if (res.ok) showMessage(t.confirmed, "ok");
-        else showMessage(t.ended, "error");
+        else showMessage(t.errors[res.status] ?? t.errors[410], "error");
         form.hidden = true;
         document.getElementById("on").hidden = false;
       } catch {

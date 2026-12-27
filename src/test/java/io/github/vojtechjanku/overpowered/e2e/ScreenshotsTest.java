@@ -13,6 +13,8 @@ import com.microsoft.playwright.options.ReducedMotion;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
@@ -27,6 +29,9 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("demo")
 class ScreenshotsTest extends EndToEndTest {
 
+    @Autowired
+    JdbcClient jdbc;
+
     @Test
     void takeScreenshots() {
         try (BrowserContext desktop = browser.newContext(new Browser.NewContextOptions()
@@ -39,8 +44,10 @@ class ScreenshotsTest extends EndToEndTest {
             assertThat(page.getByRole(AriaRole.RADIO)).hasCount(3);
             save(page, "register");
 
+            // So that no dot asks the demo player for one.
+            jdbc.sql("UPDATE app_user SET email = 'demo@example.com' WHERE username = 'demo'").update();
             page.navigate(url("/login.html"));
-            page.getByLabel("Username").fill("demo");
+            page.getByLabel("Nickname or email").fill("demo");
             page.getByLabel("Password").fill("demo123");
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Log in")).click();
             page.waitForURL(url("/"));

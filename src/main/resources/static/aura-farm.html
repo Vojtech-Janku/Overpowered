@@ -37,18 +37,6 @@
             <p class="muted" data-copy="changeClassNote"></p>
             <ul class="picklist" id="class-options"></ul>
           </details>
-          <details class="fold" id="email" hidden>
-            <summary><h3 data-copy="emailTitle"></h3></summary>
-            <p class="muted" data-copy="emailNote"></p>
-            <div id="email-state"></div>
-            <form id="email-form">
-              <label><span data-copy="email"></span>
-                <input name="email" type="email" autocomplete="email" required maxlength="254"></label>
-              <label><span data-copy="emailPassword"></span>
-                <input name="password" type="password" autocomplete="current-password" required></label>
-              <button type="submit" data-copy="emailSend"></button>
-            </form>
-          </details>
         </section>
         <section class="panel" aria-labelledby="stats-title">
           <div class="panel-head"><h2 id="stats-title" class="panel-title" data-copy="stats"></h2></div>
@@ -183,44 +171,6 @@
         button.disabled = false;
       }
     }
-
-    // ---- The email for a forgotten password ----
-
-    function renderEmail({ available, email, pending }) {
-      document.getElementById("email").hidden = !available;
-      document.getElementById("email-state").replaceChildren(...[
-        email && el("p", {}, t.emailYours(email)),
-        pending && el("p", {}, t.emailPending(pending)),
-        (email || pending) && el("button", { type: "button", className: "link", onclick: removeEmail }, t.emailRemove),
-      ].filter(Boolean));
-    }
-
-    async function removeEmail(event) {
-      const button = event.currentTarget;
-      button.disabled = true;
-      try {
-        await api.delete("/api/me/email");
-        renderEmail(await api.get("/api/me/email"));
-      } catch (error) {
-        toast(messageFor(error), "error");
-        button.disabled = false;
-      }
-    }
-
-    document.getElementById("email-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const button = form.querySelector("button");
-      button.disabled = true;
-      try {
-        renderEmail(await api.put("/api/me/email", Object.fromEntries(new FormData(form))));
-        form.reset();
-      } catch (error) {
-        toast(messageFor(error, t.emailErrors), "error");
-      } finally {
-        button.disabled = false;
-      }
-    });
 
     function renderStats(status) {
       document.getElementById("stats").replaceChildren(...status.stats.map((s) =>
@@ -394,7 +344,7 @@
       document.addEventListener("equipped", (event) => event.detail && renderCharacter(event.detail));
       auraHelp = auraHelpButton(auraRules);
       classNames = Object.fromEntries(classes.map((c) => [c.code, c.name]));
-      await Promise.all([render(status), loadFeed(), wagers.load(), api.get("/api/me/email").then(renderEmail)]);
+      await Promise.all([render(status), loadFeed(), wagers.load()]);
       // The Dungeon links here with #guild; the panel only has its height now.
       if (location.hash === "#guild") document.getElementById("guild").scrollIntoView();
     } catch (error) {

@@ -1,7 +1,6 @@
 // Small DOM helpers shared by the pages.
 
 import { api, ApiError } from "/js/api.js";
-import { addCsrfField } from "/js/auth.js";
 import { copy } from "/js/copy.js";
 
 /**
@@ -35,18 +34,13 @@ const PLACES = [
 ];
 
 /**
- * Fills the page's <header class="topbar"> with the places, the player's Aura and gold, and
- * the logout form, then resolves to GET /api/me/status, which every page needs anyway.
- * {@code current} is the page's data-place value.
- *
- * Logout is a POST (a GET logout could be triggered by any <img> on another site), so the
- * form needs a CSRF field like the login form does.
+ * Fills the page's <header class="topbar"> with the places, the player's Aura and gold, and the way
+ * to their account, then resolves to GET /api/me/status, which every page needs anyway.
+ * {@code current} is the page's data-place value, or "account".
  */
 export async function mountNav(current) {
   const header = document.querySelector(".topbar");
   header.dataset.current = current;
-  const logout = el("form", { method: "post", action: "/logout", className: "logout" },
-    el("button", { type: "submit", className: "link" }, copy.header.logout));
   header.replaceChildren(el("div", { className: "topbar-inner" },
     el("a", { className: "brand", href: "/" }, copy.header.brand),
     el("nav", { className: "places", ariaLabel: copy.places.label }),
@@ -57,9 +51,10 @@ export async function mountNav(current) {
       el("span", { className: "pill gold-pill" },
         el("span", { className: "pill-label" }, copy.header.gold), " ",
         el("strong", { dataset: { gold: "" } }, "…")),
-      logout)));
+      el("a", { className: "account", href: "/account.html", ...(current === "account" ? { ariaCurrent: "page" } : {}) },
+        el("span", { className: "person", ariaHidden: "true" })))));
   renderPlaces(null);
-  await addCsrfField(logout);
+  renderAccount(null);
   const status = await api.get("/api/me/status");
   updateHeader(status);
   return status;
@@ -89,11 +84,21 @@ function renderPlaces(status) {
   document.querySelector(".topbar .places").replaceChildren(...links);
 }
 
+/** While the player has no email, the person in the corner gets a dot, and its name says why. */
+function renderAccount(status) {
+  const link = document.querySelector(".topbar .account");
+  const missing = Boolean(status?.emailMissing);
+  link.ariaLabel = missing ? `${copy.header.account}, ${copy.header.addEmail}` : copy.header.account;
+  link.querySelector(".marker")?.remove();
+  if (missing) link.append(el("span", { className: "marker", ariaHidden: "true" }));
+}
+
 /** Redraws the header numbers and places from a status the page already has. */
 export function updateHeader(status) {
   document.querySelector("[data-aura]").textContent = status.aura;
   document.querySelector("[data-gold]").textContent = status.gold;
   renderPlaces(status);
+  renderAccount(status);
   showLoot(status.loot);
 }
 

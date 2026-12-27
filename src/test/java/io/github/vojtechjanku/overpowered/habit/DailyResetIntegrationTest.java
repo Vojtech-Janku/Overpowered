@@ -276,8 +276,8 @@ class DailyResetIntegrationTest {
         mvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"username": "%s", "password": "long enough", "displayName": "Player",
-                                 "timezone": "%s", "classCode": "BARD"}
+                                {"username": "%1$s", "password": "long enough", "email": "%1$s@example.com", "displayName": "Player",
+                                 "timezone": "%2$s", "classCode": "BARD"}
                                 """.formatted(username, timezone)))
                 .andExpect(status().isCreated());
 

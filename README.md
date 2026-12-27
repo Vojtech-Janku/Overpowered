@@ -4,8 +4,8 @@ currently running at <https://overpowered.you>, try it out!
 
 [![CI](https://github.com/Vojtech-Janku/Overpowered/actions/workflows/ci.yml/badge.svg)](https://github.com/Vojtech-Janku/Overpowered/actions/workflows/ci.yml)
 
-A real-life RPG habit tracker you can start using in under a minute. Register with a username
-and a password, pick a class, and today's habits are waiting. Habits and one-time quests earn XP
+A real-life RPG habit tracker you can start using in under a minute. Register with a nickname,
+an email and a password, pick a class, and today's habits are waiting. Habits and one-time quests earn XP
 and gold, stats level up, style earns **Aura**, and a guild of friends fights a weekly raid boss
 together.
 
@@ -17,7 +17,7 @@ with a plain-JavaScript frontend. About 150 automated tests run on every push.
   <img src="docs/screenshots/aura-farm.png" width="49%" alt="The Aura Farm: the avatar with its aura, stats, flexes and the guild">
   <img src="docs/screenshots/agora.png" width="49%" alt="The Agora: the market, gear for the avatar, bought with gold">
   <img src="docs/screenshots/monastery.png" width="49%" alt="The Monastery: a reflection after a fall, or breathing and staring into a wall">
-  <img src="docs/screenshots/register.png" width="49%" alt="Registration: a username, a password and a class">
+  <img src="docs/screenshots/register.png" width="49%" alt="Registration: a nickname, an email, a password and a class">
 </p>
 
 ## Run it
@@ -41,8 +41,9 @@ The Android app opens the live site in a window of its own: [android/README.md](
 
 ## What it does
 
-- **Zero setup.** You type a username and a password and pick a class. The class comes with
-  starter habits, already ticked.
+- **Zero setup.** You type a nickname, an email and a password and pick a class. The class comes
+  with starter habits, already ticked. The email can be confirmed later; from then on it works as
+  a login too. Where the server can't send email, nobody is asked for one.
 - **One-tap habits.** One tap checks off a habit and pays its XP. You can add your own habits,
   pick the days of the week they are due or give them a goal instead (three times a week, twice
   a month, any days you like), edit them or switch them off, and each one keeps its own streak:
@@ -162,8 +163,8 @@ written.
 ### End to end
 
 Two Playwright tests drive a real Chromium against the running app. [SixtySecondsEndToEndTest]
-goes from the register page to a checked-off habit in under 60 seconds, typing only a username
-and a password.
+goes from the register page to a checked-off habit in under 60 seconds, typing only a nickname,
+an email and a password.
 [GuildRaidEndToEndTest] has two players form a guild, and one player's habit shows up as damage
 on the other's screen.
 

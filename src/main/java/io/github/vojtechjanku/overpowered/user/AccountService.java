@@ -1,11 +1,11 @@
 package io.github.vojtechjanku.overpowered.user;
 
-import java.util.Locale;
 import java.util.Optional;
 
 import io.github.vojtechjanku.overpowered.user.AccountLinks.Purpose;
 import io.github.vojtechjanku.overpowered.user.AccountLinks.UsedLink;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.ErrorResponseException;
 
-/** The player's email and the forgotten password it is for. */
+/** What a player logs in with: the nickname, the password, and the email, which also replaces a forgotten password. */
 @Service
 public class AccountService {
 
@@ -30,6 +30,44 @@ public class AccountService {
         this.links = links;
         this.mail = mail;
         this.passwordEncoder = passwordEncoder;
+    }
+
+    /** The database's UNIQUE is the one real check, as at registration. */
+    @Transactional
+    public AppUser changeNickname(long userId, String nickname) {
+        AppUser user = users.findById(userId).orElseThrow();
+        user.rename(nickname);
+        try {
+            return users.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            throw problem(HttpStatus.CONFLICT, "Nickname '%s' is taken".formatted(nickname));
+        }
+    }
+
+    /** The caller logs the player's other devices out. */
+    @Transactional
+    public void changePassword(long userId, String current, String password) {
+        AppUser user = users.findById(userId).orElseThrow();
+        requirePassword(user, current);
+        setPassword(user, password);
+    }
+
+    private void setPassword(AppUser user, String password) {
+        user.setPasswordHash(passwordEncoder.encode(password));
+        // An older email must not undo the new password.
+        links.end(Purpose.RESET_PASSWORD, user.getId());
+    }
+
+    private void requirePassword(AppUser user, String password) {
+        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            throw problem(HttpStatus.FORBIDDEN, "Wrong password");
+        }
+    }
+
+    /** Whether to remind the player to add an email: there is none, not even one waiting to be confirmed. */
+    @Transactional(readOnly = true)
+    public boolean emailMissing(AppUser user) {
+        return mail.available() && user.getEmail() == null && links.unconfirmedEmail(user.getId()).isEmpty();
     }
 
     @Transactional(readOnly = true)
@@ -50,9 +88,7 @@ public class AccountService {
     public PlayerEmail changeEmail(long userId, String email, String password) {
         requireMail();
         AppUser user = users.findById(userId).orElseThrow();
-        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
-            throw problem(HttpStatus.FORBIDDEN, "Wrong password");
-        }
+        requirePassword(user, password);
         if (!sendConfirmation(user, email)) {
             throw problem(HttpStatus.TOO_MANY_REQUESTS, "Too many emails to this address, try again in an hour");
         }
@@ -76,10 +112,21 @@ public class AccountService {
         return true;
     }
 
+    /**
+     * 409 if the address is another player's. Only here, because only the owner of the mailbox gets
+     * this far: asking for it or registering with it must not tell a stranger who plays. The link
+     * then stays good, in case the other player lets the address go.
+     */
     @Transactional
     public void confirmEmail(String token) {
         UsedLink link = use(Purpose.CONFIRM_EMAIL, token);
-        users.findById(link.userId()).orElseThrow().setEmail(link.email());
+        AppUser user = users.findById(link.userId()).orElseThrow();
+        user.setEmail(link.email());
+        try {
+            users.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            throw problem(HttpStatus.CONFLICT, "Another player has this email");
+        }
         // A link in the old mailbox must not open the account any more.
         links.end(Purpose.RESET_PASSWORD, link.userId());
     }
@@ -92,22 +139,16 @@ public class AccountService {
     }
 
     /**
-     * Sends a link to every player with this username or email. Says nothing about whether there
+     * Sends a link to the player with this username or email. Says nothing about whether there
      * was one: anybody can ask, and the answer would tell them who plays.
      */
     @Transactional
     public void forgotPassword(String player) {
         requireMail();
-        String who = player.strip();
-        // A username can't hold an @.
-        var found = who.contains("@")
-                ? users.findByEmailIgnoreCase(who)
-                : users.findByUsername(who.toLowerCase(Locale.ROOT)).stream().toList();
-        for (AppUser user : found) {
-            if (user.getEmail() != null && links.canSendTo(user.getEmail())) {
-                links.send(Purpose.RESET_PASSWORD, user.getId(), user.getUsername(), user.getEmail());
-            }
-        }
+        AppUserDetailsService.find(users, player.strip())
+                .filter(user -> user.getEmail() != null && links.canSendTo(user.getEmail()))
+                .ifPresent(user ->
+                        links.send(Purpose.RESET_PASSWORD, user.getId(), user.getUsername(), user.getEmail()));
     }
 
     /** Sets the new password and returns the player, whose devices the caller logs out. */
@@ -115,8 +156,7 @@ public class AccountService {
     public AppUser resetPassword(String token, String password) {
         UsedLink link = use(Purpose.RESET_PASSWORD, token);
         AppUser user = users.findById(link.userId()).orElseThrow();
-        user.setPasswordHash(passwordEncoder.encode(password));
-        links.end(Purpose.RESET_PASSWORD, user.getId());
+        setPassword(user, password);
         return user;
     }
 
