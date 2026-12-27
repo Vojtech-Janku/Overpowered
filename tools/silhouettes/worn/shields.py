@@ -78,7 +78,7 @@ def carried(name):
 
 
 # ---------------------------------------------------------------- the clock ring
-DIAL, DIAL_RADIUS = (420, 420), 306   # the middle of its picture, and its rim, without what sticks out
+DIAL, DIAL_RADIUS = (415, 421), 303   # the middle of its picture, and its rim, without what sticks out
 HALO = 53                             # its radius on a figure of scale 1
 
 
