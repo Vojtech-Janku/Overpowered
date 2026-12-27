@@ -32,7 +32,8 @@ class PlayerRememberMe extends TokenBasedRememberMeServices {
     }
 
     private static UserDetails remembered(String inCookie, AppUserRepository users) {
-        var user = inCookie.startsWith(ID)
+        // Anybody can send a made-up cookie, so what looks like an id may not be a number.
+        var user = inCookie.matches(ID + "\\d{1,18}")
                 ? users.findById(Long.valueOf(inCookie.substring(ID.length())))
                 : users.findByUsername(inCookie);
         // Spring checks the signature with the principal's name, so that has to be what the cookie holds.

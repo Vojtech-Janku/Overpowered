@@ -32,7 +32,7 @@ class AppUserDetailsService implements UserDetailsService {
     /** The player with this username or confirmed email. A username can't hold an @. */
     static Optional<AppUser> find(AppUserRepository users, String login) {
         return login.contains("@")
-                ? users.findByEmailIgnoreCase(login)
+                ? users.findByEmail(login)
                 : users.findByUsername(login.toLowerCase(Locale.ROOT));
     }
 }

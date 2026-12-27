@@ -173,15 +173,16 @@ within a day. Send it to that player only, because whoever opens it gets the acc
 **So that players can help themselves,** the game needs to send email. Then the login page offers
 *Forgot your password?*, a new player gives an email when registering, and a confirmed email works
 as a login too. Players from before keep their nickname and get a small dot on the person in the top
-bar until they add an email. This takes your own domain (step 10) and a free account at [Resend](https://resend.com):
+bar until they add an email. This takes your own domain (step 10) and a free account at
+[Resend](https://resend.com):
 
 1. At Resend, *Domains → Add domain*: your domain. It shows a few DNS records. Add them where you
    bought the domain, and wait until Resend says *Verified*.
 2. *API keys → Create API key*: permission *Sending access*, for your domain only. Resend shows the
    key once.
 3. On the server, put it into `deploy/.env` as `MAIL_PASSWORD=<the key>` and nowhere else.
-4. Run `~/Overpowered/deploy/update.sh`, add your own email on your account page (the
-   person in the top bar) and confirm it.
+4. Run `~/Overpowered/deploy/update.sh`, add your own email on your account page (the person
+   in the top bar) and confirm it.
 
 If no email comes, look into the spam folder first, then for `Could not send` in
 `docker compose -f deploy/compose.prod.yaml logs app`. Emails come from `noreply@<your domain>`.

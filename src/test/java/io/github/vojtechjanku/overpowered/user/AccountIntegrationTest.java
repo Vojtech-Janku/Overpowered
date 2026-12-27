@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Base64;
 import java.util.UUID;
 
 import io.github.vojtechjanku.overpowered.TestMailbox;
@@ -106,6 +107,20 @@ class AccountIntegrationTest {
         send(delete("/api/me/email").session(session), "").andExpect(status().isNoContent());
         confirm(token).andExpect(status().isNoContent());
         assertThat(emailOf(second)).isEqualToIgnoringCase(email);
+    }
+
+    /** The dotless i is another letter, but its capital is the ordinary I: comparing capitals would mix the two up. */
+    @Test
+    void aLookalikeEmailIsAnotherOne() throws Exception {
+        jdbc.sql("UPDATE app_user SET email = :email WHERE username = :name")
+                .param("email", "i" + email).param("name", name).update();
+        String second = "b" + name.substring(1);
+        register(second, second + "@example.com").andExpect(status().isCreated());
+        jdbc.sql("UPDATE app_user SET email = :email WHERE username = :name")
+                .param("email", "\u0131" + email).param("name", second).update();
+
+        MvcResult byEmail = logIn("i" + email, OLD);
+        mvc.perform(get("/api/me").session(sessionOf(byEmail))).andExpect(jsonPath("$.username").value(name));
     }
 
     @Test
@@ -214,6 +229,21 @@ class AccountIntegrationTest {
         MvcResult renamed = nickname("e" + name.substring(1)).andExpect(status().isOk()).andReturn();
         mvc.perform(get("/api/me").cookie(remembered(renamed))).andExpect(status().isOk());
         mvc.perform(get("/api/me").cookie(older)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aMadeUpCookieIsNoLogin() throws Exception {
+        String[] parts = decoded(remembered(login));
+        for (String who : new String[] {"%23nobody", "%23" + "9".repeat(30), "%23999999999", "nobody"}) {
+            parts[0] = who;
+            Cookie madeUp = new Cookie("remember-me",
+                    Base64.getEncoder().withoutPadding().encodeToString(String.join(":", parts).getBytes()));
+            mvc.perform(get("/api/me").cookie(madeUp)).andExpect(status().isUnauthorized());
+        }
+    }
+
+    private static String[] decoded(Cookie cookie) {
+        return new String(Base64.getDecoder().decode(cookie.getValue())).split(":");
     }
 
     /** What Spring's own remember-me wrote until now. */

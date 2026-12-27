@@ -321,6 +321,8 @@ button.pick:hover { border-color: var(--accent); }
   color: var(--muted);
   border-radius: 8px;
 }
+/* On the shoulder of the person, not in the corner of the larger link. */
+.topbar .account .marker { top: 8px; right: 7px; }
 .account:hover, .account[aria-current="page"] { color: var(--text); }
 .account .person {
   width: 20px;
@@ -454,6 +456,7 @@ details.panel[open] > summary { margin-bottom: 14px; }
 #email-state:not(:empty) { margin-bottom: 14px; font-size: 0.88rem; }
 #email-state p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .logout { margin-top: 20px; }
+.logout button { background: var(--panel); }
 
 /* ---- Small pieces: chips, tags, bars, badges ---- */
 
