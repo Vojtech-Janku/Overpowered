@@ -20,10 +20,7 @@ adb exec-out screencap -p > screen.png
 fail() {
     echo "$1 On the screen:" >&2
     grep -oE '(text|content-desc|resource-id|package)="[^"]+"' screen.xml | sort | uniq -c >&2 || true
-    adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumed' >&2 || true
     adb logcat -d -b crash | tail -n 60 >&2 || true
-    adb logcat -d | grep -E 'ActivityTaskManager|ActivityManager: (Process|Killing|Start proc|Force)|overpowered|TWA|OriginVerifier|AssetLink' \
-        | tail -n 60 >&2 || true
     exit 1
 }
 grep -qi 'username' screen.xml || fail "The login page did not open."

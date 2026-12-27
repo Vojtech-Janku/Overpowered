@@ -4,6 +4,7 @@
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="Overpowered"
+        android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
         android:theme="@android:style/Theme.Translucent.NoTitleBar">
 
         <!-- "This app belongs to that site". The site says the same in .well-known/assetlinks.json;
@@ -51,6 +52,16 @@
         </activity>
 
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
+
+        <!-- "Manage storage" in the phone's settings of the app. The library expects it: without it, the app
+             closes as soon as it opens. -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:excludeFromRecents="true"
+            android:exported="false">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                android:value="https://overpowered.you/" />
+        </activity>
 
         <!-- Hands the start screen's picture to the browser. -->
         <provider
