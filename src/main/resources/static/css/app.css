@@ -1410,7 +1410,7 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
   bottom: 5%;
   height: 80%;
   aspect-ratio: 2 / 3;
-  transform: translateX(calc(-50% + var(--off)));
+  transform: translateX(calc(-50% + var(--off) * var(--drift, 1)));
   background: var(--tint);
   -webkit-mask: var(--shape) center / 100% 100% no-repeat;
   mask: var(--shape) center / 100% 100% no-repeat;
@@ -1423,8 +1423,8 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
 .illusion[data-side="-1"] { --tint: linear-gradient(180deg, #ff9fe6, #d27bff); }
 .illusion[data-side="1"] { --tint: linear-gradient(180deg, #8ff6ff, #6fb2ff); }
 @keyframes shimmer {
-  0%, 100% { transform: translateX(calc(-50% + var(--off))); filter: hue-rotate(0deg) blur(3px); }
-  50% { transform: translateX(calc(-50% + var(--off) * 0.5)) translateY(-2%); filter: hue-rotate(60deg) blur(5px); }
+  0%, 100% { transform: translateX(calc(-50% + var(--off) * var(--drift, 1))); filter: hue-rotate(0deg) blur(3px); }
+  50% { transform: translateX(calc(-50% + var(--off) * var(--drift, 1) * 0.5)) translateY(-2%); filter: hue-rotate(60deg) blur(5px); }
 }
 .prisms { position: absolute; inset: 0; }
 .prism {
@@ -1443,6 +1443,13 @@ input[role="switch"]:checked::before { transform: translateX(20px); background: 
   0%, 100% { transform: translateY(0) rotate(0deg) scale(var(--z)); }
   50% { transform: translateY(-18px) rotate(180deg) scale(var(--z)); }
 }
+
+/* The larger picture (AvatarArt's WIDE_FRAME), for what floats about the head: 224 by 348 where the
+   figure's own is 200 by 300, with 12 more at each side and 48 more above. Everything cut to the
+   figure is larger by as much, so the figure stays as large as it was and where it was. */
+.avatar.wide :is(.body, .envelope, .illusion) { height: calc(80% * 348 / 300); aspect-ratio: 224 / 348; }
+.avatar.wide .cloak { transform-origin: 50% calc(100% - 4% * 300 / 348); }
+.avatar.wide .illusion { --drift: calc(200 / 224); }
 
 @media (prefers-reduced-motion: reduce) {
   .avatar * { animation: none !important; transition: none !important; }

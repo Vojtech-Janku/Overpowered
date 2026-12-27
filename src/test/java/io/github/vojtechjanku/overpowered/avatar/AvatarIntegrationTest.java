@@ -10,6 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 import io.github.vojtechjanku.overpowered.TestPlayers;
 import io.github.vojtechjanku.overpowered.TestPlayers.Player;
@@ -84,13 +87,13 @@ class AvatarIntegrationTest {
 
         // Worn without the element, no weapon burns; and only the one in hand does.
         assertThat(elements("fighter-1", "broken-sword")).isZero();
-        assertThat(art.compose("fighter-1", Set.of("element-weapon", "broken-sword"), true).orElseThrow())
-                .isNotEqualTo(art.compose("fighter-1", Set.of("element-weapon", "ice-scythe"), true).orElseThrow());
+        assertThat(art.compose("fighter-1", Set.of("element-weapon", "broken-sword"), true, false).orElseThrow())
+                .isNotEqualTo(art.compose("fighter-1", Set.of("element-weapon", "ice-scythe"), true, false).orElseThrow());
     }
 
     /** How many layers of flame {@code pose} shows wearing {@code wear}. */
     private int elements(String pose, String... wear) {
-        String svg = art.compose(pose, Set.of(wear), true).orElseThrow();
+        String svg = art.compose(pose, Set.of(wear), true, false).orElseThrow();
         return StringUtils.countOccurrencesOf(svg, "<g class=\"element-weapon\">");
     }
 
@@ -134,6 +137,30 @@ class AvatarIntegrationTest {
     }
 
     @Test
+    void theWideFrameHasRoomRoundTheFigure() throws Exception {
+        mvc.perform(get("/avatar/bard-1.svg").session(player.session()))
+                .andExpect(content().string(containsString("viewBox=\"0 0 200 300\"")));
+        mvc.perform(get("/avatar/bard-1.svg").param("wide", "true").session(player.session()))
+                .andExpect(content().string(containsString("viewBox=\"-12 -48 224 348\"")));
+    }
+
+    @Test
+    void theClockRingIsWholeInTheWideFrameOnEveryPose() {
+        Pattern ring = Pattern.compile("<g class=\"broken-clock-ring-back\"><g transform=\"translate\\((\\S+) (\\S+)\\)\">"
+                + "<image x=\"(\\S+)\" y=\"(\\S+)\" width=\"(\\S+)\" height=\"(\\S+)\"");
+        for (String pose : POSES) {
+            Matcher found = ring.matcher(art.compose(pose, Set.of("broken-clock-ring"), true, true).orElseThrow());
+            assertThat(found.find()).as(pose).isTrue();
+            double[] n = IntStream.rangeClosed(1, 6).mapToDouble(i -> Double.parseDouble(found.group(i))).toArray();
+            double left = n[0] + n[2];
+            double top = n[1] + n[3];
+            assertThat(left).as(pose + " left").isGreaterThanOrEqualTo(-12);
+            assertThat(top).as(pose + " top").isGreaterThanOrEqualTo(-48);
+            assertThat(left + n[4]).as(pose + " right").isLessThanOrEqualTo(212);
+        }
+    }
+
+    @Test
     void theAvatarNeedsALogin() throws Exception {
         mvc.perform(get("/avatar/bard-1.svg")).andExpect(status().isUnauthorized());
     }
@@ -147,7 +174,7 @@ class AvatarIntegrationTest {
         for (String item : items) {
             assertThat(new ClassPathResource("static/img/items/" + item + ".webp").exists()).as(item).isTrue();
             for (String pose : POSES) {
-                String svg = art.compose(pose, Set.of(item), true).orElseThrow();
+                String svg = art.compose(pose, Set.of(item), true, false).orElseThrow();
                 assertThat(svg).as(item + " on " + pose).contains("<g class=\"" + item);
             }
         }

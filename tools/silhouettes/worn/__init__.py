@@ -17,3 +17,4 @@ class Worn:
                                       # takes the place of the coat the figure has on
     front: np.ndarray | None = None   # over the body, at the item's place among the others
     svg: str = ""                     # more SVG painted over {front}: things that move
+    move: tuple | None = None         # how far {back} is moved from where it is painted, across and down
