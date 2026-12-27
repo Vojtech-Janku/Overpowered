@@ -3,6 +3,7 @@ package io.github.vojtechjanku.overpowered.user;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
@@ -32,9 +33,24 @@ public class AppUser {
     @Column(name = "display_name", nullable = false)
     private String displayName;
 
-    /** IANA zone id such as Europe/Prague. A user's "day" (daily quests, streaks) is local to it. */
+    /** IANA zone id such as Europe/Prague. The player's day is local to it. */
     @Column(nullable = false)
     private String timezone;
+
+    /** The hour the player's day ends at: 0 is midnight, 3 is three in the morning (V42). */
+    @Column(nullable = false)
+    private short dayEndsAt;
+
+    /** The day the two above were last changed on, and when that day ends: the change starts then. Null without one. */
+    @Column
+    private LocalDate dayChangedOn;
+
+    @Column
+    private Instant dayChangedUntil;
+
+    /** Day 1 of the game for the player. */
+    @Column(nullable = false, updatable = false)
+    private LocalDate firstDay;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -65,6 +81,7 @@ public class AppUser {
         this.displayName = displayName;
         this.timezone = timezone.getId();
         this.createdAt = createdAt;
+        this.firstDay = dayOf(createdAt);
         this.classCode = classCode;
     }
 
@@ -106,6 +123,11 @@ public class AppUser {
         return ZoneId.of(timezone);
     }
 
+    /** The hour the player's day ends at, 0 to 6. */
+    public int getDayEndsAt() {
+        return dayEndsAt;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -132,14 +154,47 @@ public class AppUser {
         this.silhouette = null;
     }
 
-    /** The player's local date at this moment: their "today" for habits, limits and the Market. */
+    /**
+     * The player's day at this moment: their "today" for habits, limits and the Market. The only
+     * place that decides it. It never goes back, whatever the player changes.
+     */
     public LocalDate today(Clock clock) {
-        return LocalDate.now(clock.withZone(getTimezone()));
+        Instant now = clock.instant();
+        LocalDate day = dayOf(now);
+        if (dayChangedOn == null) {
+            return day;
+        }
+        if (now.isBefore(dayChangedUntil)) {
+            return dayChangedOn;
+        }
+        // The day after the change can start before it would by the new settings. It then lasts
+        // until it ends by them.
+        LocalDate next = dayChangedOn.plusDays(1);
+        return day.isBefore(next) ? next : day;
+    }
+
+    /** The day {@code moment} falls on by the present settings. */
+    private LocalDate dayOf(Instant moment) {
+        return LocalDateTime.ofInstant(moment, getTimezone()).minusHours(dayEndsAt).toLocalDate();
+    }
+
+    /**
+     * Changes when the player's day ends, from their next day on: today ends as it was going to.
+     * At once, a later end would bring back a day that is over, and an earlier one would cut today short.
+     */
+    void changeDay(ZoneId timezone, int endsAt, Clock clock) {
+        LocalDate today = today(clock);
+        boolean changedToday = dayChangedOn != null && clock.instant().isBefore(dayChangedUntil);
+        if (!changedToday) {
+            dayChangedUntil = today.plusDays(1).atTime(dayEndsAt, 0).atZone(getTimezone()).toInstant();
+        }
+        this.dayChangedOn = today;
+        this.timezone = timezone.getId();
+        this.dayEndsAt = (short) endsAt;
     }
 
     /** Which day of the game {@code today} is for the player: 1 on the day they registered. */
     public int dayNumber(LocalDate today) {
-        LocalDate registered = createdAt.atZone(getTimezone()).toLocalDate();
-        return (int) ChronoUnit.DAYS.between(registered, today) + 1;
+        return (int) ChronoUnit.DAYS.between(firstDay, today) + 1;
     }
 }

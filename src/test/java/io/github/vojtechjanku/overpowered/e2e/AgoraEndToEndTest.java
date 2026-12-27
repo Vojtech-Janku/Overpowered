@@ -24,7 +24,7 @@ class AgoraEndToEndTest extends EndToEndTest {
         String username = uniqueUsername("shopper");
         Page page = register(username, "Fighter");
         // Day 3, when the Agora opens.
-        jdbc.sql("UPDATE app_user SET created_at = created_at - interval '2 days' WHERE username = :username")
+        jdbc.sql("UPDATE app_user SET first_day = first_day - 2 WHERE username = :username")
                 .param("username", username)
                 .update();
 
@@ -44,7 +44,7 @@ class AgoraEndToEndTest extends EndToEndTest {
     void anItemShowsItsPictureAndTheAvatarWearsIt() {
         String username = uniqueUsername("lantern");
         Page page = register(username, "Fighter");
-        jdbc.sql("UPDATE app_user SET created_at = created_at - interval '2 days' WHERE username = :username")
+        jdbc.sql("UPDATE app_user SET first_day = first_day - 2 WHERE username = :username")
                 .param("username", username)
                 .update();
         // Bought already: a purchase needs a quest's gold, which other tests cover.

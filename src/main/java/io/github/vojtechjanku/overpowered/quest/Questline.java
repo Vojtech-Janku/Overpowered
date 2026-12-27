@@ -40,15 +40,20 @@ public class Questline {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** The player's day it was started on (V42). */
+    @Column(nullable = false, updatable = false)
+    private LocalDate startedOn;
+
     /** When it was finished or failed; null while open. */
     @Column
     private Instant closedAt;
 
-    public Questline(Long userId, String title, LocalDate deadline, Instant createdAt) {
+    public Questline(Long userId, String title, LocalDate deadline, LocalDate startedOn, Instant createdAt) {
         this.userId = userId;
         this.title = title;
         this.deadline = deadline;
         this.status = "OPEN";
+        this.startedOn = startedOn;
         this.createdAt = createdAt;
     }
 
@@ -74,6 +79,10 @@ public class Questline {
 
     public Long getUserId() {
         return userId;
+    }
+
+    public LocalDate getStartedOn() {
+        return startedOn;
     }
 
     public String getTitle() {

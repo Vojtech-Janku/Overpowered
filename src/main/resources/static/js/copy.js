@@ -231,6 +231,15 @@ export const copy = {
       400: "The password must have 8 to 72 characters.",
       403: "That is not your password.",
     },
+    day: "End of the day",
+    dayNote: "For everything daily: habits, streaks, the mission. A change starts with your next day.",
+    dayEndsAt: "My day ends at",
+    // By the full hour: 0 is midnight.
+    dayHours: ["Midnight", "1 a.m.", "2 a.m.", "3 a.m.", "4 a.m.", "5 a.m.", "6 a.m."],
+    timezone: "Time zone",
+    zonesNear: "Yours and this device's",
+    zonesOther: "All",
+    dayChanged: "Saved. It starts with your next day.",
     logout: "Log out",
   },
   dungeon: {

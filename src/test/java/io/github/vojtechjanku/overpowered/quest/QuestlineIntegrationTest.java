@@ -248,8 +248,7 @@ class QuestlineIntegrationTest {
         questIn(player, "Learn three chords", questlineId);
         players.completeQuest(player, first).andExpect(status().isOk());
         // Done yesterday: the loose list would have dropped it, the stack keeps it.
-        jdbc.sql("UPDATE quest SET completed_at = completed_at - interval '1 day' WHERE id = :id")
-                .param("id", first).update();
+        jdbc.sql("UPDATE activity SET day = day - 1 WHERE quest_id = :id").param("id", first).update();
 
         questlines(player)
                 .andExpect(jsonPath("$[0].quests[*].title", contains("Buy a guitar", "Learn three chords")))
@@ -528,7 +527,7 @@ class QuestlineIntegrationTest {
 
     /** Moves the start back by whole days, so the questline began on an earlier day. */
     private void startedDaysAgo(long questlineId, int days) {
-        jdbc.sql("UPDATE questline SET created_at = created_at - make_interval(days => :days) WHERE id = :id")
+        jdbc.sql("UPDATE questline SET started_on = started_on - :days WHERE id = :id")
                 .param("days", days)
                 .param("id", questlineId)
                 .update();

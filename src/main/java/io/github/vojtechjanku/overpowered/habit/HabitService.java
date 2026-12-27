@@ -347,9 +347,7 @@ public class HabitService {
                 SELECT h.id, COUNT(*) AS times
                 FROM habit h
                 JOIN questline q ON q.id = h.questline_id
-                JOIN app_user u ON u.id = q.user_id
-                JOIN habit_instance i ON i.habit_id = h.id
-                     AND i.period_start >= (q.created_at AT TIME ZONE u.timezone)::date
+                JOIN habit_instance i ON i.habit_id = h.id AND i.period_start >= q.started_on
                 JOIN activity a ON a.habit_instance_id = i.id
                 WHERE h.questline_id IN (:ids)
                 GROUP BY h.id

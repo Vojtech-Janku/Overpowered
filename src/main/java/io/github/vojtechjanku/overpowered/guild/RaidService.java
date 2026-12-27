@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import io.github.vojtechjanku.overpowered.progression.LevelCurve;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
+import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 
 /**
  * The weekly raid: one boss per guild per week, created lazily the first time anyone needs it.
@@ -31,13 +32,15 @@ import io.github.vojtechjanku.overpowered.progression.Rewards;
 public class RaidService {
 
     private final GuildMemberRepository members;
+    private final AppUserRepository users;
     private final JdbcClient jdbc;
     private final Clock clock;
 
     private static final LocalDate BOSS_SEED_DATE = LocalDate.of(2026, 11, 30);
 
-    public RaidService(GuildMemberRepository members, JdbcClient jdbc, Clock clock) {
+    public RaidService(GuildMemberRepository members, AppUserRepository users, JdbcClient jdbc, Clock clock) {
         this.members = members;
+        this.users = users;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -152,7 +155,7 @@ public class RaidService {
     public Optional<HitResult> hit(long userId, long guildId, Long activityId, Long skillUseId, Blow blow,
                                    Instant now) {
         long raidId = currentRaid(guildId);
-        Blow dealt = blow.raisedBy(morale(guildId, now).map(RaidResponse.Morale::percent).orElse(0)
+        Blow dealt = blow.raisedBy(morale(guildId).map(RaidResponse.Morale::percent).orElse(0)
                 + shout(guildId, now).map(RaidResponse.Buff::percent).orElse(0));
 
         Optional<Integer> remaining = jdbc.sql("""
@@ -249,23 +252,23 @@ public class RaidService {
      * What yesterday did for the guild: the Charisma of everyone who finished a habit, a quest or a
      * mission makes all of today's hits harder, and the more of them there were, the further each
      * level goes. Yesterday, not today, so that whoever comes first in the morning hits as hard as
-     * whoever comes last. It is each member's own yesterday, by their time zone. Empty when nobody
+     * whoever comes last. It is each member's own yesterday. Empty when nobody
      * finished anything, or none of those who did has a Charisma level.
      */
-    private Optional<RaidResponse.Morale> morale(long guildId, Instant now) {
+    private Optional<RaidResponse.Morale> morale(long guildId) {
+        List<Long> ids = members.findByGuildIdOrderByJoinedAt(guildId).stream().map(GuildMember::getUserId).toList();
+        List<Object[]> yesterdays = users.findAllById(ids).stream()
+                .map(user -> new Object[] {user.getId(), user.today(clock).minusDays(1)})
+                .toList();
         List<Long> charisma = jdbc.sql("""
                         SELECT COALESCE((SELECT SUM(x.amount) FROM xp_event x
-                                         WHERE x.user_id = m.user_id AND x.stat = 'CHA'), 0)
-                        FROM guild_member m
-                        JOIN app_user u ON u.id = m.user_id
-                        WHERE m.guild_id = :guildId
-                          AND EXISTS (SELECT 1 FROM activity a
-                                      WHERE a.user_id = m.user_id
-                                        AND a.kind IN ('HABIT', 'QUEST', 'MISSION')
-                                        AND a.day = (CAST(:now AS timestamptz) AT TIME ZONE u.timezone)::date - 1)
+                                         WHERE x.user_id = u.id AND x.stat = 'CHA'), 0)
+                        FROM app_user u
+                        WHERE u.id IN (SELECT a.user_id FROM activity a
+                                       WHERE a.kind IN ('HABIT', 'QUEST', 'MISSION')
+                                         AND (a.user_id, a.day) IN (:yesterdays))
                         """)
-                .param("guildId", guildId)
-                .param("now", now.atOffset(ZoneOffset.UTC))
+                .param("yesterdays", yesterdays)
                 .query(Long.class)
                 .list();
         int fought = charisma.size();
@@ -362,7 +365,7 @@ public class RaidService {
         Instant now = clock.instant();
         return new RaidResponse(raid.id(), raid.weekStart(), raid.bossCode(), raid.bossName(), raid.bossTagline(),
                 raid.bossVice(), raid.bossDefeatedText(), raid.maxHp(), raid.hpRemaining(), raid.status(), hits,
-                shout(raid.guildId(), now).orElse(null), morale(raid.guildId(), now).orElse(null));
+                shout(raid.guildId(), now).orElse(null), morale(raid.guildId()).orElse(null));
     }
 
     private record RaidRow(Long id, long guildId, LocalDate weekStart, String bossCode, String bossName, String bossTagline,

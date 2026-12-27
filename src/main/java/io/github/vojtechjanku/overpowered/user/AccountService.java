@@ -1,5 +1,7 @@
 package io.github.vojtechjanku.overpowered.user;
 
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.Optional;
 
 import io.github.vojtechjanku.overpowered.user.AccountLinks.Purpose;
@@ -13,7 +15,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.ErrorResponseException;
 
-/** What a player logs in with: the nickname, the password, and the email, which also replaces a forgotten password. */
+/**
+ * What a player logs in with: the nickname, the password, and the email, which also replaces a
+ * forgotten password. And when their day ends.
+ */
 @Service
 public class AccountService {
 
@@ -24,12 +29,15 @@ public class AccountService {
     private final AccountLinks links;
     private final AccountMail mail;
     private final PasswordEncoder passwordEncoder;
+    private final Clock clock;
 
-    AccountService(AppUserRepository users, AccountLinks links, AccountMail mail, PasswordEncoder passwordEncoder) {
+    AccountService(AppUserRepository users, AccountLinks links, AccountMail mail, PasswordEncoder passwordEncoder,
+                   Clock clock) {
         this.users = users;
         this.links = links;
         this.mail = mail;
         this.passwordEncoder = passwordEncoder;
+        this.clock = clock;
     }
 
     /** The database's UNIQUE is the one real check, as at registration. */
@@ -50,6 +58,21 @@ public class AccountService {
         AppUser user = users.findById(userId).orElseThrow();
         requirePassword(user, current);
         setPassword(user, password);
+    }
+
+    @Transactional
+    public AppUser changeDay(long userId, String timezone, int endsAt) {
+        AppUser user = users.findById(userId).orElseThrow();
+        user.changeDay(ianaZone(timezone), endsAt, clock);
+        return users.save(user);
+    }
+
+    /** Accepts region ids (Europe/Prague) only, not fixed offsets (+01:00), which ignore summer time. */
+    static ZoneId ianaZone(String id) {
+        if (!ZoneId.getAvailableZoneIds().contains(id)) {
+            throw problem(HttpStatus.BAD_REQUEST, "Unknown timezone '%s'".formatted(id));
+        }
+        return ZoneId.of(id);
     }
 
     private void setPassword(AppUser user, String password) {

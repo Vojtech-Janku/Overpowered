@@ -68,10 +68,11 @@ class MeController {
         return new ErrorResponseException(status, ProblemDetail.forStatusAndDetail(status, detail), null);
     }
 
-    record MeResponse(String username, String displayName, String timezone) {
+    record MeResponse(String username, String displayName, String timezone, int dayEndsAt) {
 
         static MeResponse of(AppUser user) {
-            return new MeResponse(user.getUsername(), user.getDisplayName(), user.getTimezone().getId());
+            return new MeResponse(user.getUsername(), user.getDisplayName(), user.getTimezone().getId(),
+                    user.getDayEndsAt());
         }
     }
 

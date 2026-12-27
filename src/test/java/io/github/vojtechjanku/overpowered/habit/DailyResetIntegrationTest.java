@@ -5,12 +5,15 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -207,6 +210,104 @@ class DailyResetIntegrationTest {
 
         assertThat(auraEvents(userIdOf(player), "MISSION")).containsExactly(3, 3);
         assertThat(missionText(player)).isNotEqualTo(nov23);
+    }
+
+    // --- A day that ends later ------------------------------------------------------------------
+
+    @Test
+    void aDayThatEndsAtThreeIsOpenUntilThree() throws Exception {
+        var player = newPlayerWithBothHabits("Europe/Prague");
+        endDayAt(player, 3, "Europe/Prague").andExpect(status().isOk()).andExpect(jsonPath("$.dayEndsAt").value(3));
+        clock.set(at(24, 12, 0));
+        job.resetUsers();
+        for (long instanceId : todaysInstanceIds(player)) {
+            tap(player, instanceId).andExpect(status().isOk());
+        }
+        doQuest(player);
+
+        clock.set(at(25, 2, 45));
+        job.resetUsers();
+
+        // Still the 24th: its habits and the finished quest are on the lists, and its mission can be done.
+        long userId = userIdOf(player);
+        assertThat(count(userId, NOV_24, "DONE")).isEqualTo(2);
+        assertThat(count(userId, NOV_24.plusDays(1), "OPEN")).isZero();
+        assertThat(auraEvents(userId, "PERFECT_DAY")).isEmpty();
+        mvc.perform(get("/api/me/quests").session(player)).andExpect(jsonPath("$[?(@.status == 'DONE')]").isNotEmpty());
+        completeMission(player).andExpect(jsonPath("$.mission.day").value("2026-11-24"));
+
+        clock.set(at(25, 3, 0));
+        job.resetUsers();
+
+        assertThat(auraEvents(userId, "PERFECT_DAY")).containsExactly(10);
+        assertThat(count(userId, NOV_24.plusDays(1), "OPEN")).isEqualTo(2);
+        mvc.perform(get("/api/me/quests").session(player)).andExpect(jsonPath("$[?(@.status == 'DONE')]").isEmpty());
+    }
+
+    @Test
+    void aLaterEndDoesNotSaveADayThatIsOver() throws Exception {
+        var player = newPlayerWithBothHabits("Europe/Prague");
+        long yesterdays = todaysInstanceIds(player).getFirst();
+
+        // Half an hour after midnight, before the job has closed the day.
+        clock.set(LATE);
+        endDayAt(player, 6, "Europe/Prague").andExpect(status().isOk());
+        tap(player, yesterdays).andExpect(status().isConflict());
+        endDayAt(player, 0, "America/New_York").andExpect(status().isOk());
+        tap(player, yesterdays).andExpect(status().isConflict());
+
+        job.resetUsers();
+        assertThat(auraEvents(userIdOf(player), "MISSED_DAY")).containsExactly(-5);
+    }
+
+    @Test
+    void onlyFullHoursOfTheNightAndRealTimeZones() throws Exception {
+        var player = newPlayer("Europe/Prague");
+        for (int hour : new int[] {-1, 7}) {
+            endDayAt(player, hour, "Europe/Prague").andExpect(status().isBadRequest());
+        }
+        endDayAt(player, 3, "+02:00").andExpect(status().isBadRequest());
+        endDayAt(player, 3, "").andExpect(status().isBadRequest());
+        mvc.perform(get("/api/me").session(player)).andExpect(jsonPath("$.dayEndsAt").value(0))
+                .andExpect(jsonPath("$.timezone").value("Europe/Prague"));
+
+        endDayAt(player, 2, "Asia/Tokyo").andExpect(status().isOk());
+        mvc.perform(get("/api/me").session(player)).andExpect(jsonPath("$.dayEndsAt").value(2))
+                .andExpect(jsonPath("$.timezone").value("Asia/Tokyo"));
+    }
+
+    @Test
+    void moraleCountsYesterdayByEachMembersOwnDay() throws Exception {
+        var player = newPlayerWithBothHabits("Europe/Prague");
+        jdbc.sql("""
+                INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
+                VALUES (:userId, 'CHA', 170, 'STREAK', DATE '2026-11-20', now())
+                """).param("userId", userIdOf(player)).update();
+        endDayAt(player, 3, "Europe/Prague");
+        var guild = mvc.perform(post("/api/guilds").session(player).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"name": "Night owls"}
+                        """)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String raid = "/api/guilds/%s/raid".formatted(JsonPath.<Number>read(guild, "$.id"));
+        clock.set(at(24, 12, 0));
+        doQuest(player);
+
+        // At one in the morning the 24th is still today; from three on it is yesterday.
+        clock.set(at(25, 1, 0));
+        mvc.perform(get(raid).session(player)).andExpect(jsonPath("$.morale").isEmpty());
+        clock.set(at(25, 3, 0));
+        mvc.perform(get(raid).session(player)).andExpect(jsonPath("$.morale.members").value(1));
+    }
+
+    private static Instant at(int day, int hour, int minute) {
+        return LocalDateTime.of(2026, 11, day, hour, minute).atZone(ZoneId.of("Europe/Prague")).toInstant();
+    }
+
+    private ResultActions endDayAt(MockHttpSession player, int hour, String timezone) throws Exception {
+        return mvc.perform(put("/api/me/day").session(player).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"endsAt": %d, "timezone": "%s"}
+                        """.formatted(hour, timezone)));
     }
 
     // --- Helpers ------------------------------------------------------------------------------

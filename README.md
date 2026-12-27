@@ -116,12 +116,15 @@ damage is lost, and a boss that dies takes exactly one killing blow.
 
 ### 3. Midnight in every time zone
 
-A player's day is their local day. A scheduled job creates each player's habits for their local
+A player's day is their local day, and it ends at midnight or at any full hour until 6 a.m., as they
+choose. A new hour or time zone starts with their next day, so it never brings back a day that is
+over. A scheduled job creates each player's habits for their local
 date and closes the day that ended: Aura for a perfect day, Aura lost for an empty one. Unique
 keys make a second run harmless, so the job simply runs every 15 minutes. The time comes from an
 injected `Clock`, which the tests replace with one they can move.
 
-Code: [DailyResetJob], [HabitService]. Test: [DailyResetIntegrationTest] moves the clock past
+Code: [DailyResetJob], [HabitService], `today` in [AppUser]. Test: [PlayerDayTest] checks the day for
+every kind of change; [DailyResetIntegrationTest] moves the clock past
 midnight in Prague while it is still evening in New York, and runs the job twice.
 
 ### 4. The server decides every number
@@ -229,6 +232,7 @@ Needs JDK 25, Docker, and the `.env` file from above.
 [ActivityService]: src/main/java/io/github/vojtechjanku/overpowered/activity/ActivityService.java
 [RaidService]: src/main/java/io/github/vojtechjanku/overpowered/guild/RaidService.java
 [DailyResetJob]: src/main/java/io/github/vojtechjanku/overpowered/habit/DailyResetJob.java
+[AppUser]: src/main/java/io/github/vojtechjanku/overpowered/user/AppUser.java
 [HabitService]: src/main/java/io/github/vojtechjanku/overpowered/habit/HabitService.java
 [StatusService]: src/main/java/io/github/vojtechjanku/overpowered/progression/StatusService.java
 [LevelCurve]: src/main/java/io/github/vojtechjanku/overpowered/progression/LevelCurve.java
@@ -237,6 +241,7 @@ Needs JDK 25, Docker, and the `.env` file from above.
 [QuestFlowIntegrationTest]: src/test/java/io/github/vojtechjanku/overpowered/quest/QuestFlowIntegrationTest.java
 [ActivityRaceIntegrationTest]: src/test/java/io/github/vojtechjanku/overpowered/activity/ActivityRaceIntegrationTest.java
 [RaidConcurrencyIntegrationTest]: src/test/java/io/github/vojtechjanku/overpowered/guild/RaidConcurrencyIntegrationTest.java
+[PlayerDayTest]: src/test/java/io/github/vojtechjanku/overpowered/user/PlayerDayTest.java
 [DailyResetIntegrationTest]: src/test/java/io/github/vojtechjanku/overpowered/habit/DailyResetIntegrationTest.java
 [LevelCurveTest]: src/test/java/io/github/vojtechjanku/overpowered/progression/LevelCurveTest.java
 [SixtySecondsEndToEndTest]: src/test/java/io/github/vojtechjanku/overpowered/e2e/SixtySecondsEndToEndTest.java

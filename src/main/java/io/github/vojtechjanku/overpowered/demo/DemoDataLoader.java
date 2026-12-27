@@ -157,7 +157,8 @@ class DemoDataLoader implements ApplicationRunner {
         long userId = user.getId();
         LocalDate today = LocalDate.now(clock.withZone(PRAGUE));
         LocalDate first = today.minusDays(days.length());
-        jdbc.sql("UPDATE app_user SET created_at = :at WHERE id = :userId")
+        jdbc.sql("UPDATE app_user SET created_at = :at, first_day = :first WHERE id = :userId")
+                .param("first", first)
                 .param("at", first.atTime(9, 0).atZone(PRAGUE).toOffsetDateTime())
                 .param("userId", userId)
                 .update();
