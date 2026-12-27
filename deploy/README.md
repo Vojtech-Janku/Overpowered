@@ -181,7 +181,7 @@ bar until they add an email. This takes your own domain (step 10) and a free acc
 2. *API keys → Create API key*: permission *Sending access*, for your domain only. Resend shows the
    key once.
 3. On the server, put it into `deploy/.env` as `MAIL_PASSWORD=<the key>` and nowhere else.
-4. Run `~/Overpowered/deploy/update.sh`, add your own email on your account page (the person
+4. Run `~/Overpowered/deploy/update.sh`, add your own email in the settings (the person
    in the top bar) and confirm it.
 
 If no email comes, look into the spam folder first, then for `Could not send` in

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Overpowered · Account</title>
+  <title>Overpowered · Settings</title>
   <link rel="stylesheet" href="/css/app.css">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
@@ -11,9 +11,9 @@
   <meta name="theme-color" content="#070b14">
   <script type="module" src="/js/pwa.js"></script>
 </head>
-<!-- The account: what the player logs in with, when their day ends, and the way out. Not a place
-     of the game, so it is behind the person in the top bar and borrows the Aura Farm's look. Each
-     row says what is set and opens into its form, one at a time. -->
+<!-- The settings: the account (what the player logs in with), the preferences, and the way out. Not a
+     place of the game, so it is behind the person in the top bar and borrows the Aura Farm's look.
+     Each row says what is set and opens into its form. -->
 <body data-place="aura-farm">
   <header class="topbar"></header>
   <main class="place narrow">
@@ -21,9 +21,11 @@
       <h1 data-copy="title"></h1>
     </div>
     <p data-message hidden></p>
-    <section class="panel settings" id="settings" hidden>
-      <details class="setting" name="setting" id="nickname">
-        <summary><h2 data-copy="nickname"></h2><span class="value"></span></summary>
+    <div id="settings" hidden>
+    <section class="panel settings">
+      <h2 data-copy="userAccount"></h2>
+      <details class="setting" id="nickname">
+        <summary><h3 data-copy="nickname"></h3><span class="value"></span></summary>
         <form>
           <div class="field">
             <label><span data-copy="newNickname"></span>
@@ -34,8 +36,8 @@
           <button type="submit" data-copy="save"></button>
         </form>
       </details>
-      <details class="setting" name="setting" id="email" hidden>
-        <summary><h2 data-copy="email"></h2><span class="value"></span></summary>
+      <details class="setting" id="email" hidden>
+        <summary><h3 data-copy="email"></h3><span class="value"></span></summary>
         <p class="hint" data-copy="emailNote"></p>
         <div id="email-state"></div>
         <form>
@@ -46,8 +48,8 @@
           <button type="submit" data-copy="emailSend"></button>
         </form>
       </details>
-      <details class="setting" name="setting" id="password">
-        <summary><h2 data-copy="password"></h2></summary>
+      <details class="setting" id="password">
+        <summary><h3 data-copy="password"></h3></summary>
         <form>
           <!-- Tells the browser's password manager whose password this is. -->
           <input name="username" autocomplete="username" hidden>
@@ -60,18 +62,37 @@
           <button type="submit" data-copy="passwordChange"></button>
         </form>
       </details>
-      <details class="setting" name="setting" id="day">
-        <summary><h2 data-copy="day"></h2><span class="value"></span></summary>
+    </section>
+    <section class="panel settings">
+      <h2 data-copy="preferences"></h2>
+      <details class="setting" id="day">
+        <summary><h3 data-copy="day"></h3><span class="value"></span></summary>
         <p class="hint" data-copy="dayNote"></p>
         <form>
-          <label><span data-copy="dayEndsAt"></span>
-            <select name="endsAt"></select></label>
-          <label><span data-copy="timezone"></span>
-            <select name="timezone"></select></label>
+          <div class="field">
+            <label for="ends-at" data-copy="dayEndsAt"></label>
+            <div class="slider">
+              <input type="range" name="endsAt" id="ends-at" min="0" max="6" step="1">
+              <output for="ends-at"></output>
+            </div>
+          </div>
+          <div class="field zone">
+            <label for="zone" id="zone-label" data-copy="timezone"></label>
+            <div class="find">
+              <input id="zone" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="zones"
+                     autocomplete="off" autocapitalize="off" spellcheck="false">
+              <div class="found" hidden>
+                <ul role="listbox" id="zones" aria-labelledby="zone-label"></ul>
+                <p class="hint" role="status" data-copy="zoneNone" hidden></p>
+              </div>
+            </div>
+            <button type="button" class="link" id="device-zone" hidden></button>
+          </div>
           <button type="submit" data-copy="save"></button>
         </form>
       </details>
     </section>
+    </div>
     <!-- A POST: a GET logout could be triggered by any <img> on another site. -->
     <form class="logout" id="logout" method="post" action="/logout">
       <button type="submit" class="ghost" data-copy="logout"></button>
@@ -82,6 +103,7 @@
     import { addCsrfField, checkRepeated } from "/js/auth.js";
     import { copy } from "/js/copy.js";
     import { applyCopy, el, messageFor, mountNav, refreshHeader, showLoadFailure, toast } from "/js/ui.js";
+    import { cityOfZone, deviceZone, sameZone, zoneField } from "/js/zones.js";
 
     applyCopy("account");
     const t = copy.account;
@@ -168,25 +190,32 @@
 
     // ---- End of the day ----
 
-    const day = formOf("day").elements;
-    const zoneOption = (zone) => el("option", { value: zone }, zone.replaceAll("_", " "));
-    day.endsAt.append(...t.dayHours.map((hour, value) => el("option", { value }, hour)));
+    const { endsAt } = formOf("day").elements;
+    const deviceButton = document.getElementById("device-zone");
+    const hour = (value) => `${String(value).padStart(2, "0")}:00`;
+
+    function renderHour() {
+      row("day").querySelector("output").value = hour(endsAt.value);
+      endsAt.ariaValueText = hour(endsAt.value);
+    }
+    endsAt.addEventListener("input", renderHour);
+
+    // Away from home the device's own zone is one tap away. Nothing changes by itself.
+    const zone = zoneField(document.getElementById("zone"), row("day").querySelector(".found"), (value) => {
+      deviceButton.hidden = sameZone(value, deviceZone());
+    });
+    deviceButton.textContent = t.zoneDevice(cityOfZone(deviceZone()));
+    deviceButton.addEventListener("click", () => { zone.value = deviceZone(); });
 
     function renderDay({ dayEndsAt, timezone }) {
-      say("day", t.dayHours[dayEndsAt]);
-      day.endsAt.value = dayEndsAt;
-      // This device's zone and the saved one come first. The browser's own list can lack the saved
-      // one, when it knows it by a newer name.
-      const near = [...new Set([Intl.DateTimeFormat().resolvedOptions().timeZone, timezone])];
-      const others = (Intl.supportedValuesOf?.("timeZone") ?? []).filter((zone) => !near.includes(zone));
-      day.timezone.replaceChildren(
-        el("optgroup", { label: t.zonesNear }, near.map(zoneOption)),
-        el("optgroup", { label: t.zonesOther }, others.map(zoneOption)));
-      day.timezone.value = timezone;
+      say("day", hour(dayEndsAt));
+      endsAt.value = dayEndsAt;
+      renderHour();
+      zone.value = timezone;
     }
 
-    onSubmit("day", undefined, async ({ endsAt, timezone }) => {
-      renderDay(await api.put("/api/me/day", { endsAt: Number(endsAt), timezone }));
+    onSubmit("day", undefined, async () => {
+      renderDay(await api.put("/api/me/day", { endsAt: Number(endsAt.value), timezone: zone.value }));
       row("day").open = false;
       toast(t.dayChanged);
     });
