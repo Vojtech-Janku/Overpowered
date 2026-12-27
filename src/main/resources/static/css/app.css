@@ -184,7 +184,7 @@ body.auth { display: grid; place-items: center; padding: 16px; }
   -webkit-backdrop-filter: blur(14px);
 }
 .window h1 {
-  margin: 0 0 4px;
+  margin: 0 0 20px;
   font-family: var(--serif);
   font-size: 1.5rem;
   font-weight: 600;
@@ -193,7 +193,7 @@ body.auth { display: grid; place-items: center; padding: 16px; }
   text-transform: uppercase;
   text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent);
 }
-.window .subtitle { margin: 0 0 20px; color: var(--muted); font-size: 0.9rem; text-align: center; }
+.window .subtitle { margin: -16px 0 20px; color: var(--muted); font-size: 0.9rem; text-align: center; }
 .window [data-message] { text-align: center; }
 .alt { margin: 18px 0 0; font-size: 0.9rem; text-align: center; color: var(--muted); }
 

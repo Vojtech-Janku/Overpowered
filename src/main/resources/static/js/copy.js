@@ -127,7 +127,6 @@ export const copy = {
   },
   login: {
     title: "Overpowered",
-    subtitle: "Player, identify yourself.",
     username: "Username",
     password: "Password",
     button: "Log in",
