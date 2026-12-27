@@ -143,7 +143,7 @@ class AvatarIntegrationTest {
         List<String> items = jdbc.sql("SELECT art FROM item WHERE for_sale OR boss_code IS NOT NULL ORDER BY id")
                 .query(String.class).list();
 
-        assertThat(items).hasSize(36).doesNotContainNull().doesNotHaveDuplicates();
+        assertThat(items).hasSize(37).doesNotContainNull().doesNotHaveDuplicates();
         for (String item : items) {
             assertThat(new ClassPathResource("static/img/items/" + item + ".webp").exists()).as(item).isTrue();
             for (String pose : POSES) {

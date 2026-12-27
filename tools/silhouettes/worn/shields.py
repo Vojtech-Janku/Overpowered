@@ -1,12 +1,13 @@
 """Shields: strapped to the free forearm. Where that arm is raised or held out, the shield stands on the ground and
-leans on a leg, and one who sits has it slung on the back."""
+leans on a leg, and one who sits has it slung on the back. The clock ring has no handle: it floats behind the head."""
 import math
 
 import numpy as np
+from shapely.geometry import box
 
 from figure import GROUND
-from geo import lerp
-from raster import FINE, art, place
+from geo import lerp, mul, rot
+from raster import FINE, W, art, outside, place
 from worn import Worn
 
 # The height of each on a figure of scale 1, in units, and its middle in its own pixels.
@@ -77,4 +78,29 @@ def carried(name):
     return fit
 
 
-ITEMS = {name: carried(name) for name in SHIELDS}
+# ---------------------------------------------------------------- the clock ring
+DIAL, DIAL_RADIUS = (420, 420), 306   # the middle of its picture, and its rim, without what sticks out
+TIPS = [(-62, -376), (62, -376), (0, -392), (-327, -323), (327, 309), (-342, 158), (-356, 0), (356, 0)]   # how far that is
+HALO = 53                             # its radius on a figure of scale 1
+
+# Figures that need their own: {r} the ring's radius, {turn} in degrees, and {hide}, a part of the picture where it does
+# not show: a gap between the arms and the body with only its lowest tip in it. The tallest figures leave no room for
+# the XII above the head, so there the ring is turned until it stands beside it.
+HALOS = {
+    "fighter-2": dict(hide=(110, 135, 150, 170)), "fighter-3": dict(turn=-35),
+    "fighter-4": dict(r=56, hide=(95, 125, 130, 150)), "bard-1": dict(turn=-35, hide=(102, 95, 121, 141)), "bard-3": dict(turn=-35),
+}
+
+
+def clock_ring(f):
+    """The broken ring floats behind the head and shoulders like a halo, all of it inside the picture."""
+    own = HALOS.get(f.name, {})
+    turn, k = own.get("turn", 0), own.get("r", HALO * f.scale) / DIAL_RADIUS
+    tips = [rot(mul(tip, k), turn) for tip in TIPS]
+    x = min(max(f.j["head"][0], 1 - min(t[0] for t in tips)), W - 1 - max(t[0] for t in tips))
+    y = max(f.j["head"][1] + 6, 2 - min(t[1] for t in tips))
+    ring = place(art("broken-clock-ring"), DIAL, (x, y), k, turn)
+    return Worn(back=outside(ring, box(*own["hide"])) if "hide" in own else ring)
+
+
+ITEMS = {name: carried(name) for name in SHIELDS} | {"broken-clock-ring": clock_ring}

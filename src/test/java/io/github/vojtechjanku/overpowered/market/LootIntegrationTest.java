@@ -74,6 +74,18 @@ class LootIntegrationTest {
     }
 
     @Test
+    void theLenderDropsHisClockRingWhichIsWornAsAShield() throws Exception {
+        beat("LENDER_OF_DAYS");
+
+        playerStatus(bob).andExpect(jsonPath("$.loot.art").value("broken-clock-ring"))
+                .andExpect(jsonPath("$.loot.slot").value("SHIELD"))
+                .andExpect(jsonPath("$.loot.name").value("The Midnight Toll"))
+                .andExpect(jsonPath("$.loot.description").isNotEmpty())
+                .andExpect(jsonPath("$.loot.bossName").value("The lender of days"));
+        market(idle).andExpect(jsonPath("$.items[?(@.art == 'broken-clock-ring')]", empty()));
+    }
+
+    @Test
     void aBossWithoutLootDropsNothing() throws Exception {
         beat("SEALED_KNIGHT");
 
