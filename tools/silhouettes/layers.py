@@ -25,7 +25,7 @@ ELEMENT = "element-weapon"
 SLOT_OF = {art: slot for slot, arts in SLOTS.items() for art in arts}
 
 # Where each kind of layer is painted, the lowest first.
-BACK = {"EFFECT": 8, "CLOTHES": 10, "GEAR": 12, "SHIELD": 14, "WEAPON": 16, "HEAD": 18}
+BACK = {"broken-clock-ring": 6, "EFFECT": 8, "CLOTHES": 10, "GEAR": 12, "SHIELD": 14, "WEAPON": 16, "HEAD": 18}
 BODY = 20
 COAT = 22
 FRONT = {"star-robes": 28, "ARMOUR": 30, "CLOTHES": 32, "deep-hood": 34, "glowing-runes": 36, "HEAD": 38, "GEAR": 40,
@@ -90,7 +90,7 @@ def item(p, art):
     w = SLOTS[slot][art](p.f)
     front = FRONT.get(art, FRONT[slot])
     fx = slot == "EFFECT"
-    p.canvas(BACK.get(slot, 18), f"{art}-back", w.back, when=[art], fx=fx)
+    p.canvas(BACK.get(art, BACK.get(slot, 18)), f"{art}-back", w.back, when=[art], fx=fx)
     p.canvas(COAT, f"{art}-coat", w.coat, when=[art], fx=fx)
     p.canvas(front, art, w.front, gripping_hand(p.f) if slot == "WEAPON" else "", when=[art], fx=fx)
     if w.svg:
