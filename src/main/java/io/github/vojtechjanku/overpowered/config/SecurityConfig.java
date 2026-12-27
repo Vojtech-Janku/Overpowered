@@ -45,6 +45,8 @@ public class SecurityConfig {
                         // The PWA files: the browser fetches them without a session, and a
                         // redirect to the login page instead would make the app uninstallable.
                         .requestMatchers("/manifest.webmanifest", "/sw.js", "/icons/**", "/favicon.ico").permitAll()
+                        // Which Android app is ours (android/README.md): the phone reads it without a login.
+                        .requestMatchers("/.well-known/assetlinks.json").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/classes").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()

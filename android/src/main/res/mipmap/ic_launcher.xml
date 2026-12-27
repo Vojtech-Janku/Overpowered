@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The phone cuts this into its own shape, a circle or a rounded square. The inset gives the picture the
+     same size as in an app that Chrome installs from the site. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/background" />
+    <foreground>
+        <inset android:drawable="@drawable/icon" android:inset="8.5dp" />
+    </foreground>
+</adaptive-icon>

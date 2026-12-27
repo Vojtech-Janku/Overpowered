@@ -37,6 +37,8 @@ To put it online for real players, see [deploy/README.md](deploy/README.md). It 
 server running Postgres, the app and Caddy for HTTPS, without the demo player, with a login that
 lasts 30 days, and with nightly backups.
 
+The Android app opens the live site in a window of its own: [android/README.md](android/README.md).
+
 ## What it does
 
 - **Zero setup.** You type a username and a password and pick a class. The class comes with

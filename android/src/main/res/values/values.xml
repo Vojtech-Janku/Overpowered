@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#070b14</color>
+    <string name="asset_statements" translatable="false">
+        [{
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": { \"namespace\": \"web\", \"site\": \"https://overpowered.you\" }
+        }]
+    </string>
+</resources>

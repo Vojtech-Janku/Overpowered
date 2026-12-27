@@ -1,0 +1,93 @@
+# Builds the Android app (android/README.md). "Run workflow", on github.com or in GitHub's phone app, signs
+# it and puts it on the Releases page. A change to android/ only checks that it still builds and opens.
+name: Build the Android app
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs other people's code (Gradle plugins, libraries), so it never sees the key.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - run: ./gradlew -p android assembleRelease -PappVersion=${{ github.run_number }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: unsigned
+          path: android/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  # With a key made for this one run: does the app open the site on a phone, without an address bar?
+  check:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: unsigned
+      - run: |
+          ANDROID_KEY="$(android/new-key.sh 2> /dev/null | sed '$d')"
+          export ANDROID_KEY
+          android/sign.sh ./*-unsigned.apk overpowered.apk
+      # Lets the emulator use the machine's own processor; without it, it is too slow.
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          script: android/check.sh overpowered.apk
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: screen
+          path: screen.*
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: unsigned
+      - name: Sign it
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+        run: |
+          if [ -z "$ANDROID_KEY" ]; then
+            echo "::error::The secret ANDROID_KEY is missing. How to set it up: android/README.md."
+            exit 1
+          fi
+          fingerprint="$(android/sign.sh ./*-unsigned.apk overpowered.apk)"
+          if ! grep -qF "$fingerprint" src/main/resources/static/.well-known/assetlinks.json; then
+            echo "::error::The site doesn't name this key yet, so the app would show an address bar. Add it to assetlinks.json: $fingerprint"
+            exit 1
+          fi
+      - name: Put it on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.run_number }}
+        run: |
+          gh release create "android-$VERSION" overpowered.apk --target "$GITHUB_SHA" \
+            --title "Overpowered for Android 1.$VERSION" \
+            --notes "On your Android phone, download \`overpowered.apk\` below and open it."
