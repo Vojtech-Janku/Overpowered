@@ -143,7 +143,7 @@ class DemoDataLoader implements ApplicationRunner {
     /** The demo players have picked their class's first silhouette already, so the Aura Farm shows the avatar. */
     private AppUser register(String username, String password, String displayName, String classCode) {
         AppUser user = registration.register(new RegistrationRequest(username, password, displayName,
-                "Europe/Prague", classCode));
+                "Europe/Prague", classCode, null));
         jdbc.sql("UPDATE app_user SET silhouette = 1 WHERE id = :id").param("id", user.getId()).update();
         return user;
     }

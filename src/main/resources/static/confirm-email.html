@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overpowered · Confirm your email</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
+</head>
+<!-- /confirm-email.html#<token>, from the email. It takes a press: mail programs open links by
+     themselves to check them, and that must not confirm an address. -->
+<body class="auth" data-place="dungeon">
+  <main class="window">
+    <h1 data-copy="title"></h1>
+    <p data-message hidden></p>
+    <form id="confirm">
+      <button type="submit" data-copy="button"></button>
+    </form>
+    <p class="alt" id="on" hidden><a href="/" data-copy="on"></a></p>
+  </main>
+  <script type="module">
+    import { postJson, showMessage } from "/js/auth.js";
+    import { copy } from "/js/copy.js";
+    import { applyCopy } from "/js/ui.js";
+
+    applyCopy("confirmEmail");
+    const t = copy.confirmEmail;
+    const form = document.getElementById("confirm");
+    window.addEventListener("hashchange", () => location.reload());
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try {
+        const res = await postJson("/api/auth/email/confirm", { token: location.hash.slice(1) });
+        if (res.ok) showMessage(t.confirmed, "ok");
+        else showMessage(t.ended, "error");
+        form.hidden = true;
+        document.getElementById("on").hidden = false;
+      } catch {
+        showMessage(copy.common.connectionLost, "error");
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

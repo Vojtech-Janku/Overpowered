@@ -34,8 +34,16 @@ server:
 overpowered:
   # Signs the remember-me cookie. Fine for running it locally; the prod profile requires its own.
   remember-me-key: local-development-only
+  # Where the links in our emails lead. Never taken from the request: whoever sends one could
+  # otherwise put their own site into another player's email.
+  site-url: http://localhost:8080
+  mail-from: noreply@localhost
 
 management:
+  health:
+    mail:
+      # A mail server that is down doesn't make the game unhealthy.
+      enabled: false
   endpoints:
     web:
       exposure:

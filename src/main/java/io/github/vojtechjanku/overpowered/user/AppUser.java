@@ -49,6 +49,10 @@ public class AppUser {
     @Column
     private Short silhouette;
 
+    /** A confirmed address, for a forgotten password only. Null for most players. */
+    @Column
+    private String email;
+
     /** For JPA only. */
     protected AppUser() {
     }
@@ -73,6 +77,18 @@ public class AppUser {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    void setEmail(String email) {
+        this.email = email;
     }
 
     public String getDisplayName() {

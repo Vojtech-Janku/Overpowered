@@ -1,8 +1,12 @@
 package io.github.vojtechjanku.overpowered.user;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,9 +21,16 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthController {
 
     private final RegistrationService registration;
+    private final AccountService accounts;
+    private final AccountMail mail;
+    private final SessionRegistry sessions;
 
-    AuthController(RegistrationService registration) {
+    AuthController(RegistrationService registration, AccountService accounts, AccountMail mail,
+                   SessionRegistry sessions) {
         this.registration = registration;
+        this.accounts = accounts;
+        this.mail = mail;
+        this.sessions = sessions;
     }
 
     @PostMapping("/register")
@@ -32,6 +43,51 @@ class AuthController {
     @GetMapping("/csrf")
     CsrfResponse csrf(CsrfToken token) {
         return new CsrfResponse(token.getHeaderName(), token.getParameterName(), token.getToken());
+    }
+
+    /** What the login and register pages may offer: email only where the server can send it. */
+    @GetMapping("/options")
+    OptionsResponse options() {
+        return new OptionsResponse(mail.available());
+    }
+
+    /** Sends a link to the player's email. The answer is the same when there is no such player. */
+    @PostMapping("/password/forgot")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        accounts.forgotPassword(request.player());
+    }
+
+    /** Sets a new password with the link's token and logs the player out everywhere. 410 for a link that has ended. */
+    @PostMapping("/password/reset")
+    ResetPasswordResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        AppUser user = accounts.resetPassword(request.token(), request.password());
+        // The remember-me cookies end by themselves: they are signed with the old password.
+        sessions.getAllSessions(new AppUserPrincipal(user), false).forEach(SessionInformation::expireNow);
+        return new ResetPasswordResponse(user.getUsername());
+    }
+
+    /** Confirms the email with the link's token. 410 for a link that has ended. */
+    @PostMapping("/email/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void confirmEmail(@Valid @RequestBody ConfirmEmailRequest request) {
+        accounts.confirmEmail(request.token());
+    }
+
+    record OptionsResponse(boolean email) {
+    }
+
+    /** {@code player} is a username or an email. */
+    record ForgotPasswordRequest(@NotBlank @Size(max = 254) String player) {
+    }
+
+    record ResetPasswordRequest(@NotBlank String token, @NewPassword String password) {
+    }
+
+    record ResetPasswordResponse(String username) {
+    }
+
+    record ConfirmEmailRequest(@NotBlank String token) {
     }
 
     record CsrfResponse(String headerName, String parameterName, String token) {

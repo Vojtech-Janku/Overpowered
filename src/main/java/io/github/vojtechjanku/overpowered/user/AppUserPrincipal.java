@@ -46,6 +46,17 @@ public final class AppUserPrincipal implements UserDetails, CredentialsContainer
         return AUTHORITIES;
     }
 
+    /** By player: the session registry finds every device of a player by this. */
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof AppUserPrincipal principal && principal.id == id;
+    }
+
+    @Override
+    public int hashCode() {
+        return Long.hashCode(id);
+    }
+
     /** Spring calls this after a successful login, so the hash does not sit in the session. */
     @Override
     public void eraseCredentials() {

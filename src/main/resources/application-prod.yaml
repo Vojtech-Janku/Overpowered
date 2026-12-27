@@ -11,6 +11,28 @@ server:
         secure: true
         same-site: lax
 
+spring:
+  mail:
+    # Resend. Without the key (MAIL_PASSWORD) the game sends no email and doesn't offer any.
+    host: smtp.resend.com
+    port: 587
+    username: resend
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          # The connection starts in the open: never send the key before it is encrypted.
+          starttls:
+            enable: true
+            required: true
+          # Java Mail waits forever by default.
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
 overpowered:
   # No default: the app refuses to start without a key of its own (deploy/.env).
   remember-me-key: ${REMEMBER_ME_KEY}
+  site-url: https://${SITE_ADDRESS}
+  mail-from: noreply@${SITE_ADDRESS}

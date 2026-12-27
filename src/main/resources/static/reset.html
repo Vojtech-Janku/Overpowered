@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overpowered · New password</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
+</head>
+<!-- Without a link: asks for one. With one (/reset.html#<token>): sets the new password. What comes
+     after the # stays in the browser, so the token is in no server log. -->
+<body class="auth" data-place="dungeon">
+  <main class="window">
+    <h1 data-copy="title"></h1>
+    <p data-message hidden></p>
+    <form id="ask" hidden>
+      <div class="field">
+        <label><span data-copy="player"></span> <input name="player" autocomplete="username" required maxlength="254"
+                               aria-describedby="player-hint"></label>
+        <small class="hint" id="player-hint" data-copy="playerHint"></small>
+      </div>
+      <button type="submit" data-copy="ask"></button>
+    </form>
+    <form id="reset" hidden>
+      <label><span data-copy="password"></span> <input name="password" type="password" autocomplete="new-password" required
+                             minlength="8" maxlength="72"></label>
+      <label><span data-copy="passwordRepeat"></span> <input name="passwordRepeat" type="password" autocomplete="new-password"
+                             required minlength="8" maxlength="72"></label>
+      <button type="submit" data-copy="set"></button>
+    </form>
+    <p class="alt"><a href="/login.html" data-copy="login"></a></p>
+  </main>
+  <script type="module">
+    import { checkRepeated, logIn, postJson, sendsEmail, showMessage } from "/js/auth.js";
+    import { copy } from "/js/copy.js";
+    import { applyCopy } from "/js/ui.js";
+
+    applyCopy("reset");
+    const t = copy.reset;
+    const ask = document.getElementById("ask");
+    const reset = document.getElementById("reset");
+    const token = location.hash.slice(1);
+    // A second link opened in the same tab changes only the part after the #, which loads nothing.
+    window.addEventListener("hashchange", () => location.reload());
+
+    if (token) reset.hidden = false;
+    else await offerLink();
+
+    /** The form that sends a link, where the server can send one. */
+    async function offerLink() {
+      if (await sendsEmail()) ask.hidden = false;
+      else if (!token) showMessage(t.noEmail);
+    }
+
+    ask.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      await send(ask, "/api/auth/password/forgot", { player: ask.elements.player.value }, () => {
+        ask.hidden = true;
+        showMessage(t.asked, "ok");
+      });
+    });
+
+    const { password, passwordRepeat } = reset.elements;
+    checkRepeated(password, passwordRepeat, t.passwordMismatch);
+    reset.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      await send(reset, "/api/auth/password/reset", { token, password: password.value },
+        async (res) => logIn((await res.json()).username, password.value));
+    });
+
+    async function send(form, url, body, done) {
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try {
+        const res = await postJson(url, body);
+        if (res.ok) {
+          await done(res);
+          return;
+        }
+        showMessage(t.errors[res.status] ?? t.failed(res.status), "error");
+        if (res.status === 410) {
+          reset.hidden = true;
+          await offerLink();
+        }
+      } catch {
+        showMessage(copy.common.connectionLost, "error");
+      } finally {
+        button.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

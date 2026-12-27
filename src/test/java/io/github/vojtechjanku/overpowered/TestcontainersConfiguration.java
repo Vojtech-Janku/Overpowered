@@ -18,4 +18,9 @@ public class TestcontainersConfiguration {
     PostgreSQLContainer postgres() {
         return new PostgreSQLContainer("postgres:18-alpine");
     }
+
+    @Bean
+    TestMailbox mailbox() {
+        return new TestMailbox();
+    }
 }

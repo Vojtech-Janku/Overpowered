@@ -21,14 +21,17 @@ public class RegistrationService {
     private final PlayerClassRepository classes;
     private final PasswordEncoder passwordEncoder;
     private final HabitService habitService;
+    private final AccountService accounts;
     private final Clock clock;
 
     RegistrationService(AppUserRepository users, PlayerClassRepository classes, 
-                        PasswordEncoder passwordEncoder, HabitService habitService, Clock clock) {
+                        PasswordEncoder passwordEncoder, HabitService habitService,
+                        AccountService accounts, Clock clock) {
         this.users = users;
         this.classes = classes;
         this.passwordEncoder = passwordEncoder;
         this.habitService = habitService;
+        this.accounts = accounts;
         this.clock = clock;
     }
 
@@ -63,6 +66,7 @@ public class RegistrationService {
             throw problem(HttpStatus.CONFLICT, "Username '%s' is taken".formatted(user.getUsername()));
         }
         habitService.addStarterHabits(saved);
+        accounts.emailAtRegistration(saved, request.email());
         return saved;
     }
 
