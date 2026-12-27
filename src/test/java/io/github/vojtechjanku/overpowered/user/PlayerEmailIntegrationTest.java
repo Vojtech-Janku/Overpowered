@@ -18,6 +18,7 @@ import io.github.vojtechjanku.overpowered.TestcontainersConfiguration;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -125,6 +126,26 @@ class PlayerEmailIntegrationTest {
                 "x".repeat(250) + "@example.com"}) {
             ask(bad, PASSWORD).andExpect(status().isBadRequest());
         }
+    }
+
+    @Test
+    @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void aHugeAddressIsRefusedAtOnce() throws Exception {
+        // Checked against the pattern naively, this takes hours: each dot could be the last one.
+        register("h" + address.substring(0, 12).replace('-', '_'), "a@" + ".".repeat(1_000_000) + "@")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void twoLinksAskedForAtTheSameMomentAreNoError() throws Exception {
+        ask(address, PASSWORD);
+        jdbc.sql("""
+                INSERT INTO account_link (token_hash, user_id, purpose, email, created_at, expires_at)
+                SELECT reverse(token_hash), user_id, purpose, 'newer-' || email, created_at + interval '1 second', expires_at
+                FROM account_link WHERE email = :email
+                """).param("email", address).update();
+
+        email().andExpect(jsonPath("$.pending").value("newer-" + address));
     }
 
     @Test

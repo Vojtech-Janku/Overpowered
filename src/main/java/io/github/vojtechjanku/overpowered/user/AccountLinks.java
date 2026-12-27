@@ -120,6 +120,7 @@ class AccountLinks {
         return jdbc.sql("""
                 SELECT email FROM account_link
                 WHERE user_id = :userId AND purpose = 'CONFIRM_EMAIL' AND ended_at IS NULL AND expires_at > :now
+                ORDER BY created_at DESC LIMIT 1
                 """)
                 .param("userId", userId)
                 .param("now", OffsetDateTime.now(clock))

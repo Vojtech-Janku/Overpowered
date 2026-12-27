@@ -26,6 +26,10 @@ public record RegistrationRequest(
         @Size(max = 254) @Pattern(regexp = "|" + EMAIL, message = "an email address")
         String email) {
 
-    /** One address and nothing more: no spaces, no second address after a comma. */
-    static final String EMAIL = "[^\\s@,;<>\"]+@[^\\s@,;<>\"]+\\.[^\\s@,;<>\"]+";
+    /**
+     * One address and nothing more: no spaces, no second address after a comma. The lengths keep
+     * the check quick: without them, a megabyte of dots would take it hours.
+     */
+    static final String EMAIL =
+            "[^\\s@,;<>\"]{1,254}@[^\\s@,;<>\"]{1,254}\\.[^\\s@,;<>\"]{1,254}";
 }
