@@ -11,7 +11,7 @@ import io.github.vojtechjanku.overpowered.TestMailbox;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-/** From an email typed at registration, or added later in the Aura Farm, to a new password. */
+/** From an email typed at registration to a new password. */
 class PasswordResetEndToEndTest extends EndToEndTest {
 
     @Autowired
@@ -23,10 +23,10 @@ class PasswordResetEndToEndTest extends EndToEndTest {
         String email = username + "@example.com";
         Page page = newPlayerPage();
         page.navigate(url("/register.html"));
-        page.getByLabel("Username").fill(username);
+        page.getByLabel("Nickname").fill(username);
         page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("correct horse");
         page.getByLabel("Repeat password").fill("correct horse");
-        page.getByLabel("Email (optional)").fill(email);
+        page.getByLabel("Email").fill(email);
         page.getByRole(AriaRole.RADIO, new Page.GetByRoleOptions().setName("Bard")).check();
         button(page, "Register").click();
         page.waitForURL(url("/"));
@@ -40,7 +40,7 @@ class PasswordResetEndToEndTest extends EndToEndTest {
         Page phone = newPlayerPage();
         phone.navigate(url("/login.html"));
         phone.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Forgot your password?")).click();
-        phone.getByLabel("Username or email").fill(username);
+        phone.getByLabel("Nickname or email").fill(username);
         button(phone, "Send the link").click();
         assertThat(phone.locator("[data-message]")).containsText("a link is on its way");
 
@@ -63,43 +63,7 @@ class PasswordResetEndToEndTest extends EndToEndTest {
         phone.getByLabel("Repeat new password").fill("another password");
         button(phone, "Set the password").click();
         assertThat(phone.locator("[data-message]")).containsText("This link does not work any more.");
-        assertThat(phone.getByLabel("Username or email")).isVisible();
-    }
-
-    @Test
-    void anEmailIsAddedAndRemovedInTheAuraFarm() throws Exception {
-        String username = uniqueUsername("address");
-        String email = username + "@example.com";
-        Page page = register(username, "Fighter");
-        goTo(page, "Aura Farm");
-        Locator box = page.locator("#email");
-        assertThat(box.locator("form")).isHidden();
-        box.locator("summary").click();
-
-        box.getByLabel("Email").fill(email);
-        box.getByLabel("Your password").fill("wrong horse");
-        send(box);
-        assertThat(toast(page)).hasText("That is not your password.");
-        assertThat(box.getByLabel("Email")).hasValue(email);
-
-        box.getByLabel("Your password").fill("correct horse");
-        send(box);
-        assertThat(box).containsText("Open the link sent to " + email);
-
-        page.navigate(url("/confirm-email.html#" + mailbox.nextToken(email)));
-        button(page, "Confirm my email").click();
-        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Go on")).click();
-        page.waitForURL(url("/"));
-        goTo(page, "Aura Farm");
-        box.locator("summary").click();
-        assertThat(box).containsText("Your email: " + email);
-
-        box.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Remove")).click();
-        assertThat(box).not().containsText(email);
-    }
-
-    private static void send(Locator box) {
-        box.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Send the link")).click();
+        assertThat(phone.getByLabel("Nickname or email")).isVisible();
     }
 
     private static Locator button(Page page, String name) {

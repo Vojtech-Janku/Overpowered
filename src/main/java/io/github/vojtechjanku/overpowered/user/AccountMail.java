@@ -56,8 +56,8 @@ class AccountMail {
             case CONFIRM_EMAIL -> {
                 mail.setSubject("Overpowered: confirm your email");
                 mail.setText("""
-                        The player %s wants to use this address on Overpowered, to set a new password \
-                        if they ever forget it.
+                        The player %s wants to use this address on Overpowered, to log in with it and \
+                        to set a new password if they ever forget it.
 
                         Confirm it here, within a day:
                         %s/confirm-email.html#%s

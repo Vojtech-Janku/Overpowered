@@ -30,8 +30,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * The player's email: optional, only for a forgotten password, and used only once the player has
- * opened the link sent to it. A typo would otherwise hand the account to a stranger.
+ * The player's email: a second login and the way to a forgotten password, used only once the player
+ * has opened the link sent to it. A typo would otherwise hand the account to a stranger.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -55,7 +55,9 @@ class PlayerEmailIntegrationTest {
 
     @BeforeEach
     void aPlayerWithoutAnEmail() throws Exception {
+        // As everybody was before the server could send email, or after removing it.
         player = new TestPlayers(mvc, jdbc).register("BARD");
+        jdbc.sql("DELETE FROM account_link WHERE user_id = :id").param("id", player.id()).update();
         address = UUID.randomUUID().toString().substring(0, 12) + "@example.com";
     }
 
@@ -171,9 +173,7 @@ class PlayerEmailIntegrationTest {
     }
 
     @Test
-    void registrationWorksWithoutAnEmail() throws Exception {
-        // The form sends the empty field too.
-        register("e" + UUID.randomUUID().toString().substring(0, 12), "").andExpect(status().isCreated());
+    void registrationChecksTheEmail() throws Exception {
         register("e" + UUID.randomUUID().toString().substring(0, 12), "nobody").andExpect(status().isBadRequest());
     }
 

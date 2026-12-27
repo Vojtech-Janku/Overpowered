@@ -80,15 +80,10 @@ class PasswordResetIntegrationTest {
     }
 
     @Test
-    void theEmailItselfWorksInPlaceOfTheUsernameForEveryPlayerWithIt() throws Exception {
-        String second = "s" + username.substring(1);
-        register(second, OLD).andExpect(status().isCreated());
-        confirmed(second, email);
-
+    void theEmailItselfWorksInPlaceOfTheUsername() throws Exception {
         forgot(" " + email.toUpperCase() + " ").andExpect(status().isAccepted());
 
-        String both = mailbox.next(email).getText() + mailbox.next(email).getText();
-        assertThat(both).contains(username).contains(second);
+        assertThat(mailbox.next(email).getText()).contains(username);
     }
 
     @Test
@@ -101,7 +96,8 @@ class PasswordResetIntegrationTest {
         }
 
         assertThat(jdbc.sql("""
-                SELECT count(*) FROM account_link l JOIN app_user u ON u.id = l.user_id WHERE u.username = :name
+                SELECT count(*) FROM account_link l JOIN app_user u ON u.id = l.user_id
+                WHERE u.username = :name AND l.purpose = 'RESET_PASSWORD'
                 """).param("name", withoutEmail).query(Long.class).single()).isZero();
     }
 
@@ -126,7 +122,8 @@ class PasswordResetIntegrationTest {
         String token = mailbox.nextToken(email);
         assertThat(jdbc.sql("""
                 SELECT l.expires_at - l.created_at = interval '1 hour'
-                FROM account_link l JOIN app_user u ON u.id = l.user_id WHERE u.username = :name
+                FROM account_link l JOIN app_user u ON u.id = l.user_id
+                WHERE u.username = :name AND l.purpose = 'RESET_PASSWORD'
                 """).param("name", username).query(Boolean.class).single()).isTrue();
 
         jdbc.sql("""
@@ -223,8 +220,9 @@ class PasswordResetIntegrationTest {
 
     private ResultActions register(String name, String password) throws Exception {
         return send("/api/auth/register", """
-                {"username": "%s", "password": "%s", "displayName": "", "timezone": "UTC", "classCode": "BARD"}
-                """.formatted(name, password));
+                {"username": "%s", "password": "%s", "displayName": "", "timezone": "UTC", "classCode": "BARD",
+                 "email": "%s@unconfirmed.example"}
+                """.formatted(name, password, name));
     }
 
     private ResultActions send(String url, String json) throws Exception {

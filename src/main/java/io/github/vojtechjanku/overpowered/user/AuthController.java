@@ -5,9 +5,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,9 +35,14 @@ class AuthController {
         this.sessions = sessions;
     }
 
+    /** A new player gives an email, but can play before confirming it. */
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     MeController.MeResponse register(@Valid @RequestBody RegistrationRequest request) {
+        if (mail.available() && (request.email() == null || request.email().isEmpty())) {
+            throw new ErrorResponseException(HttpStatus.BAD_REQUEST,
+                    ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "An email is needed"), null);
+        }
         return MeController.MeResponse.of(registration.register(request));
     }
 

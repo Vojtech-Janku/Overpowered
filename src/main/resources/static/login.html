@@ -31,13 +31,17 @@
 
     applyCopy("login");
     const t = copy.login;
+    const form = document.getElementById("login");
+    const csrf = addCsrfField(form);
+    const email = await sendsEmail();
+    if (email) form.querySelector("[data-copy=username]").textContent = t.usernameOrEmail;
+    document.getElementById("forgot").hidden = !email;
+
     const params = new URLSearchParams(location.search);
-    if (params.has("error")) showMessage(t.wrongPassword, "error");
+    if (params.has("error")) showMessage(email ? t.wrongPasswordOrEmail : t.wrongPassword, "error");
     if (params.has("logout")) showMessage(t.loggedOut, "ok");
     if (params.has("registered")) showMessage(t.registered, "ok");
-
-    sendsEmail().then((yes) => { document.getElementById("forgot").hidden = !yes; });
-    await addCsrfField(document.getElementById("login"));
+    await csrf;
   </script>
 </body>
 </html>

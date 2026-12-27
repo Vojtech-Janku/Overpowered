@@ -22,8 +22,13 @@ public final class AppUserPrincipal implements UserDetails, CredentialsContainer
     private String passwordHash;
 
     AppUserPrincipal(AppUser user) {
+        this(user, user.getUsername());
+    }
+
+    /** {@code username} is what the login held; it may be older than the player's nickname. */
+    AppUserPrincipal(AppUser user, String username) {
         this.id = user.getId();
-        this.username = user.getUsername();
+        this.username = username;
         this.passwordHash = user.getPasswordHash();
     }
 

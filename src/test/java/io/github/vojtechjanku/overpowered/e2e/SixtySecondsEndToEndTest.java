@@ -24,13 +24,15 @@ import org.junit.jupiter.api.Test;
 class SixtySecondsEndToEndTest extends EndToEndTest {
 
     @Test
-    void newPlayerCompletesAHabitWithinSixtySecondsTypingOnlyUsernameAndPassword() {
+    void newPlayerCompletesAHabitWithinSixtySecondsTypingOnlyWhatTheyLogInWith() {
         Page page = newPlayerPage();
         long start = System.nanoTime();
 
         // 1. Register: the only fields typed in the whole test.
         page.navigate(url("/register.html"));
-        page.getByLabel("Username").fill(uniqueUsername("sixty"));
+        String nickname = uniqueUsername("sixty");
+        page.getByLabel("Nickname").fill(nickname);
+        page.getByLabel("Email").fill(nickname + "@example.com");
         page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("correct horse");
         page.getByLabel("Repeat password").fill("correct horse");
         page.getByRole(AriaRole.RADIO, new Page.GetByRoleOptions().setName("Fighter")).check();

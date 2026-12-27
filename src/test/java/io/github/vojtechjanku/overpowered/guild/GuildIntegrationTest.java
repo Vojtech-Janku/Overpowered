@@ -225,8 +225,8 @@ class GuildIntegrationTest {
         mvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"username": "%s", "password": "long enough", "displayName": "%s",
-                                 "timezone": "Europe/Prague", "classCode": "%s"}
+                                {"username": "%1$s", "password": "long enough", "email": "%1$s@example.com", "displayName": "%2$s",
+                                 "timezone": "Europe/Prague", "classCode": "%3$s"}
                                 """.formatted(username, displayName, classCode)))
                 .andExpect(status().isCreated());
 

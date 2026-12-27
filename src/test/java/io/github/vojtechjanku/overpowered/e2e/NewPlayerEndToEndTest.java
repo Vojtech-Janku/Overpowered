@@ -53,7 +53,8 @@ class NewPlayerEndToEndTest extends EndToEndTest {
     void twoDifferentPasswordsDoNotRegister() {
         Page page = newPlayerPage();
         page.navigate(url("/register.html"));
-        page.getByLabel("Username").fill(uniqueUsername("typo"));
+        page.getByLabel("Nickname").fill(uniqueUsername("typo"));
+        page.getByLabel("Email").fill("typo@example.com");
         page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("correct horse");
         Locator repeat = page.getByLabel("Repeat password");
         repeat.fill("correct hrose");
@@ -67,12 +68,12 @@ class NewPlayerEndToEndTest extends EndToEndTest {
         assertThat(repeat).hasJSProperty("validationMessage", "");
     }
 
-    /** No spaces in a username; the hint under the field says what is allowed. */
+    /** No spaces in a nickname; the hint under the field says what is allowed. */
     @Test
     void theUsernameHintSaysWhatIsAllowed() {
         Page page = newPlayerPage();
         page.navigate(url("/register.html"));
-        Locator username = page.getByLabel("Username");
+        Locator username = page.getByLabel("Nickname");
 
         String hint = "3 to 32 characters: letters, digits, dots, dashes and underscores. No spaces.";
         assertThat(username).hasAccessibleDescription(hint);

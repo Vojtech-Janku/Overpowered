@@ -208,7 +208,7 @@ class RaidIntegrationTest {
         mvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"username": "%s", "password": "long enough", "displayName": "Player",
+                                {"username": "%1$s", "password": "long enough", "email": "%1$s@example.com", "displayName": "Player",
                                  "timezone": "Europe/Prague", "classCode": "FIGHTER"}
                                 """.formatted(username)))
                 .andExpect(status().isCreated());

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overpowered · Account</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#070b14">
+  <script type="module" src="/js/pwa.js"></script>
+</head>
+<!-- The account: what the player logs in with, and the way out. Not a place of the game, so it is
+     behind the person in the top bar and borrows the Aura Farm's look. Each row says what is set
+     and opens into its form, one at a time. -->
+<body data-place="aura-farm">
+  <header class="topbar"></header>
+  <main class="place narrow">
+    <div class="place-head">
+      <h1 data-copy="title"></h1>
+    </div>
+    <p data-message hidden></p>
+    <section class="panel settings" id="settings" hidden>
+      <details class="setting" name="setting" id="nickname">
+        <summary><h2 data-copy="nickname"></h2><span class="value"></span></summary>
+        <form>
+          <div class="field">
+            <label><span data-copy="newNickname"></span>
+              <input name="nickname" autocomplete="username" required minlength="3" maxlength="32"
+                     pattern="[A-Za-z0-9_.\-]{3,32}" aria-describedby="nickname-hint"></label>
+            <small class="hint" id="nickname-hint" data-copy="nicknameHint"></small>
+          </div>
+          <button type="submit" data-copy="save"></button>
+        </form>
+      </details>
+      <details class="setting" name="setting" id="email" hidden>
+        <summary><h2 data-copy="email"></h2><span class="value"></span></summary>
+        <p class="hint" data-copy="emailNote"></p>
+        <div id="email-state"></div>
+        <form>
+          <label><span data-copy="newEmail"></span>
+            <input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+          <label><span data-copy="yourPassword"></span>
+            <input name="password" type="password" autocomplete="current-password" required></label>
+          <button type="submit" data-copy="emailSend"></button>
+        </form>
+      </details>
+      <details class="setting" name="setting" id="password">
+        <summary><h2 data-copy="password"></h2></summary>
+        <form>
+          <!-- Tells the browser's password manager whose password this is. -->
+          <input name="username" autocomplete="username" hidden>
+          <label><span data-copy="currentPassword"></span>
+            <input name="current" type="password" autocomplete="current-password" required></label>
+          <label><span data-copy="newPassword"></span>
+            <input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
+          <label><span data-copy="passwordRepeat"></span>
+            <input name="passwordRepeat" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
+          <button type="submit" data-copy="passwordChange"></button>
+        </form>
+      </details>
+    </section>
+    <!-- A POST: a GET logout could be triggered by any <img> on another site. -->
+    <form class="logout" id="logout" method="post" action="/logout">
+      <button type="submit" class="ghost" data-copy="logout"></button>
+    </form>
+  </main>
+  <script type="module">
+    import { api } from "/js/api.js";
+    import { addCsrfField, checkRepeated } from "/js/auth.js";
+    import { copy } from "/js/copy.js";
+    import { applyCopy, el, messageFor, mountNav, refreshHeader, showLoadFailure, toast } from "/js/ui.js";
+
+    applyCopy("account");
+    const t = copy.account;
+    const row = (id) => document.getElementById(id);
+    const formOf = (id) => row(id).querySelector("form");
+    const say = (id, value) => { row(id).querySelector(".value").textContent = value; };
+
+    /** Sends a row's form with {@code send(fields)}; {@code errors} maps a status to the page's words. */
+    function onSubmit(id, errors, send) {
+      formOf(id).addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const button = form.querySelector("button");
+        button.disabled = true;
+        try {
+          await send(Object.fromEntries(new FormData(form)), form);
+        } catch (error) {
+          toast(messageFor(error, errors), "error");
+        } finally {
+          button.disabled = false;
+        }
+      });
+    }
+
+    // ---- Nickname ----
+
+    const { nickname } = formOf("nickname").elements;
+    nickname.addEventListener("input", () =>
+      nickname.setCustomValidity(nickname.validity.patternMismatch ? t.nicknameHint : ""));
+
+    function renderNickname(me) {
+      say("nickname", me.displayName);
+      nickname.value = me.displayName;
+      formOf("password").elements.username.value = me.username;
+    }
+
+    onSubmit("nickname", t.nicknameErrors, async (fields) => {
+      renderNickname(await api.patch("/api/me/nickname", fields));
+      row("nickname").open = false;
+      toast(t.nicknameChanged);
+    });
+
+    // ---- Email: only where the server can send one ----
+
+    function renderEmail({ available, email, pending }) {
+      row("email").hidden = !available;
+      say("email", email ?? (pending ? t.emailWaiting : t.emailNone));
+      document.getElementById("email-state").replaceChildren(...[
+        pending && el("p", {}, t.emailPending(pending)),
+        (email || pending) && el("button", { type: "button", className: "link", onclick: removeEmail }, t.emailRemove),
+      ].filter(Boolean));
+    }
+
+    onSubmit("email", t.emailErrors, async (fields, form) => {
+      renderEmail(await api.put("/api/me/email", fields));
+      form.reset();
+      await refreshHeader();
+    });
+
+    async function removeEmail(event) {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        await api.delete("/api/me/email");
+        renderEmail(await api.get("/api/me/email"));
+        await refreshHeader();
+      } catch (error) {
+        toast(messageFor(error), "error");
+        button.disabled = false;
+      }
+    }
+
+    // ---- Password ----
+
+    const passwords = formOf("password").elements;
+    checkRepeated(passwords.password, passwords.passwordRepeat, t.passwordMismatch);
+
+    onSubmit("password", t.passwordErrors, async ({ current, password }) => {
+      await api.put("/api/me/password", { current, password });
+      for (const name of ["current", "password", "passwordRepeat"]) passwords[name].value = "";
+      row("password").open = false;
+      toast(t.passwordChanged);
+    });
+
+    // Before anything else, and whatever happens to the rest: the way out always works.
+    const logout = addCsrfField(document.getElementById("logout"));
+    try {
+      const [me, email] = await Promise.all(
+        [api.get("/api/me"), api.get("/api/me/email"), mountNav("account")]);
+      renderNickname(me);
+      renderEmail(email);
+      document.getElementById("settings").hidden = false;
+      await logout;
+    } catch (error) {
+      showLoadFailure(error);
+    }
+  </script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 package io.github.vojtechjanku.overpowered.user;
 
 import java.util.Locale;
+import java.util.Optional;
 
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -20,10 +21,18 @@ class AppUserDetailsService implements UserDetailsService {
         this.users = users;
     }
 
+    /** {@code login} is a username or a confirmed email. */
     @Override
-    public UserDetails loadUserByUsername(String username) {
-        return users.findByUsername(username.toLowerCase(Locale.ROOT))
+    public UserDetails loadUserByUsername(String login) {
+        return find(users, login)
                 .map(AppUserPrincipal::new)
                 .orElseThrow(() -> new UsernameNotFoundException("No such user"));
+    }
+
+    /** The player with this username or confirmed email. A username can't hold an @. */
+    static Optional<AppUser> find(AppUserRepository users, String login) {
+        return login.contains("@")
+                ? users.findByEmailIgnoreCase(login)
+                : users.findByUsername(login.toLowerCase(Locale.ROOT));
     }
 }

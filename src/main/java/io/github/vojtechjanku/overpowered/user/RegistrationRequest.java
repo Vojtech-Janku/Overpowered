@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 /** Body of POST /api/auth/register. Bean Validation rejects bad input with a 400 before the service runs. */
 public record RegistrationRequest(
         @NotBlank
-        @Pattern(regexp = "[A-Za-z0-9_.-]{3,32}", message = "3 to 32 letters, digits, '.', '_' or '-'")
+        @Pattern(regexp = USERNAME, message = USERNAME_RULE)
         String username,
 
         @NewPassword
@@ -22,9 +22,13 @@ public record RegistrationRequest(
 
         @NotBlank
         String classCode,
-        /** Optional: for a forgotten password. The form sends the empty field too. */
+
+        /** To log in with and for a forgotten password. Empty only where the server can't send email. */
         @Size(max = 254) @Pattern(regexp = "|" + EMAIL, message = "an email address")
         String email) {
+
+    static final String USERNAME = "[A-Za-z0-9_.-]{3,32}";
+    static final String USERNAME_RULE = "3 to 32 letters, digits, '.', '_' or '-'";
 
     /**
      * One address and nothing more: no spaces, no second address after a comma. The lengths keep

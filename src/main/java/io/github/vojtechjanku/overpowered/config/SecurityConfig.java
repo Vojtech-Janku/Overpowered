@@ -1,8 +1,5 @@
 package io.github.vojtechjanku.overpowered.config;
 
-import java.time.Duration;
-
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -14,6 +11,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
@@ -31,17 +29,9 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
 
-    private static final Duration STAY_LOGGED_IN = Duration.ofDays(30);
-
-    /** Signs the remember-me cookie; anyone who knows it could forge one, so production sets its own. */
-    private final String rememberMeKey;
-
-    SecurityConfig(@Value("${overpowered.remember-me-key}") String rememberMeKey) {
-        this.rememberMeKey = rememberMeKey;
-    }
-
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRegistry sessions) {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRegistry sessions,
+                                            RememberMeServices rememberMe) {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login.html", "/register.html", "/css/**", "/js/**", "/img/**").permitAll()
@@ -65,11 +55,8 @@ public class SecurityConfig {
                         .defaultSuccessUrl("/", true)
                         .failureUrl("/login.html?error")
                         .permitAll())
-                // Logout clears this cookie as well as the session.
-                .rememberMe(remember -> remember
-                        .key(rememberMeKey)
-                        .alwaysRemember(true)
-                        .tokenValiditySeconds((int) STAY_LOGGED_IN.toSeconds()))
+                // PlayerRememberMe. Logout clears this cookie as well as the session.
+                .rememberMe(remember -> remember.rememberMeServices(rememberMe))
                 // No limit on devices. The registry knows them all, so a new password can log them out.
                 // Such a device is sent to the same address once more, now as nobody: an open page
                 // still loads, and anything else ends as it does without a login.
