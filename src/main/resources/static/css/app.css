@@ -11,7 +11,9 @@
   --muted: #aaa49a;
   --line: rgba(255, 255, 255, 0.13);
   --line-strong: rgba(255, 255, 255, 0.24);
-  --panel: rgba(11, 11, 17, 0.68);
+  /* Dark enough to read on over the art by itself: no blur behind it, which cost a drawing
+     surface per panel on every frame and left the stats blank on a busy browser. */
+  --panel: rgba(11, 11, 17, 0.84);
   --panel-solid: rgba(9, 9, 14, 0.9);
   --field: rgba(0, 0, 0, 0.38);
   --accent: #e9a948;
@@ -181,8 +183,6 @@ body.auth { display: grid; place-items: center; padding: 16px; }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 .window h1 {
   margin: 0 0 20px;
@@ -243,10 +243,8 @@ button.pick:hover { border-color: var(--accent); }
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(6, 7, 11, 0.74);
+  background: rgba(6, 7, 11, 0.97);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 .topbar-inner {
   max-width: 1120px;
@@ -371,8 +369,6 @@ button.pick:hover { border-color: var(--accent); }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .panel > h2, .panel summary h2, .panel-title {
   margin: 0 0 12px;
@@ -987,12 +983,10 @@ button.task:hover .check { border-color: var(--accent); }
     align-items: center;
     gap: 12px;
     padding: 6px 14px 6px 6px;
-    background: rgba(10, 9, 14, 0.88);
+    background: rgba(10, 9, 14, 0.98);
     border: 1px solid var(--line);
     border-radius: 14px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
   }
   /* The bar is 78px tall: the page ends above it, the toast shows above it, and a field or button
      scrolled into view (by Tab, say) stops above it. */
