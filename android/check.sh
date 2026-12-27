@@ -6,7 +6,7 @@ set -euo pipefail
 adb install "$1"
 # No welcome screens in Chrome. And the key of a check is not the one the site names, so Chrome takes the app's
 # word for it.
-adb shell 'echo "chrome --disable-fre --no-first-run --disable-digital-asset-link-verification-for-url=https://overpowered.you" > /data/local/tmp/chrome-command-line'
+adb shell 'echo "chrome --disable-fre --no-first-run '"$([ -n "$UNCONFIRMED" ] || echo --disable-digital-asset-link-verification-for-url=https://overpowered.you)"'" > /data/local/tmp/chrome-command-line'
 adb shell am set-debug-app --persistent com.android.chrome
 adb shell am start -n you.overpowered.app/com.google.androidbrowserhelper.trusted.LauncherActivity
 
