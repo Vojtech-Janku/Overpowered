@@ -13,10 +13,17 @@ adb shell am start -n you.overpowered.app/com.google.androidbrowserhelper.truste
 for _ in $(seq 30); do
     sleep 2
     adb exec-out uiautomator dump /dev/tty > screen.xml || true
-    if grep -q 'Username' screen.xml; then break; fi
+    if grep -qi 'username' screen.xml; then break; fi
 done
 adb exec-out screencap -p > screen.png
 
-grep -q 'Username' screen.xml || { echo "The login page did not open." >&2; exit 1; }
-if grep -q 'url_bar' screen.xml; then echo "The browser shows its address bar." >&2; exit 1; fi
+fail() {
+    echo "$1 On the screen:" >&2
+    grep -oE '(text|content-desc|resource-id|package)="[^"]+"' screen.xml | sort | uniq -c >&2 || true
+    adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumed' >&2 || true
+    adb logcat -d | grep -E 'TWA|TrustedWeb|CustomTab|LauncherActivity|chromium|AndroidRuntime' | tail -n 40 >&2 || true
+    exit 1
+}
+grep -qi 'username' screen.xml || fail "The login page did not open."
+if grep -q 'url_bar' screen.xml; then fail "The browser shows its address bar."; fi
 echo "The app opened the site, without an address bar."
