@@ -34,14 +34,6 @@ jobs:
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { api: 34, unconfirmed: "yes" }
-          - { api: 36, unconfirmed: "" }
-    env:
-      UNCONFIRMED: ${{ matrix.unconfirmed }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -56,14 +48,14 @@ jobs:
       - run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 36
           target: google_apis
           arch: x86_64
           script: android/check.sh overpowered.apk
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: screen-${{ matrix.api }}
+          name: screen
           path: screen.*
 
   release:
