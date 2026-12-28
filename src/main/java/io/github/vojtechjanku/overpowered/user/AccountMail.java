@@ -54,27 +54,36 @@ class AccountMail {
         // The token comes after a #, which a browser never sends to a server, so it is in no log.
         switch (link.purpose()) {
             case CONFIRM_EMAIL -> {
-                mail.setSubject("Overpowered: confirm your email");
+                mail.setSubject("Confirm your email address for Overpowered");
                 mail.setText("""
-                        The player %s wants to use this address on Overpowered, to log in with it and \
-                        to set a new password if they ever forget it.
+                        Hello %s,
 
-                        Confirm it here, within a day:
+                        Please confirm that this email address belongs to your Overpowered account:
+
                         %s/confirm-email.html#%s
 
-                        If that isn't you, ignore this email.
-                        """.formatted(link.username(), siteUrl, link.token()));
+                        The link works once and expires in 24 hours. After that step, you can use \
+                        this address to log in and to reset your password.
+
+                        If you didn't request this, you can ignore this email. The address won't be \
+                        added to any account unless you confirm it.
+                        %s""".formatted(link.username(), siteUrl, link.token(), signature()));
             }
             case RESET_PASSWORD -> {
-                mail.setSubject("Overpowered: set a new password");
+                mail.setSubject("Reset your Overpowered password");
                 mail.setText("""
-                        Someone asked for a new password for the player %s on Overpowered.
+                        Hello %s,
 
-                        Set it here, within an hour:
+                        We received a request to reset the password for your Overpowered account. To \
+                        choose a new password, open this link:
+
                         %s/reset.html#%s
 
-                        If it wasn't you, ignore this email. Your password stays as it is.
-                        """.formatted(link.username(), siteUrl, link.token()));
+                        The link works once and expires in 1 hour.
+
+                        If you didn't request this, you can ignore this email. Your password will \
+                        stay the same.
+                        %s""".formatted(link.username(), siteUrl, link.token(), signature()));
             }
         }
         try {
@@ -83,5 +92,16 @@ class AccountMail {
             // Without the link: whoever reads the log could use it.
             log.error("Could not send a {} email: {}", link.purpose(), e.getMessage());
         }
+    }
+
+    /** The end of every email. */
+    private String signature() {
+        return """
+
+                Overpowered
+                %s
+
+                This is an automated message. Replies to this address are not read.
+                """.formatted(siteUrl);
     }
 }

@@ -71,7 +71,12 @@ class PlayerEmailIntegrationTest {
         assertThat(saved()).isNull();
 
         SimpleMailMessage mail = mailbox.next(address);
-        assertThat(mail.getText()).contains("http://localhost:8080/confirm-email.html#");
+        assertThat(mail.getSubject()).isEqualTo("Confirm your email address for Overpowered");
+        String name = jdbc.sql("SELECT username FROM app_user WHERE id = :id").param("id", player.id()).query(String.class).single();
+        assertThat(mail.getText()).startsWith("Hello " + name + ",\n")
+                .contains("\nhttp://localhost:8080/confirm-email.html#")
+                .contains("Overpowered\nhttp://localhost:8080\n")
+                .doesNotContain("%");
         confirm(TestMailbox.tokenIn(mail)).andExpect(status().isNoContent());
 
         email().andExpect(jsonPath("$.email").value(address)).andExpect(jsonPath("$.pending").isEmpty());

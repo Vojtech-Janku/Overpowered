@@ -70,7 +70,11 @@ class PasswordResetIntegrationTest {
 
         SimpleMailMessage mail = mailbox.next(email);
         assertThat(mail.getFrom()).contains("noreply@");
-        assertThat(mail.getText()).contains(username).contains("http://localhost:8080/reset.html#");
+        assertThat(mail.getSubject()).isEqualTo("Reset your Overpowered password");
+        assertThat(mail.getText()).startsWith("Hello " + username + ",\n")
+                .contains("\nhttp://localhost:8080/reset.html#")
+                .contains("Overpowered\nhttp://localhost:8080\n")
+                .doesNotContain("%");
         // The page logs the player in with it: whoever forgot the password may not know the name either.
         reset(TestMailbox.tokenIn(mail), NEW).andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value(username));
