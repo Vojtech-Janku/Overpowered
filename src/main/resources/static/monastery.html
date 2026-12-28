@@ -37,6 +37,7 @@
     import {
       applyCopy, el, formatDay, messageFor, mountNav, refreshHeader, rewardText, showLoadFailure, toast,
     } from "/js/ui.js";
+    import { pauseScreenTime } from "/js/screen-time.js";
 
     const t = copy.monastery;
     applyCopy("monastery");
@@ -134,10 +135,12 @@
       navigator.wakeLock?.request("screen").then((lock) => { wakeLock = lock; }).catch(() => {});
       function stop() {
         clearInterval(timer);
+        pauseScreenTime(false);
         wakeLock?.release().catch(() => {});
         stopRunning = null;
       }
       tick(0);
+      pauseScreenTime(true);
       stopRunning = stop;
       return stop;
     }

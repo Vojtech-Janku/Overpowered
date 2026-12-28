@@ -74,6 +74,9 @@ The Android app opens the live site in a window of its own: [android/README.md](
   exercise in the Monastery: the Fighter's Devastating Blow and the Sorcerer's Astral Bolt hit
   harder as their stat levels up, and the Bard's Inspiring Shout makes every guildmate's hit land
   harder for a day.
+- **Back to the real world.** After every 20 active minutes in a day the page blurs and asks
+  whether the player shouldn't be out there instead. The browser keeps the count; the server
+  never learns it.
 
 ## The engineering
 

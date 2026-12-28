@@ -2,6 +2,7 @@
 
 import { api, ApiError } from "/js/api.js";
 import { copy } from "/js/copy.js";
+import { countScreenTimeOf, trackScreenTime } from "/js/screen-time.js";
 
 /**
  * Builds an element: el("li", { className: "habit" }, "Run 1 km", childElement).
@@ -57,7 +58,28 @@ export async function mountNav(current) {
   renderAccount(null);
   const status = await api.get("/api/me/status");
   updateHeader(status);
+  trackScreenTime({ refresh: refreshHeader, remind: remindOfScreenTime });
   return status;
+}
+
+/** The page blurs, with a line to go and do something. Resolves once the player closes it. */
+function remindOfScreenTime(minutes) {
+  const t = copy.screenTime;
+  return new Promise((closed) => {
+    const box = el("dialog", {
+      className: "screen-time",
+      ariaLabel: t.title,
+      onclose: () => {
+        box.remove();
+        closed();
+      },
+    },
+      // The text takes the focus, not the button: a key pressed a moment too late must not close it.
+      el("p", { tabIndex: -1, autofocus: true }, t.text(minutes)),
+      el("button", { type: "button", onclick: () => box.close() }, t.close));
+    document.body.append(box);
+    box.showModal();
+  });
 }
 
 function renderPlaces(status) {
@@ -97,6 +119,7 @@ function renderAccount(status) {
 export function updateHeader(status) {
   document.querySelector("[data-aura]").textContent = status.aura;
   document.querySelector("[data-gold]").textContent = status.gold;
+  countScreenTimeOf(status);
   renderPlaces(status);
   renderAccount(status);
   showLoot(status.loot);
