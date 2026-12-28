@@ -267,6 +267,28 @@ class DailyResetIntegrationTest {
     }
 
     @Test
+    void aDayThatEndsAtTenInTheEveningIsClosedThen() throws Exception {
+        var player = newPlayerWithBothHabits("Europe/Prague");
+        endDayAt(player, -2, "Europe/Prague").andExpect(status().isOk()).andExpect(jsonPath("$.dayEndsAt").value(-2));
+        clock.set(at(24, 12, 0));
+        job.resetUsers();
+        for (long instanceId : todaysInstanceIds(player)) {
+            tap(player, instanceId).andExpect(status().isOk());
+        }
+
+        long userId = userIdOf(player);
+        clock.set(at(24, 21, 45));
+        job.resetUsers();
+        assertThat(auraEvents(userId, "PERFECT_DAY")).isEmpty();
+
+        clock.set(at(24, 22, 0));
+        job.resetUsers();
+        assertThat(auraEvents(userId, "PERFECT_DAY")).containsExactly(10);
+        assertThat(count(userId, NOV_24.plusDays(1), "OPEN")).isEqualTo(2);
+        completeMission(player).andExpect(jsonPath("$.mission.day").value("2026-11-25"));
+    }
+
+    @Test
     void aLaterEndDoesNotSaveADayThatIsOver() throws Exception {
         var player = newPlayerWithBothHabits("Europe/Prague");
         hasAura(player, 50);
@@ -274,7 +296,7 @@ class DailyResetIntegrationTest {
 
         // Half an hour after midnight, before the job has closed the day.
         clock.set(LATE);
-        endDayAt(player, 6, "Europe/Prague").andExpect(status().isOk());
+        endDayAt(player, 4, "Europe/Prague").andExpect(status().isOk());
         tap(player, yesterdays).andExpect(status().isConflict());
         endDayAt(player, 0, "America/New_York").andExpect(status().isOk());
         tap(player, yesterdays).andExpect(status().isConflict());
@@ -286,7 +308,7 @@ class DailyResetIntegrationTest {
     @Test
     void onlyFullHoursOfTheNightAndRealTimeZones() throws Exception {
         var player = newPlayer("Europe/Prague");
-        for (int hour : new int[] {-1, 7}) {
+        for (int hour : new int[] {-3, 5}) {
             endDayAt(player, hour, "Europe/Prague").andExpect(status().isBadRequest());
         }
         endDayAt(player, 3, "+02:00").andExpect(status().isBadRequest());

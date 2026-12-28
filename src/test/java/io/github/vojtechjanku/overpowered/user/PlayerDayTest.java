@@ -42,15 +42,41 @@ class PlayerDayTest {
         assertThat(today("2026-12-13T02:59", PRAGUE)).isEqualTo("2026-12-12");
     }
 
+    /** For who goes to bed early: from ten in the evening it is already tomorrow. */
+    @Test
+    void anEndBeforeMidnightStartsTheNextDayTheSameEvening() {
+        player.changeDay(PRAGUE, -2, at("2026-12-10T20:00", PRAGUE));
+
+        // The day it was chosen still lasts until midnight, and the next one is the first shorter one.
+        assertThat(today("2026-12-10T23:59", PRAGUE)).isEqualTo("2026-12-10");
+        assertThat(today("2026-12-11T00:00", PRAGUE)).isEqualTo("2026-12-11");
+        assertThat(today("2026-12-11T21:59", PRAGUE)).isEqualTo("2026-12-11");
+        assertThat(today("2026-12-11T22:00", PRAGUE)).isEqualTo("2026-12-12");
+        assertThat(today("2026-12-12T21:59", PRAGUE)).isEqualTo("2026-12-12");
+    }
+
+    @Test
+    void fromAnEndBeforeMidnightToOneAfterItNoDayComesTwice() {
+        player.changeDay(PRAGUE, -2, at("2026-12-05T12:00", PRAGUE));
+        // Eleven in the evening of the 10th is already the 11th, which ends as it was going to.
+        player.changeDay(PRAGUE, 4, at("2026-12-10T23:00", PRAGUE));
+
+        assertThat(today("2026-12-10T23:01", PRAGUE)).isEqualTo("2026-12-11");
+        assertThat(today("2026-12-11T21:59", PRAGUE)).isEqualTo("2026-12-11");
+        assertThat(today("2026-12-11T22:00", PRAGUE)).isEqualTo("2026-12-12");
+        assertThat(today("2026-12-13T03:59", PRAGUE)).isEqualTo("2026-12-12");
+        assertThat(today("2026-12-13T04:00", PRAGUE)).isEqualTo("2026-12-13");
+    }
+
     @Test
     void aLaterEndDoesNotBringYesterdayBack() {
         // Half an hour late: by the new end it would still be the 10th.
-        player.changeDay(PRAGUE, 6, at("2026-12-11T00:30", PRAGUE));
+        player.changeDay(PRAGUE, 4, at("2026-12-11T00:30", PRAGUE));
 
         assertThat(today("2026-12-11T00:31", PRAGUE)).isEqualTo("2026-12-11");
         assertThat(today("2026-12-12T00:00", PRAGUE)).isEqualTo("2026-12-12");
-        assertThat(today("2026-12-13T05:59", PRAGUE)).isEqualTo("2026-12-12");
-        assertThat(today("2026-12-13T06:00", PRAGUE)).isEqualTo("2026-12-13");
+        assertThat(today("2026-12-13T03:59", PRAGUE)).isEqualTo("2026-12-12");
+        assertThat(today("2026-12-13T04:00", PRAGUE)).isEqualTo("2026-12-13");
     }
 
     @Test
@@ -65,7 +91,7 @@ class PlayerDayTest {
 
     @Test
     void changingOnesMindTheSameDayMovesNothing() {
-        player.changeDay(PRAGUE, 6, at("2026-12-10T20:00", PRAGUE));
+        player.changeDay(PRAGUE, 4, at("2026-12-10T20:00", PRAGUE));
         player.changeDay(PRAGUE, 2, at("2026-12-10T21:00", PRAGUE));
         player.changeDay(PRAGUE, 0, at("2026-12-10T22:00", PRAGUE));
 
@@ -101,7 +127,7 @@ class PlayerDayTest {
         LocalDate last = player.today(clock(now));
         for (int i = 0; i < 400; i++) {
             if (i % 5 == 0) {
-                player.changeDay(zones[i / 5 % zones.length], i % 7, clock(now));
+                player.changeDay(zones[i / 5 % zones.length], i % 7 - 2, clock(now));
                 assertThat(player.today(clock(now))).as("a change keeps today").isEqualTo(last);
             }
             now = now.plusSeconds(3 * 60 * 60);
