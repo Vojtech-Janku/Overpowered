@@ -54,7 +54,7 @@ class ScreenshotsTest extends EndToEndTest {
             assertThat(openHabits(page).first()).isVisible();
             assertThat(page.locator(".boss-name")).not().isEmpty();
             // Taller than the others, down to the boss and the class skill.
-            page.setViewportSize(1280, 1284);
+            page.setViewportSize(1280, 1136);
             save(page, "dungeon");
             page.setViewportSize(1280, 800);
             savePhone(desktop);

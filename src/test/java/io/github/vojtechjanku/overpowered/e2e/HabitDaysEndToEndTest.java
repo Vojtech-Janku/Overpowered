@@ -22,7 +22,7 @@ class HabitDaysEndToEndTest extends EndToEndTest {
     void aHabitDueOnOtherDaysWaitsForThem() {
         Page page = register(uniqueUsername("days"), "Bard");
         page.locator("#all-habits > summary").click();
-        Locator newHabit = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));
+        Locator newHabit = openForm(page, "New habit");
         // The browser's timezone is Prague (EndToEndTest), so this is the player's today.
         DayOfWeek today = LocalDate.now(ZoneId.of("Europe/Prague")).getDayOfWeek();
         String notToday = today == DayOfWeek.SATURDAY || today == DayOfWeek.SUNDAY ? "Weekdays" : "Weekend";

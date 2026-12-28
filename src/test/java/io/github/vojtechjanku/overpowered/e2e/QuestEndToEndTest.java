@@ -23,7 +23,7 @@ class QuestEndToEndTest extends EndToEndTest {
     @Test
     void aQuestIsCreatedInOneLineAndPaysItsStats() {
         Page page = register(uniqueUsername("quest"), "Fighter");
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        Locator form = openForm(page, "New quest");
 
         // The class's main stat is already ticked; a second stat and a difficulty are one tap each.
         assertThat(form.getByRole(AriaRole.CHECKBOX, new Locator.GetByRoleOptions().setName("STR"))).isChecked();
@@ -55,7 +55,7 @@ class QuestEndToEndTest extends EndToEndTest {
     @Test
     void theFormsSitUnderTheQuests() {
         Page page = register(uniqueUsername("order"), "Fighter");
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        Locator form = openForm(page, "New quest");
         form.getByLabel("New quest").fill("Tune the cello");
         form.getByLabel("New quest").press("Enter");
         assertThat(page.locator("#quests .row")).hasCount(1);
@@ -74,11 +74,12 @@ class QuestEndToEndTest extends EndToEndTest {
     @Test
     void addSitsBesideTheTitle() {
         Page page = register(uniqueUsername("oneline"), "Fighter");
-        page.locator("#all-habits > summary").click();
+        openForm(page, "New quest");
+        openForm(page, "New habit");
         for (int width : new int[] {1280, 420, 360}) {
             page.setViewportSize(width, 900);
             for (String kind : List.of("quest", "habit")) {
-                Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New " + kind));
+                Locator form = openForm(page, "New " + kind);
                 BoundingBox title = form.getByLabel("New " + kind).boundingBox();
                 BoundingBox add = form.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Add " + kind))
                         .boundingBox();
@@ -93,7 +94,7 @@ class QuestEndToEndTest extends EndToEndTest {
     @Test
     void theStatsAreExplainedBehindAQuestionMark() {
         Page page = register(uniqueUsername("stat"), "Fighter");
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        Locator form = openForm(page, "New quest");
         form.getByLabel("New quest").fill("Lift the couch");
         form.getByLabel("New quest").press("Enter");
         Locator chip = page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText("Lift the couch"))
@@ -127,7 +128,7 @@ class QuestEndToEndTest extends EndToEndTest {
     void tappingOutsideTheStatsBoxOnlyClosesIt() {
         Page page = register(uniqueUsername("tap"), "Fighter");
         Locator box = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("What the stats mean"));
-        page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"))
+        openForm(page, "New quest")
                 .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean")).click();
         assertThat(box).isVisible();
 
@@ -150,14 +151,13 @@ class QuestEndToEndTest extends EndToEndTest {
         Page page = register(uniqueUsername("phone"), "Fighter");
         page.setViewportSize(375, 800);
         Locator box = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("What the stats mean"));
-        page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"))
+        openForm(page, "New quest")
                 .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean")).click();
         assertThat(box).isVisible();
         page.keyboard().press("Escape");
         assertThat(box).isHidden();
 
-        page.locator("#all-habits > summary").click();
-        page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"))
+        openForm(page, "New habit")
                 .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("What the stats mean")).click();
         assertThat(box).isVisible();
         assertThat(page.locator(".help-box")).hasCount(1);
@@ -177,7 +177,7 @@ class QuestEndToEndTest extends EndToEndTest {
     @Test
     void aCompletionWhoseAnswerWasLostCountsOnce() {
         Page page = register(uniqueUsername("retry"), "Fighter");
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        Locator form = openForm(page, "New quest");
         form.getByLabel("New quest").fill("Book the dentist");
         form.getByLabel("New quest").press("Enter");
         Locator done = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Complete Book the dentist"));

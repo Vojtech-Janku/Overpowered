@@ -101,7 +101,7 @@ class ScreenTimeEndToEndTest extends EndToEndTest {
         Page page = register(uniqueUsername("writer"), "Sorcerer");
         page.clock().install();
         page.reload();
-        Locator title = page.locator("#quest-form").getByRole(AriaRole.TEXTBOX).first();
+        Locator title = openForm(page, "New quest").getByRole(AriaRole.TEXTBOX).first();
         title.fill("Call the den");
         activeMinutes(page, 18);
 

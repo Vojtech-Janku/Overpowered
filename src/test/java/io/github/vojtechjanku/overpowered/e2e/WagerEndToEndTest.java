@@ -165,7 +165,7 @@ class WagerEndToEndTest extends EndToEndTest {
     }
 
     private static void newQuest(Page page, String title) {
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        Locator form = openForm(page, "New quest");
         form.getByLabel("New quest").fill(title);
         form.getByLabel("New quest").press("Enter");
         assertThat(quest(page, title)).isVisible();

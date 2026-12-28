@@ -13,8 +13,8 @@ together.
 with a plain-JavaScript frontend. Almost 500 automated tests run on every push.
 
 <p>
-  <img src="docs/screenshots/dungeon.png" width="67%" alt="The Dungeon: today's mission, habits, quests and the guild's boss of the week with the class skill under it">
-  <img src="docs/screenshots/phone.png" width="31%" alt="The Dungeon on a phone, with the boss always in view at the bottom">
+  <img src="docs/screenshots/dungeon.png" width="69.5%" alt="The Dungeon: today's mission, habits, quests and the guild's boss of the week with the class skill under it">
+  <img src="docs/screenshots/phone.png" width="28.5%" alt="The Dungeon on a phone, with the boss always in view at the bottom">
   <img src="docs/screenshots/aura-farm.png" width="49%" alt="The Aura Farm: the avatar with its aura, its gear and the stats">
   <img src="docs/screenshots/guild.png" width="49%" alt="The guild on the Aura Farm: everyone's avatars, the wagers and the flexes">
   <img src="docs/screenshots/agora.png" width="49%" alt="The Agora: the market, gear for the avatar, bought with gold">

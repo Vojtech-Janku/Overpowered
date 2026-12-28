@@ -277,6 +277,10 @@ export const copy = {
     questDoneLabel: (title) => `Complete ${title}`,
     drop: "Drop",
     dropLabel: (title) => `Drop ${title}`,
+    // The buttons that open the forms, each with a + before it.
+    habitButton: "Habit",
+    questButton: "Quest",
+    questlineButton: "Questline",
     newQuest: "New quest",
     addQuest: "Add quest",
     questErrors: {
@@ -291,8 +295,8 @@ export const copy = {
     wake: "Wake",
     wakeLabel: (title) => `Wake ${title}`,
     wokeUp: (title) => `"${title}" is back on your quests.`,
-    newQuestline: "Start a questline",
-    questlineCaption: "New questline",
+    newQuestline: "New questline",
+    startQuestline: "Start a questline",
     addQuestline: "Add questline",
     emptyQuestline: "Nothing in it yet. Drag a quest or a habit here.",
     // A habit in a questline lasts as long as the questline does.
@@ -366,6 +370,7 @@ export const copy = {
     activeLabel: (title) => `${title} is on`,
     newHabit: "New habit",
     addHabit: "Add habit",
+    habitAddedForLater: "Added. It will show here on its days.",
     add: "Add",
     edit: "Edit",
     editLabel: (title) => `Edit ${title}`,
