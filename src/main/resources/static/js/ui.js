@@ -65,6 +65,7 @@ export async function mountNav(current) {
 /** The page blurs, with a line to go and do something. Resolves once the player closes it. */
 function remindOfScreenTime(minutes) {
   const t = copy.screenTime;
+  const [spent, question] = t.text(minutes);
   return new Promise((closed) => {
     const box = el("dialog", {
       className: "screen-time",
@@ -75,7 +76,7 @@ function remindOfScreenTime(minutes) {
       },
     },
       // The text takes the focus, not the button: a key pressed a moment too late must not close it.
-      el("p", { tabIndex: -1, autofocus: true }, t.text(minutes)),
+      el("p", { tabIndex: -1, autofocus: true }, el("span", {}, spent), " ", el("span", {}, question)),
       el("button", { type: "button", onclick: () => box.close() }, t.close));
     document.body.append(box);
     box.showModal();

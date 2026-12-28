@@ -996,7 +996,7 @@ button.task:hover .check { border-color: var(--accent); }
 :root:has(> body > .screen-time),
 body:has(> .screen-time) dialog:not(.screen-time) { filter: blur(14px); }
 .screen-time {
-  max-width: min(600px, calc(100vw - 48px));
+  max-width: calc(100vw - 48px);
   margin: auto;
   padding: 0;
   overflow: visible;
@@ -1009,12 +1009,18 @@ body:has(> .screen-time) dialog:not(.screen-time) { filter: blur(14px); }
 .screen-time p {
   margin: 0 0 28px;
   font-family: var(--serif);
-  font-size: clamp(1.35rem, 5vw, 2rem);
+  /* On a phone each sentence fills two even lines; with more room each fits on one. */
+  font-size: min(1.6rem, calc((100vw - 48px) / 14.5));
   line-height: 1.4;
-  text-wrap: balance;
   text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9);
 }
 .screen-time p:focus { outline: none; }
+.screen-time span { display: block; text-wrap: balance; }
+.screen-time span + span { margin-top: 0.35em; }
+@media (min-width: 600px) {
+  .screen-time p { font-size: min(2rem, calc((100vw - 48px) / 25)); }
+  .screen-time span + span { margin-top: 0; }
+}
 body:has(> .screen-time) { overflow: hidden; }
 body:has(> .screen-time) *,
 body:has(> .screen-time) *::before,

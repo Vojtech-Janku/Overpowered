@@ -32,7 +32,11 @@ export const copy = {
   // Over the blurred page, after every 20 minutes of a day spent on the site. The title is only read out.
   screenTime: {
     title: "Time on this site",
-    text: (minutes) => `You have spent ${minutes} minutes on this site today. Shouldn't you be aura farming in the real world?`,
+    // Two sentences, each on a line of its own.
+    text: (minutes) => [
+      `You have spent ${minutes} minutes on this site today.`,
+      "Shouldn't you be aura farming in the real world?",
+    ],
     close: "Close",
   },
   common: {

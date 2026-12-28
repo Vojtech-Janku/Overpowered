@@ -18,6 +18,22 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 class ScreenTimeEndToEndTest extends EndToEndTest {
 
+    /** The reminder's text as the browser breaks it into lines. */
+    private static final String LINES = """
+            (box) => {
+              const lines = new Map();
+              for (const { firstChild: text } of box.querySelectorAll("p span")) {
+                for (const word of text.data.matchAll(/\\S+/g)) {
+                  const range = document.createRange();
+                  range.setStart(text, word.index);
+                  range.setEnd(text, word.index + word[0].length);
+                  const top = Math.round(range.getBoundingClientRect().top);
+                  lines.set(top, [...(lines.get(top) ?? []), word[0]]);
+                }
+              }
+              return [...lines.values()].map((words) => words.join(" ")).join("\\n");
+            }""";
+
     @Autowired
     JdbcClient jdbc;
 
@@ -42,6 +58,15 @@ class ScreenTimeEndToEndTest extends EndToEndTest {
                 + "Shouldn't you be aura farming in the real world?");
         assertThat(reminder(page)).isVisible();
         assertThat(page.locator("html")).hasCSS("filter", Pattern.compile("blur"));
+        // Each sentence starts on a line of its own, and no line is left with a single word.
+        for (int width : new int[] {1280, 768, 390, 320}) {
+            page.setViewportSize(width, 800);
+            org.assertj.core.api.Assertions.assertThat((String) reminder(page).evaluate(LINES))
+                    .as("at %d px", width)
+                    .contains("today.\nShouldn't")
+                    .doesNotContainPattern("(?m)^\\S+$");
+        }
+        page.setViewportSize(420, 900);
 
         reminder(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Close")).click();
         assertThat(reminder(page)).hasCount(0);
