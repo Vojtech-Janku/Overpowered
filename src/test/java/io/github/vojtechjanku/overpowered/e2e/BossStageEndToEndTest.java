@@ -52,7 +52,7 @@ class BossStageEndToEndTest extends EndToEndTest {
                     + ".every((img) => img.complete && img.naturalWidth > 0)");
         }
 
-        // The lender of days has a picture of his own for the defeat, not the hit one drained of colour.
+        // Lender of Days has a picture of his own for the defeat, not the hit one drained of colour.
         meet(username, "LENDER_OF_DAYS");
         page.reload();
         assertThat(stage.locator("img[data-pose='defeated']"))
