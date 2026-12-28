@@ -956,7 +956,7 @@ button.task:hover .check { border-color: var(--accent); }
 :is(fieldset.classes legend, .avatar-caption) .help-open { width: 24px; height: 24px; margin-left: 8px; font-size: 0.8rem; vertical-align: middle; }
 /* A modal dialog, centred in the window. On a short screen (a phone on its side) it scrolls. The
    padding sits on the body, so a tap on the dialog element itself is always outside the box. */
-.help-box {
+.help-box, .member-box {
   max-width: min(360px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
@@ -970,6 +970,7 @@ button.task:hover .check { border-color: var(--accent); }
 }
 .help-body { padding: 14px 16px; }
 .help-box::backdrop { background: rgba(0, 0, 0, 0.35); }
+.member-box::backdrop { background: rgba(0, 0, 0, 0.7); }
 .help-title {
   display: block;
   margin-bottom: 10px;
@@ -1617,14 +1618,74 @@ details.silhouette-picker[open] > summary { margin-bottom: 8px; }
 
 .invite { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 6px; }
 .invite code { font-size: 1.1rem; letter-spacing: 0.15em; color: var(--text); }
-.guild-name { margin: 0; font-family: var(--serif); font-size: 1.25rem; font-weight: 600; }
-.guild-forms { display: grid; gap: 18px; }
+.guild-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 18px; }
 .guild-forms form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 
-.members { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
-.members li { display: flex; align-items: baseline; gap: 12px; padding: 7px 8px; border-bottom: 1px solid var(--line); }
-.members .member-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.members .member-aura { min-width: 5.5em; text-align: right; color: var(--aura); font-weight: 600; white-space: nowrap; }
+/* The guild: a section of its own under the player, with a heading like the place's own. */
+.guild { margin-top: 44px; scroll-margin-top: 90px; }
+.guild-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 16px; }
+.guild-head h2 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-size: clamp(1.4rem, 4.5vw, 2rem);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9), 0 0 30px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.guild-head p { margin: 0; color: #d6d0c5; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95); }
+#guild-body { margin-bottom: 16px; overflow: hidden; }
+#guild-side[hidden] { display: none; }
+@media (min-width: 900px) {
+  #guild-body { margin-bottom: 20px; }
+  .guild .columns:has(> #guild-side[hidden]) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Everyone stands together: three beside each other on a phone, more where there is room. */
+.members {
+  --zoom: 0.36;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 0;
+  margin: 0;
+  padding: 0;
+}
+.members li { flex: 0 0 min(100% / 3, 170px); min-width: 0; }
+.members button {
+  display: block;
+  width: 100%;
+  padding: 0 2px;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+}
+/* The avatar as on top of the page, only smaller. The auras stand still: a guild's worth of them
+   moving at once is more than a phone should draw. The figures are nearly black: a soft light
+   behind each keeps them readable even at Aura 0. */
+.members .avatar {
+  zoom: var(--zoom);
+  overflow: visible;
+  background: radial-gradient(ellipse 42% 44% at 50% 56%, rgba(190, 180, 215, 0.34), rgba(190, 180, 215, 0.12) 60%, transparent 100%);
+}
+.members .avatar * { animation-play-state: paused; }
+/* The others are greyed, so the player is the one who shines. */
+.members li:not(.me) .avatar { filter: grayscale(0.65) brightness(0.8); }
+.avatar.unpicked .figure { opacity: 0.55; }
+.members :is(.member-name, .member-aura) { position: relative; display: block; overflow-wrap: anywhere; }
+.members .member-name { margin-top: 4px; font-family: var(--serif); font-size: 1rem; font-weight: 600; }
+.members .member-aura { color: var(--aura); font-size: 0.82rem; font-weight: 600; }
+.members li:not(.me) .member-aura { color: var(--muted); }
+@media (min-width: 600px) {
+  .members { --zoom: 0.5; }
+}
+.member-box { width: 360px; padding: 14px 16px; }
+.member-box .gear:not(:empty) { margin-top: 14px; }
 
 /* ---- Agora ---- */
 

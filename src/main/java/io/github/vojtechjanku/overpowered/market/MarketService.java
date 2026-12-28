@@ -2,10 +2,15 @@ package io.github.vojtechjanku.overpowered.market;
 
 import java.time.Clock;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -197,15 +202,28 @@ public class MarketService {
     /** What the avatar wears, in slot order. */
     @Transactional(readOnly = true)
     public List<EquippedItem> equipped(long userId) {
-        return jdbc.sql("""
-                SELECT i.id AS item_id, i.slot, i.name, i.description, i.art
+        return equipped(List.of(userId)).getOrDefault(userId, List.of());
+    }
+
+    /** What each of these players' avatars wears, in slot order. A player who wears nothing is not in it. */
+    @Transactional(readOnly = true)
+    public Map<Long, List<EquippedItem>> equipped(Collection<Long> userIds) {
+        var worn = new HashMap<Long, List<EquippedItem>>();
+        if (userIds.isEmpty()) {
+            return worn;
+        }
+        jdbc.sql("""
+                SELECT p.user_id, i.id AS item_id, i.slot, i.name, i.description, i.art
                 FROM player_item p
                 JOIN item i ON i.id = p.item_id
-                WHERE p.user_id = :userId AND p.equipped
+                WHERE p.user_id IN (:userIds) AND p.equipped
                 """ + "ORDER BY " + SLOT_ORDER)
-                .param("userId", userId)
-                .query(EquippedItem.class)
-                .list();
+                .param("userIds", userIds)
+                .query((RowCallbackHandler) row -> worn
+                        .computeIfAbsent(row.getLong("user_id"), id -> new ArrayList<>())
+                        .add(new EquippedItem(row.getInt("item_id"), row.getString("slot"), row.getString("name"),
+                                row.getString("description"), row.getString("art"))));
+        return worn;
     }
 
     /** The balance: everything dropped minus everything spent. */

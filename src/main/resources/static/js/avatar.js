@@ -25,9 +25,11 @@ export function silhouetteSrc(classCode, n) {
 // The pose that stands for its class before a player has one: armour and sword, hood and staff, fiddle.
 const CLASS_POSE = { FIGHTER: 4, SORCERER: 3, BARD: 5 };
 
+const classPose = (classCode) => CLASS_POSE[classCode] ?? 1;
+
 /** The one silhouette that stands for the class; its first pose for a class without a chosen one. */
 export function classSilhouetteSrc(classCode) {
-  return silhouetteSrc(classCode, CLASS_POSE[classCode] ?? 1);
+  return silhouetteSrc(classCode, classPose(classCode));
 }
 
 // What floats about the head reaches over the figure's own picture: wearing it, the avatar comes in
@@ -203,6 +205,17 @@ function illusions(power, src, rand) {
     }));
   }
   return { behind: [layer, prisms], inFront: [] };
+}
+
+/**
+ * The stage of someone in the guild. Until they pick a silhouette, the pose that stands for their
+ * class takes their place, faintly (.unpicked in app.css).
+ */
+export function memberStage(member, label) {
+  if (member.silhouette != null) return avatarStage(member, label);
+  const stage = avatarStage({ ...member, silhouette: classPose(member.classCode) }, label);
+  stage.classList.add("unpicked");
+  return stage;
 }
 
 /**

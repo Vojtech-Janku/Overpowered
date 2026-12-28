@@ -1,9 +1,12 @@
 package io.github.vojtechjanku.overpowered.guild;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -19,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -31,6 +35,9 @@ class GuildIntegrationTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    JdbcClient jdbc;
 
     @Test
     void creatingAGuildMakesTheCreatorItsFirstMember() throws Exception {
@@ -155,6 +162,38 @@ class GuildIntegrationTest {
                 .andExpect(jsonPath("$[0].aura").value(0))
                 .andExpect(jsonPath("$[1].aura").value(2))
                 .andExpect(jsonPath("$[0].rank").doesNotExist());
+    }
+
+    /** What the guild's page needs to draw everyone: the pose, what they wear, and which one is the caller. */
+    @Test
+    void theMemberListShowsWhatEveryoneLooksLike() throws Exception {
+        var bob = newPlayer("Bob", "SORCERER");
+        var zoe = newPlayer("Zoe", "BARD");
+        var created = create(zoe, "Mirror");
+        join(bob, inviteCodeOf(created));
+        mvc.perform(patch("/api/me/silhouette").session(bob).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"silhouette": 3}
+                                """))
+                .andExpect(status().isOk());
+        jdbc.sql("""
+                INSERT INTO player_item (user_id, item_id, slot, equipped, bought_at)
+                SELECT m.user_id, i.id, i.slot, i.art <> 'silver-circlet', now()
+                FROM guild_member m JOIN app_user u ON u.id = m.user_id, item i
+                WHERE m.guild_id = :guild AND u.display_name = 'Bob'
+                  AND i.art IN ('deep-hood', 'ice-scythe', 'silver-circlet')
+                """).param("guild", guildIdOf(created)).update();
+
+        members(zoe, guildIdOf(created))
+                .andExpect(jsonPath("$[0].me").value(true))
+                .andExpect(jsonPath("$[0].silhouette").value(nullValue()))
+                .andExpect(jsonPath("$[0].equipped").isEmpty())
+                .andExpect(jsonPath("$[1].me").value(false))
+                .andExpect(jsonPath("$[1].silhouette").value(3))
+                // Only what Bob wears, in slot order; the circlet he only owns is his business.
+                .andExpect(jsonPath("$[1].equipped[*].art", contains("ice-scythe", "deep-hood")))
+                .andExpect(jsonPath("$[1].equipped[0].slot").value("WEAPON"));
     }
 
     @Test
