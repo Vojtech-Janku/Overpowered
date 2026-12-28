@@ -18,6 +18,8 @@ class ClassChangeEndToEndTest extends EndToEndTest {
         goTo(page, "Aura Farm");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Blade lowered")).click();
         Locator avatar = page.locator(".avatar");
+        // Both ways to change the character are together, under the avatar.
+        assertThat(page.locator("section:has(#avatar) > #silhouette-picker + #class-change")).hasCount(1);
         assertThat(avatar).hasAttribute("data-class", "FIGHTER");
 
         // The other classes are behind "Change class"; the player's own class is not offered.

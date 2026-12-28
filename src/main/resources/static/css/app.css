@@ -1675,7 +1675,7 @@ details.silhouette-picker[open] > summary { margin-bottom: 8px; }
 }
 .members .avatar * { animation-play-state: paused; }
 /* The others are greyed, so the player is the one who shines. */
-.members li:not(.me) .avatar { filter: grayscale(0.65) brightness(0.8); }
+.members li:not(.me) .avatar { filter: grayscale(0.85) brightness(0.8); }
 .avatar.unpicked .figure { opacity: 0.55; }
 .members :is(.member-name, .member-aura) { position: relative; display: block; overflow-wrap: anywhere; }
 .members .member-name { margin-top: 4px; font-family: var(--serif); font-size: 1rem; font-weight: 600; }
