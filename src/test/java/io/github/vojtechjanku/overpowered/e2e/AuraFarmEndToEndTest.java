@@ -29,7 +29,7 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         Locator dancing = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Dancing"));
         assertThat(pickerTitle).hasText("Choose your silhouette");
         assertThat(poses).hasCount(5);
-        String[] names = {"Hand raised", "Dancing", "Lute", "Seated, thinking", "Fiddle"};
+        String[] names = {"Hand raised", "Dancing", "Lute", "Seated, thinking", "Arms wide"};
         for (int i = 0; i < 5; i++) {
             assertThat(poses.nth(i)).hasAccessibleName(names[i]);
         }

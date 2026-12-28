@@ -1,4 +1,4 @@
-"""The fifteen figures, traced from the owner's sheet (trace.py), and where on each the items go.
+"""The fifteen figures, traced from the owner's pictures (trace.py), and where on each the items go.
 
 Every figure's joints are marked here by hand, in the 200 x 300 picture: the head (centre, radii
 across and down, tilt), the shoulders (s), elbows (e), wrists (w), hips (h) and ankles (a), and the
@@ -57,11 +57,12 @@ POSES = {
               Polygon([(119, 32), (121, 37), (127, 43.5), (135, 49), (147, 54.5), (121, 52)])]),
     # A man, one foot on a rock, his sword planted beside him.
     "fighter-4": dict(
-        head=(105, 44, 11, 13, 0), look=1,
-        ls=(45, 80), rs=(131, 86), le=(34, 114), re=(137, 112), lw=(40, 139), rw=(140, 135),
-        lh=(62, 192), rh=(118, 190), la=(50, 285), ra=(156, 228), hands=dict(l=(40, 145), r=(140, 138)),
-        grip=("l", 102.6, "front"),
-        weapon=[Polygon([(-2, 143), (29.5, 143), (31, 145.5), (35.5, 146.5), (40.5, 145), (53, 145), (53, 157), (41, 162), (17, 297), (-2, 297)])]),
+        head=(101.5, 42, 11, 13, 0), look=1,
+        ls=(57, 80), rs=(122, 80), le=(48, 113), re=(124, 112), lw=(41.5, 137), rw=(139, 137),
+        lh=(80, 170), rh=(116, 168), la=(58, 280), ra=(140, 224), hands=dict(l=(40, 144), r=(146, 143)),
+        grip=("l", 99.9, "front"),
+        weapon=[Polygon([(-2, 141), (29, 141), (33.2, 144.4), (34.5, 147.8), (38, 150), (43, 150.2), (46.5, 148), (56, 149),
+                         (56, 159), (47, 159), (22, 297), (-2, 297)])]),
     # A crouching lunge, claws out.
     "fighter-5": dict(
         head=(148, 152, 10, 12.5, 20), look=1,
@@ -128,16 +129,12 @@ POSES = {
         ls=(66, 124), rs=(112, 131), le=(85, 170), re=(126, 152), lw=(118, 186), rw=(115, 140),
         lh=(60, 190), rh=(85, 190), la=(97, 272), ra=(145, 240), hands=dict(l=(123, 190), r=(110, 136)),
         grip=("l", 95, "front")),
-    # A woman with a fiddle in one hand, the other held out.
+    # A woman on one foot, a hand raised, the other held out.
     "bard-5": dict(
         head=(95, 52, 10.5, 13, 0), look=-1,
         ls=(75, 79), rs=(122, 81), le=(62, 114), re=(147, 104), lw=(47, 95), rw=(175, 90),
         lh=(85, 165), rh=(108, 165), la=(68, 256), ra=(92, 284), hands=dict(l=(35, 86), r=(187, 87)),
-        grip=("l", -62, "front"),
-        weapon=[Polygon([(32, 60), (50, 60), (49, 78), (40, 80), (35, 78)]),
-                Polygon([(8, 82), (28, 82), (30, 88), (33.5, 90.5), (37.2, 93), (40.7, 96.5), (43, 101), (40, 113), (8, 113)])],
-        fist=[(42, 84), (39, 79.5), (36, 78.6), (33.5, 79.2), (31.3, 80), (30.4, 82), (29, 83), (29.3, 85),
-              (28.6, 86.7), (29.6, 88.4), (29.6, 90), (31.5, 91.5), (34.5, 92.3), (37, 92.5), (41, 91)]),
+        grip=("l", -62, "front")),
 }
 
 
