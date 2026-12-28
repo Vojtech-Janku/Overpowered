@@ -703,7 +703,7 @@ button.task:hover .check { border-color: var(--accent); }
 .questlines { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .questlines:not(:empty) { margin-bottom: 10px; }
 /* + Habit under today's habits, + Quest and + Questline under the quests: each opens its form below
-   the buttons, and its + turns into an x. The questline's has the questline's frame. */
+   the buttons, and its + turns into an x. The questline's has the questline's yellow left edge. */
 .new-forms { display: flex; flex-wrap: wrap; gap: 12px 8px; margin-top: 14px; }
 .new-forms > div { flex: 1 1 100%; min-width: 0; scroll-margin: 12px; }
 .new-forms > [hidden] { display: none; }
@@ -722,7 +722,7 @@ button.task:hover .check { border-color: var(--accent); }
 .new::before { content: "+"; font-size: 1.2rem; line-height: 1; color: var(--muted); transition: transform 0.15s; }
 .new[aria-expanded="true"]::before { transform: rotate(45deg); }
 @media (prefers-reduced-motion: reduce) { .new::before { transition: none; } }
-.new-questline { border-color: var(--accent); border-left-width: 3px; }
+.new-questline { border-left: 3px solid var(--accent); }
 .new-questline::before { color: var(--accent); }
 .questline {
   display: grid;
