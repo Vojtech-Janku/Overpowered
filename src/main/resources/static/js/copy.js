@@ -554,10 +554,12 @@ export const copy = {
   petrification: {
     chamber: "Petrification chamber",
     door: "For the days you have to be away.",
-    intro: [
-      "Turn to stone while you are away. Nothing hurts a statue: you won't fall, and your streaks wait for you.",
-      "A statue does nothing either: no\u00a0habits, no\u00a0quests, no\u00a0hits on\u00a0the\u00a0boss.",
+    lore: [
+      "An old monk welcomes you into a dark chamber, filled with various statues holding burning candles.",
+      "\"See that head on the altar? That is Medusa, one of the monsters of the old era slain by the first adventurers. There is still a field of statues not far from the city, the victims of her rampage. Still not a crack on any of them, like they're frozen in time.",
+      "Her spell didn't end with her death, but our ancestors found a way to harness it. Here, pick a candle of any length, light it and stare into her eyes with a prayer in your mind. You'll become petrified, but it will be dispelled once the flame reaches your fingers.\"",
     ],
+    effects: "When you're petrified, you can't fall and your streaks stay as they are. You can't do habits or quests or hit the boss either, but you can still flex and give kudos.",
     words: "What are you coming back to?",
     until: "Petrified until (that day included)",
     petrify: "Petrify myself",

@@ -93,6 +93,10 @@ class PetrificationEndToEndTest extends EndToEndTest {
         // The whole screen is the room, and its way out leaves everything as it was.
         assertEquals(page.viewportSize().width, chamber(page).boundingBox().width, 1);
         assertEquals(page.viewportSize().height, chamber(page).boundingBox().height, 1);
+        // The old monk first, then what it does.
+        assertThat(chamber(page)).containsText(Pattern.compile(
+                "An old monk welcomes you into a dark chamber.*When you're petrified, you can't fall", Pattern.DOTALL));
+        assertTrue((Boolean) chamber(page).locator("img").evaluate("async (img) => { await img.decode(); return img.naturalWidth > 0; }"));
         Locator until = chamber(page).getByLabel("Petrified until (that day included)");
         assertThat(until).hasAttribute("min", TODAY.toString());
         assertThat(until).hasAttribute("max", TODAY.plusDays(14).toString());

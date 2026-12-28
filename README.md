@@ -244,13 +244,6 @@ Needs JDK 25, Docker, and the `.env` file from above.
   the server: there is no offline mode.
 - A player is in one guild at a time.
 
-## Pictures
-
-The altar in the petrification chamber is put together from The Met's Open Access photographs
-(CC0) of [a statue](https://www.metmuseum.org/art/collection/search/247173), [an
-altar](https://www.metmuseum.org/art/collection/search/251815) and [Canova's *Perseus with the Head
-of Medusa*](https://www.metmuseum.org/art/collection/search/204758).
-
 [ActivityService]: src/main/java/io/github/vojtechjanku/overpowered/activity/ActivityService.java
 [RaidService]: src/main/java/io/github/vojtechjanku/overpowered/guild/RaidService.java
 [DailyResetJob]: src/main/java/io/github/vojtechjanku/overpowered/habit/DailyResetJob.java

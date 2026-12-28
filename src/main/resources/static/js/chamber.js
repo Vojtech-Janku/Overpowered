@@ -1,5 +1,5 @@
 // The petrification chamber: a room behind a door in the Monastery, where a player who has to be away
-// turns to stone before an altar with a statue of Medusa.
+// turns to stone before the head of Medusa.
 
 import { api } from "/js/api.js";
 import { copy } from "/js/copy.js";
@@ -20,11 +20,11 @@ export async function enterChamber({ onChange }) {
     return;
   }
   const room = el("dialog", { className: "chamber", onclose: () => room.remove() },
-    el("div", { className: "altar", ariaHidden: "true" }),
+    el("div", { className: "altar" }, el("img", { src: "/img/places/petrification.webp", width: 1681, height: 859, alt: "" })),
     el("div", { className: "chamber-text" },
       el("h2", { id: "chamber-title", tabIndex: -1, autofocus: true }, t.chamber),
       stone.until !== null ? wakeForm() : stone.availableFrom !== null
-        ? el("p", {}, t.notYet(formatDay(stone.availableFrom))) : petrifyForm(),
+        ? el("p", { className: "state" }, t.notYet(formatDay(stone.availableFrom))) : petrifyForm(),
       el("button", { type: "button", className: "ghost", onclick: () => room.close() }, t.leave)));
   room.setAttribute("aria-labelledby", "chamber-title");
   document.body.append(room);
@@ -54,7 +54,8 @@ export async function enterChamber({ onChange }) {
         if (!words.reportValidity()) return;
         change(button, () => api.post("/api/me/petrification", { until: until.value, words: words.value }));
       },
-    }, ...t.intro.map((line) => el("p", {}, line)),
+    }, el("div", { className: "lore" }, ...t.lore.map((line) => el("p", {}, line))),
+      el("p", {}, t.effects),
       el("label", {}, t.words, words), el("label", {}, t.until, until), button);
   }
 
@@ -64,7 +65,7 @@ export async function enterChamber({ onChange }) {
         event.preventDefault();
         change(event.submitter, () => api.post("/api/me/petrification/wake"));
       },
-    }, el("p", {}, t.stone(formatDay(stone.until))), el("blockquote", {}, stone.words),
+    }, el("p", { className: "state" }, t.stone(formatDay(stone.until))), el("blockquote", {}, stone.words),
       el("button", { type: "submit" }, t.wake));
   }
 }
