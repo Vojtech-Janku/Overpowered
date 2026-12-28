@@ -3,6 +3,10 @@ package io.github.vojtechjanku.overpowered.mission;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -66,25 +70,21 @@ public class MissionService {
     }
 
     /**
-     * One mission a day, the kinds taking turns: the first mission of each kind, then the second
-     * of each, and so on, a kind leaving the round once it has run out. The kinds keep the order
-     * of their first missions in the table. When all missions are used, it starts again. By
-     * date, not by player, so everyone whose local date is the same has the same mission.
+     * One mission a day, the kinds taking turns in the order they have in the table. Each kind goes
+     * through its own missions one by one and then starts again, so a kind with a longer list never
+     * gets several days in a row. By date, not by player, so everyone whose local date is the same
+     * has the same mission.
      */
     public Mission missionOn(LocalDate day) {
-        int count = jdbc.sql("SELECT COUNT(*) FROM mission").query(Integer.class).single();
-        if (count == 0) {
+        Map<String, List<Mission>> byKind = jdbc.sql("SELECT kind, stat_code, text FROM mission ORDER BY id")
+                .query(Mission.class).list().stream()
+                .collect(Collectors.groupingBy(Mission::kind, LinkedHashMap::new, Collectors.toList()));
+        if (byKind.isEmpty()) {
             throw new IllegalStateException("The mission pool is empty: seed the mission table in a migration");
         }
-        long index = Math.floorMod(ChronoUnit.DAYS.between(FIRST_MISSION_DAY, day), count);
-        return jdbc.sql("""
-                        SELECT kind, stat_code, text FROM mission
-                        ORDER BY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY id), MIN(id) OVER (PARTITION BY kind)
-                        LIMIT 1 OFFSET :index
-                        """)
-                .param("index", index)
-                .query(Mission.class)
-                .single();
+        long days = ChronoUnit.DAYS.between(FIRST_MISSION_DAY, day);
+        List<Mission> ofKind = List.copyOf(byKind.values()).get(Math.floorMod(days, byKind.size()));
+        return ofKind.get(Math.floorMod(Math.floorDiv(days, byKind.size()), ofKind.size()));
     }
 
     private boolean isDone(long userId, LocalDate day) {
