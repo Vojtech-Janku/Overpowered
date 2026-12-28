@@ -28,23 +28,21 @@
         <!-- A door to another room (chamber.js). -->
         <section class="panel door-panel">
           <button type="button" class="door" id="door">
-            <svg viewBox="0 0 120 150" aria-hidden="true">
+            <!-- The owner's picture three times: the whole door, then each leaf again over the light,
+                 so the leaves can part inside the stone arch. -->
+            <svg viewBox="0 0 1063 984" aria-hidden="true">
               <defs>
-                <linearGradient id="door-frame" x2="1" y2="1"><stop stop-color="#77736c"/><stop offset="1" stop-color="#2c2a28"/></linearGradient>
-                <linearGradient id="door-leaf" x2="1" y2="1"><stop stop-color="#46423d"/><stop offset="1" stop-color="#1b1a19"/></linearGradient>
+                <image id="door-picture" href="/img/places/chamber-door.webp" width="1063" height="984"/>
+                <linearGradient id="door-light" x2="0" y2="1"><stop stop-color="#5a3414"/><stop offset="0.6" stop-color="#d69346"/><stop offset="1" stop-color="#8a5522"/></linearGradient>
+                <clipPath id="door-arch"><path d="M292 921V412C296 296 400 204 526 201S756 296 760 412V921Z"/></clipPath>
+                <clipPath id="door-left"><path d="M0 0H525V984H0Z"/></clipPath>
+                <clipPath id="door-right"><path d="M525 0H1063V984H525Z"/></clipPath>
               </defs>
-              <path fill="url(#door-frame)" d="M4 150V62a56 56 0 0 1 112 0v88Z"/>
-              <path class="joints" d="M4 118h13M4 86h13M103 118h13M103 86h13M9 45l12 7M29 16l8 12M60 6v14M91 16l-8 12M111 45l-12 7"/>
-              <path class="light" d="M17 150V63a43 43 0 0 1 86 0v87Z"/>
-              <g class="leaf left">
-                <path fill="url(#door-leaf)" d="M17 150V63a43 43 0 0 1 42.3-43v130Z"/>
-                <path class="carving" d="M24 143v-34h28v34ZM24 101V66a36 36 0 0 1 28-35v70Z"/>
-                <circle class="ring" cx="51" cy="107" r="5"/>
-              </g>
-              <g class="leaf right">
-                <path fill="url(#door-leaf)" d="M103 150V63a43 43 0 0 0-42.3-43v130Z"/>
-                <path class="carving" d="M96 143v-34H68v34ZM96 101V66a36 36 0 0 0-28-35v70Z"/>
-                <circle class="ring" cx="69" cy="107" r="5"/>
+              <use href="#door-picture"/>
+              <g clip-path="url(#door-arch)">
+                <path fill="url(#door-light)" d="M292 200H760V921H292Z"/>
+                <g class="leaf left"><use href="#door-picture" clip-path="url(#door-left)"/></g>
+                <g class="leaf right"><use href="#door-picture" clip-path="url(#door-right)"/></g>
               </g>
             </svg>
             <span><strong data-copy="chamber"></strong><small data-copy="door"></small></span>

@@ -92,7 +92,7 @@ class BossHpMigrationTest {
         assertThat(hp(late)).isEqualTo("200/1400 ACTIVE");
     }
 
-    /** The lender of days before a guild of its own. */
+    /** Lender of Days before a guild of its own. */
     private long raid(String guild, LocalDate monday, int maxHp, int hpRemaining, String status) {
         return jdbc.sql("""
                 WITH guild AS (

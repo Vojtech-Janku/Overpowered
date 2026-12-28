@@ -170,6 +170,26 @@ class PetrificationEndToEndTest extends EndToEndTest {
         assertThat(page.locator("#feed .kudos")).hasAttribute("aria-pressed", "true");
     }
 
+    @Test
+    void theDoorIsAPictureThatLoads() {
+        Page page = register(uniqueUsername("door"), "Bard");
+        goTo(page, "Monastery");
+        Locator picture = page.locator("#door image");
+        assertThat(picture).hasCount(1);
+        Object width = picture.evaluate("""
+                async (picture) => {
+                  const img = new Image();
+                  img.src = picture.getAttribute("href");
+                  await img.decode();
+                  return img.naturalWidth;
+                }""");
+        assertEquals(532, width);
+        // Its parts are drawn from that one picture, so an id that points nowhere would leave a hole.
+        assertTrue((Boolean) page.evaluate("""
+                () => [...document.querySelectorAll("#door use")]
+                  .every((use) => document.querySelector(use.getAttribute("href")) !== null)"""));
+    }
+
     /** Through the door, a day and a sentence, and out again as stone. */
     private static void petrify(Page page, int days, String words) {
         goTo(page, "Monastery");

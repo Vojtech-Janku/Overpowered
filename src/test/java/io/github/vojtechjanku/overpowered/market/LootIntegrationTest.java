@@ -81,7 +81,7 @@ class LootIntegrationTest {
                 .andExpect(jsonPath("$.loot.slot").value("SHIELD"))
                 .andExpect(jsonPath("$.loot.name").value("The Midnight Toll"))
                 .andExpect(jsonPath("$.loot.description").isNotEmpty())
-                .andExpect(jsonPath("$.loot.bossName").value("The lender of days"));
+                .andExpect(jsonPath("$.loot.bossName").value("Lender of Days"));
         market(idle).andExpect(jsonPath("$.items[?(@.art == 'broken-clock-ring')]", empty()));
     }
 
