@@ -17,6 +17,7 @@ import io.github.vojtechjanku.overpowered.activity.ActivityService;
 import io.github.vojtechjanku.overpowered.activity.ActivityService.Completion;
 import io.github.vojtechjanku.overpowered.progression.Reward;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
+import io.github.vojtechjanku.overpowered.user.AppUser;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
 import io.github.vojtechjanku.overpowered.user.PlayerLock;
 
@@ -60,8 +61,9 @@ public class MonasteryService {
         }
     }
 
+    /** {@code wallBell}: the player wants to hear when the time at the wall is up. */
     public record MonasteryView(LocalDate fallenDay, int auraBack, boolean practiceDoneToday, int practiceAura,
-                                List<ReflectionView> reflections) { }
+                                boolean wallBell, List<ReflectionView> reflections) { }
 
     /** {@code lesson} answers what happened and what the player takes from it; {@code reminder}, why they started. */
     public record ReflectionView(LocalDate fallDay, String lesson, String reminder, OffsetDateTime createdAt) { }
@@ -73,7 +75,8 @@ public class MonasteryService {
 
     @Transactional(readOnly = true)
     public MonasteryView monastery(long userId) {
-        LocalDate today = users.findById(userId).orElseThrow().today(clock);
+        AppUser player = users.findById(userId).orElseThrow();
+        LocalDate today = player.today(clock);
         List<ReflectionView> reflections = jdbc.sql("""
                 SELECT fall_day, lesson, reminder, created_at
                 FROM reflection
@@ -86,7 +89,7 @@ public class MonasteryService {
                 .query(ReflectionView.class)
                 .list();
         return new MonasteryView(fallenDay(userId, today).orElse(null), Rewards.REFLECTION_AURA,
-                practiceDoneOn(userId, today), Rewards.PRACTICE_AURA, reflections);
+                practiceDoneOn(userId, today), Rewards.PRACTICE_AURA, player.isWallBell(), reflections);
     }
 
     /**

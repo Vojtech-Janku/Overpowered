@@ -66,6 +66,10 @@ public class AppUser {
     @Column
     private Short silhouette;
 
+    /** Whether a bell rings at the end of staring into a wall (V44). */
+    @Column(nullable = false)
+    private boolean wallBell;
+
     /** A confirmed address, unique whatever its case (V41): a second login and the way to a forgotten password. */
     @Column
     private String email;
@@ -143,6 +147,14 @@ public class AppUser {
 
     public void setSilhouette(int silhouette) {
         this.silhouette = (short) silhouette;
+    }
+
+    public boolean isWallBell() {
+        return wallBell;
+    }
+
+    void setWallBell(boolean wallBell) {
+        this.wallBell = wallBell;
     }
 
     /**

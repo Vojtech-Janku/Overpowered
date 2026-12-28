@@ -251,6 +251,8 @@ export const copy = {
     zoneNone: "Nothing found. Try the country, or an offset like GMT+1.",
     zoneDevice: (city) => `This device is in ${city}. Use that.`,
     dayChanged: "Saved. It starts with your next day.",
+    wallBell: "Bell at the wall",
+    wallBellNote: "Rings softly when the three minutes are over.",
     logout: "Log out",
   },
   dungeon: {

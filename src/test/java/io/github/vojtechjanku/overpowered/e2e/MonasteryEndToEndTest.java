@@ -171,6 +171,54 @@ class MonasteryEndToEndTest extends EndToEndTest {
         assertThat(wallPanel.locator(".practice-note")).hasText("Finished. +1 Aura");
     }
 
+    /** A preference, off for a new player. Counted in tones: what the page asks the browser to sound. */
+    @Test
+    void aBellEndsTheWallForAPlayerWhoWantsOne() {
+        Page page = register(uniqueUsername("bell"), "Bard");
+        page.addInitScript("""
+                window.tones = 0;
+                const start = OscillatorNode.prototype.start;
+                OscillatorNode.prototype.start = function (...args) { window.tones++; return start.apply(this, args); };
+                """);
+        page.clock().install();
+        page.navigate(url("/monastery.html"));
+        stareIntoTheWall(page);
+        assertEquals(0, page.evaluate("tones"));
+
+        // Turning it on lets it be heard, and turning it off doesn't.
+        page.navigate(url("/account.html"));
+        Locator bell = page.getByRole(AriaRole.SWITCH, new Page.GetByRoleOptions().setName("Bell at the wall"));
+        assertThat(bell).not().isChecked();
+        bell.click();
+        page.waitForFunction("tones > 0");
+        int once = (Integer) page.evaluate("tones");
+        page.reload();
+        assertThat(bell).isChecked();
+
+        page.navigate(url("/monastery.html"));
+        stareIntoTheWall(page);
+        page.waitForFunction("tones > 0");
+        assertEquals(once, page.evaluate("tones"));
+
+        page.navigate(url("/account.html"));
+        assertThat(bell).isChecked();
+        bell.click();
+        assertThat(bell).isEnabled();
+        assertEquals(0, page.evaluate("tones"));
+        page.reload();
+        assertThat(bell).not().isChecked();
+    }
+
+    /** From Begin to the end of the three minutes. Nothing sounds on the way. */
+    private static void stareIntoTheWall(Page page) {
+        Locator wallPanel = page.locator("section").filter(new Locator.FilterOptions().setHasText("Stare into a wall"));
+        wallPanel.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
+        page.clock().runFor(3 * 60_000 - 2_000);
+        assertEquals(0, page.evaluate("tones"));
+        page.clock().runFor(3_000);
+        assertThat(wallPanel.locator(".practice-note")).containsText("Finished.");
+    }
+
     /** A fall is a MISSED_DAY Aura event for that day, as the daily reset writes it. */
     private void fellYesterday(String username) {
         LocalDate yesterday = LocalDate.now(ZoneId.of("Europe/Prague")).minusDays(1);

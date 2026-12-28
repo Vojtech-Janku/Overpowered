@@ -33,6 +33,7 @@
   </main>
   <script type="module">
     import { api } from "/js/api.js";
+    import { readyBell } from "/js/bell.js";
     import { copy } from "/js/copy.js";
     import {
       applyCopy, el, formatDay, messageFor, mountNav, refreshHeader, rewardText, showLoadFailure, toast,
@@ -202,6 +203,7 @@
      * Staring into a wall: find a wall, do nothing, and let yourself be bored, which leaves room for
      * new thoughts. While it runs a blank wall covers the page: no clock, and no way out until the time
      * is up. Everything under it is inert, so neither a click nor Tab reaches the page beneath.
+     * Whoever looks at a real wall can have a bell say that the time is up (in the settings).
      */
     function wallPanel(monastery) {
       const minutes = 3; // wallIntro says it in words
@@ -229,12 +231,14 @@
 
       begin.addEventListener("click", () => {
         stopRunning?.();
+        const ring = monastery.wallBell && readyBell();
         for (const child of beneath()) child.inert = true;
         wall.hidden = false;
         document.body.classList.add("at-the-wall");
         wall.focus();
         runFor(minutes * 60_000, () => {}, async () => {
           close();
+          if (ring) ring();
           navigator.vibrate?.(200);
           await finishPractice("WALL", minutes, note);
         });
