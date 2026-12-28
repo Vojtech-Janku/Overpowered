@@ -10,11 +10,13 @@ and gold, stats level up, style earns **Aura**, and a guild of friends fights a 
 together.
 
 **Stack:** Java 25, Spring Boot 4, PostgreSQL 18, Flyway, Docker, Testcontainers and Playwright,
-with a plain-JavaScript frontend. About 150 automated tests run on every push.
+with a plain-JavaScript frontend. Almost 500 automated tests run on every push.
 
 <p>
-  <img src="docs/screenshots/dungeon.png" width="49%" alt="The Dungeon: today's mission, habits, quests and the guild's boss of the week">
+  <img src="docs/screenshots/dungeon.png" width="67%" alt="The Dungeon: today's mission, habits, quests and the guild's boss of the week with the class skill under it">
+  <img src="docs/screenshots/phone.png" width="31%" alt="The Dungeon on a phone, with the boss always in view at the bottom">
   <img src="docs/screenshots/aura-farm.png" width="49%" alt="The Aura Farm: the avatar with its aura, its gear and the stats">
+  <img src="docs/screenshots/guild.png" width="49%" alt="The guild on the Aura Farm: everyone's avatars, the wagers and the flexes">
   <img src="docs/screenshots/agora.png" width="49%" alt="The Agora: the market, gear for the avatar, bought with gold">
   <img src="docs/screenshots/monastery.png" width="49%" alt="The Monastery: a reflection after a fall, or breathing and staring into a wall">
   <img src="docs/screenshots/register.png" width="49%" alt="Registration: a nickname, an email, a password and a class">
@@ -61,11 +63,17 @@ The Android app opens the live site in a window of its own: [android/README.md](
   by style (a perfect day, a habit's goal met for the week or month, today's mission, a
   questline finished after its first day, a flex, kudos, a boss beaten together) and lost on a
   day with nothing checked off or on a failed questline.
+- **An avatar with an aura.** A player picks one of their class's five silhouettes. The gear they
+  wear shows on it, and the more Aura they have, the stronger the aura around it. They can change
+  their class later and keep their Aura, gold, gear and levels.
 - **Agora and Monastery.** From the third day, gold buys gear for the avatar in the Agora, the
   market. After a fall, a reflection in the Monastery wins some Aura back; skipping it wins nothing.
-  Otherwise, the first breathing or wall-staring of the day there charges the class skill.
-- **Guilds and raids.** Friends join a guild with an invite code and fight a weekly boss whose HP
-  grows with the guild.
+  Otherwise, the first breathing or wall-staring of the day there charges the class skill. For
+  those who switch it on, a soft bell ends the three minutes at the wall.
+- **Guilds and raids.** Friends join a guild with an invite code, see each other's avatars side by
+  side and fight a weekly boss whose HP grows with the guild. A beaten boss lies defeated until the
+  next one comes. Everyone who landed a hit on it earns Aura, and some bosses drop gear that gold
+  can't buy.
 - **Morale.** The Charisma of everyone in the guild who finished something yesterday makes all of
   the guild's hits land harder today, and more so the more of them there were.
 - **Wagers.** A player drags a quest onto a coin and stakes gold on it, more for a harder quest.
@@ -74,6 +82,8 @@ The Android app opens the live site in a window of its own: [android/README.md](
   exercise in the Monastery: the Fighter's Devastating Blow and the Sorcerer's Astral Bolt hit
   harder as their stat levels up, and the Bard's Inspiring Shout makes every guildmate's hit land
   harder for a day.
+- **Settings.** Players change their nickname, email and password there, and choose when their day
+  ends and in which time zone. A forgotten password is reset with a link sent by email.
 - **Back to the real world.** After every 20 active minutes in a day the page blurs and asks
   whether the player shouldn't be out there instead. The browser keeps the count; the server
   never learns it.
@@ -168,11 +178,10 @@ written.
 
 ### End to end
 
-Two Playwright tests drive a real Chromium against the running app. [SixtySecondsEndToEndTest]
-goes from the register page to a checked-off habit in under 60 seconds, typing only a nickname,
-an email and a password.
-[GuildRaidEndToEndTest] has two players form a guild, and one player's habit shows up as damage
-on the other's screen.
+About 90 Playwright tests drive a real Chromium against the running app. Two of them tell the
+story best. [SixtySecondsEndToEndTest] goes from the register page to a checked-off habit in under
+60 seconds, typing only a nickname, an email and a password. [GuildRaidEndToEndTest] has two
+players form a guild, and one player's habit shows up as damage on the other's screen.
 
 ## How it is put together
 
@@ -203,6 +212,7 @@ flowchart TB
 | Schema | Flyway owns it, in versioned SQL migrations. Hibernate only validates (`ddl-auto: validate`) |
 | Data access | JPA for ordinary CRUD. Plain SQL through `JdbcClient` where SQL is the point: the raid update, streaks (a CTE: the DONE days since the last missed one), idempotent inserts (`ON CONFLICT DO NOTHING`) |
 | Login | Spring Security form login with a session cookie and CSRF tokens. Pages and API share one origin, so no JWT |
+| Email links | One-time links that confirm an address or reset a password. The link holds a random token and the database only its hash |
 | Errors | RFC 9457 problem details. Uniqueness is enforced by database constraints, and a violation is reported as `409` |
 | Frontend | HTML and JavaScript modules, no framework or build step. Player input is always inserted as text, never as HTML, so a name can't inject a script |
 | Tests | Integration tests run against a real Postgres in Docker (Testcontainers), not an in-memory substitute |
@@ -225,12 +235,11 @@ Needs JDK 25, Docker, and the `.env` file from above.
   public, the API is not: log in to the app first, then "Try it out" works for `GET` requests.
   Other requests also need a CSRF token, from `GET /api/auth/csrf`.
 
-## Limits and what's next
+## Limits
 
 - It installs as an app on a phone or desktop only from `localhost` or over HTTPS, and it needs
   the server: there is no offline mode.
 - A player is in one guild at a time.
-- Next: guild notifications.
 
 [ActivityService]: src/main/java/io/github/vojtechjanku/overpowered/activity/ActivityService.java
 [RaidService]: src/main/java/io/github/vojtechjanku/overpowered/guild/RaidService.java
