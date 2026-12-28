@@ -475,7 +475,7 @@ export const copy = {
   },
   agora: {
     title: "Agora",
-    subtitle: "Items, mostly for looks.",
+    subtitle: "The marketplace of wonders, where gold turns into drip.",
     gold: "Gold",
     closed: (opensOnDay, dayNumber) =>
       `The Agora opens on your day ${opensOnDay}. Today is day ${dayNumber}.`,
@@ -536,9 +536,8 @@ export const copy = {
     begin: "Begin",
     stop: "Stop",
     wall: "Stare into a wall",
-    wallIntro: "Stop. Do nothing, and let yourself be bored. That is where new ideas come from.",
-    duration: "Duration",
-    minutes: (n) => `${n} min`,
+    wallIntro: "Three minutes. Find an actual wall and stare into it. "
+      + "Let yourself be bored - that is where new ideas come from.",
     practiceFirst: (aura) => `The first practice of the day brings +${aura} Aura and charges your class skill.`,
     practiceDone: "Today's practice is already counted. You may still practise.",
     finished: "Finished.",

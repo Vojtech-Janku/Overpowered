@@ -84,7 +84,7 @@ class MonasteryEndToEndTest extends EndToEndTest {
     }
 
     /**
-     * The timers run on Playwright's fake clock: a minute and five minutes pass in an instant. The
+     * The timers run on Playwright's fake clock: a minute and three minutes pass in an instant. The
      * first practice also charges the class skill (ClassSkillIntegrationTest checks the charge).
      */
     @Test
@@ -135,20 +135,21 @@ class MonasteryEndToEndTest extends EndToEndTest {
     }
 
     /**
-     * Staring into a wall: three, five or ten minutes, a blank wall with no clock, and no way out
+     * Staring into a wall: always three minutes, a blank wall with no clock, and no way out
      * until the time is up, by button, Escape or Tab to the page beneath.
      */
     @Test
-    void theWallOffersThreeFiveOrTenMinutesAndCannotBeLeft() {
+    void theWallTakesThreeMinutesAndCannotBeLeft() {
         Page page = register(uniqueUsername("wall"), "Fighter");
         page.clock().install();
         page.navigate(url("/monastery.html"));
         Locator wallPanel = page.locator("section").filter(new Locator.FilterOptions().setHasText("Stare into a wall"));
         Locator wall = page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("Stare into a wall"));
 
-        assertThat(wallPanel.getByRole(AriaRole.RADIO)).hasCount(3);
-        assertThat(wallPanel.locator("label")).hasText(new String[] {"3 min", "5 min", "10 min"});
-        assertThat(wallPanel.getByRole(AriaRole.RADIO, new Locator.GetByRoleOptions().setName("3 min"))).isChecked();
+        assertThat(wallPanel).containsText("Three minutes. Find an actual wall and stare into it. "
+                + "Let yourself be bored - that is where new ideas come from.");
+        // One length, so there is nothing to choose.
+        assertThat(wallPanel.getByRole(AriaRole.RADIO)).hasCount(0);
 
         wallPanel.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Begin")).click();
         assertThat(wall).isVisible();
@@ -163,7 +164,9 @@ class MonasteryEndToEndTest extends EndToEndTest {
                     + " || document.querySelector('.wall').contains(document.activeElement)"));
         }
 
-        page.clock().runFor(3 * 60_000 + 1_000);
+        page.clock().runFor(3 * 60_000 - 2_000);
+        assertThat(wall).isVisible();
+        page.clock().runFor(3_000);
         assertThat(wall).isHidden();
         assertThat(wallPanel.locator(".practice-note")).hasText("Finished. +1 Aura");
     }
