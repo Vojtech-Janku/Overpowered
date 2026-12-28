@@ -678,11 +678,19 @@ public class HabitService {
             awardAura(userId, Rewards.PERFECT_DAY_AURA, "PERFECT_DAY", yesterday, now);
         } else if (result.total() > 0 && result.done() == 0 && result.goalTicks() == 0
                 && !petrification.wasStoneOn(userId, yesterday) && !alreadyFallen(userId, yesterday)) {
-            // A fall: it costs Aura, and the Monastery offers a reflection that wins some back.
-            awardAura(userId, Rewards.MISSED_DAY_AURA, "MISSED_DAY", yesterday, now);
+            // A fall: it costs a part of the player's Aura, and the Monastery offers a reflection that
+            // wins some back. Without Aura it costs nothing, but it is written down as a fall too.
+            awardAura(userId, -Rewards.auraLostInAFall(auraOf(userId)), "MISSED_DAY", yesterday, now);
         }
 
         generateFor(userId, today);
+    }
+
+    private long auraOf(Long userId) {
+        return jdbc.sql("SELECT COALESCE(SUM(amount), 0) FROM xp_event WHERE user_id = :userId AND stat = 'AURA'")
+            .param("userId", userId)
+            .query(Long.class)
+            .single();
     }
 
     /**

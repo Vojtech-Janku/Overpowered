@@ -17,6 +17,8 @@ import io.github.vojtechjanku.overpowered.TestcontainersConfiguration;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -64,7 +66,8 @@ class MonasteryIntegrationTest {
         mvc.perform(get("/api/monastery").session(player.session()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fallenDay").doesNotExist())
-                .andExpect(jsonPath("$.auraBack").value(3))
+                .andExpect(jsonPath("$.auraLost").doesNotExist())
+                .andExpect(jsonPath("$.auraBack").doesNotExist())
                 .andExpect(jsonPath("$.practiceDoneToday").value(false))
                 .andExpect(jsonPath("$.practiceAura").value(1))
                 .andExpect(jsonPath("$.practiceXp").doesNotExist())
@@ -128,6 +131,23 @@ class MonasteryIntegrationTest {
                 .andExpect(jsonPath("$.cracks").doesNotExist())
                 .andExpect(jsonPath("$.gilded").doesNotExist())
                 .andExpect(jsonPath("$.fallenDay").doesNotExist());
+    }
+
+    /** Half of what that fall took, rounded up, whatever the player has now. */
+    @ParameterizedTest
+    @CsvSource({"-30, 15", "-11, 6", "-1, 1", "0, 0"})
+    void aReflectionReturnsHalfOfWhatTheFallTook(int cost, int back) throws Exception {
+        var player = players.register("BARD");
+        LocalDate fallDay = today.minusDays(1);
+        fall(player, fallDay, cost);
+
+        fallenDay(player)
+                .andExpect(jsonPath("$.auraLost").value(-cost))
+                .andExpect(jsonPath("$.auraBack").value(back));
+        reflect(player, fallDay).andExpect(status().isCreated()).andExpect(jsonPath("$.reward.aura").value(back));
+
+        assertThat(players.totalXp(player, "AURA")).isEqualTo(cost + back);
+        fallenDay(player).andExpect(jsonPath("$.fallenDay").doesNotExist());
     }
 
     @Test
@@ -307,10 +327,15 @@ class MonasteryIntegrationTest {
 
     /** A missed day, as the daily reset writes it. */
     private void fall(Player player, LocalDate day) {
+        fall(player, day, -5);
+    }
+
+    private void fall(Player player, LocalDate day, int cost) {
         jdbc.sql("""
                 INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
-                VALUES (:userId, 'AURA', -5, 'MISSED_DAY', :day, now())
+                VALUES (:userId, 'AURA', :cost, 'MISSED_DAY', :day, now())
                 """)
+                .param("cost", cost)
                 .param("userId", player.id())
                 .param("day", day)
                 .update();

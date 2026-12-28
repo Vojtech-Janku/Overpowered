@@ -61,9 +61,13 @@ public class MonasteryService {
         }
     }
 
-    /** {@code wallBell}: the player wants to hear when the time at the wall is up. */
-    public record MonasteryView(LocalDate fallenDay, int auraBack, boolean practiceDoneToday, int practiceAura,
-                                boolean wallBell, List<ReflectionView> reflections) { }
+    /**
+     * {@code fallenDay} is the fall to reflect on, {@code auraLost} what it took and {@code auraBack}
+     * what the reflection returns; all three are null without one. {@code wallBell}: the player wants
+     * to hear when the time at the wall is up.
+     */
+    public record MonasteryView(LocalDate fallenDay, Integer auraLost, Integer auraBack,
+                                boolean practiceDoneToday, int practiceAura, boolean wallBell, List<ReflectionView> reflections) { }
 
     /** {@code lesson} answers what happened and what the player takes from it; {@code reminder}, why they started. */
     public record ReflectionView(LocalDate fallDay, String lesson, String reminder, OffsetDateTime createdAt) { }
@@ -88,7 +92,9 @@ public class MonasteryService {
                 .param("limit", REFLECTIONS_SHOWN)
                 .query(ReflectionView.class)
                 .list();
-        return new MonasteryView(fallenDay(userId, today).orElse(null), Rewards.REFLECTION_AURA,
+        Optional<Fall> fall = openFall(userId, today);
+        return new MonasteryView(fall.map(Fall::day).orElse(null), fall.map(Fall::auraLost).orElse(null),
+                fall.map(Fall::auraBack).orElse(null),
                 practiceDoneOn(userId, today), Rewards.PRACTICE_AURA, player.isWallBell(), reflections);
     }
 
@@ -98,7 +104,7 @@ public class MonasteryService {
      * one fall.
      */
     private static final String OPEN_FALLS = """
-            SELECT fall.period_start
+            SELECT fall.period_start AS day, -fall.amount AS aura_lost
             FROM xp_event fall
             WHERE fall.user_id = :userId AND fall.source = 'MISSED_DAY'
               AND NOT EXISTS (SELECT 1 FROM habit_instance up
@@ -111,13 +117,24 @@ public class MonasteryService {
                               WHERE skipped.user_id = fall.user_id AND skipped.fall_day = fall.period_start)
             """;
 
-    /** The latest fall the player can still atone for. Empty when there is none. */
+    private record Fall(LocalDate day, int auraLost) {
+
+        int auraBack() {
+            return Rewards.auraBackAfterAFall(auraLost);
+        }
+    }
+
+    /** The day of the latest fall the player can still atone for. Empty when there is none. */
     @Transactional(readOnly = true)
     public Optional<LocalDate> fallenDay(long userId, LocalDate today) {
+        return openFall(userId, today).map(Fall::day);
+    }
+
+    private Optional<Fall> openFall(long userId, LocalDate today) {
         return jdbc.sql(OPEN_FALLS + "ORDER BY fall.period_start DESC LIMIT 1")
                 .param("userId", userId)
                 .param("windowStart", today.minusDays(Rewards.ATONEMENT_WINDOW_DAYS))
-                .query(LocalDate.class)
+                .query(Fall.class)
                 .optional();
     }
 
@@ -129,7 +146,7 @@ public class MonasteryService {
     @Transactional
     public ReflectionResult reflect(long userId, LocalDate fallDay, String lesson, String reminder) {
         playerLock.lock(userId);
-        requireOpenFall(userId, fallDay);
+        int auraBack = requireOpenFall(userId, fallDay).auraBack();
         OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
         ReflectionView reflection = jdbc.sql("""
                 INSERT INTO reflection (user_id, fall_day, lesson, reminder, created_at)
@@ -148,11 +165,11 @@ public class MonasteryService {
                 VALUES (:userId, 'AURA', :amount, 'ATONEMENT', :fallDay, :now)
                 """)
                 .param("userId", userId)
-                .param("amount", Rewards.REFLECTION_AURA)
+                .param("amount", auraBack)
                 .param("fallDay", fallDay)
                 .param("now", now)
                 .update();
-        return new ReflectionResult(reflection, Reward.aura(Rewards.REFLECTION_AURA));
+        return new ReflectionResult(reflection, Reward.aura(auraBack));
     }
 
     /**
@@ -194,23 +211,17 @@ public class MonasteryService {
         return new PracticeResult(true, result.reward());
     }
 
-    /** 409 unless {@code fallDay} is a fall within the window, neither atoned for nor skipped. */
-    private void requireOpenFall(long userId, LocalDate fallDay) {
+    /** The fall of {@code fallDay}; 409 unless it is within the window, neither atoned for nor skipped. */
+    private Fall requireOpenFall(long userId, LocalDate fallDay) {
         LocalDate today = users.findById(userId).orElseThrow().today(clock);
-        if (!isOpenFall(userId, fallDay, today)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "%s is not a fall you can still reflect on".formatted(fallDay));
-        }
-    }
-
-    private boolean isOpenFall(long userId, LocalDate fallDay, LocalDate today) {
         return jdbc.sql(OPEN_FALLS + "AND fall.period_start = :fallDay")
                 .param("userId", userId)
                 .param("windowStart", today.minusDays(Rewards.ATONEMENT_WINDOW_DAYS))
                 .param("fallDay", fallDay)
-                .query(LocalDate.class)
+                .query(Fall.class)
                 .optional()
-                .isPresent();
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "%s is not a fall you can still reflect on".formatted(fallDay)));
     }
 
     private boolean practiceDoneOn(long userId, LocalDate day) {

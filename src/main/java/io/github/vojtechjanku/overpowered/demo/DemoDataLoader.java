@@ -197,7 +197,8 @@ class DemoDataLoader implements ApplicationRunner {
                         VALUES (:userId, 'AURA', :amount, :source, :day, :at)
                         """)
                         .param("userId", userId)
-                        .param("amount", letter == 'D' ? Rewards.PERFECT_DAY_AURA : Rewards.MISSED_DAY_AURA)
+                        .param("amount", letter == 'D'
+                                ? Rewards.PERFECT_DAY_AURA : -Rewards.auraLostInAFall(auraSoFar(userId)))
                         .param("source", letter == 'D' ? "PERFECT_DAY" : "MISSED_DAY")
                         .param("day", day)
                         .param("at", day.plusDays(1).atStartOfDay(PRAGUE).toOffsetDateTime())
@@ -307,8 +308,24 @@ class DemoDataLoader implements ApplicationRunner {
                 .update();
     }
 
+    /** The history is written day by day, so this is what the player had on the day being written. */
+    private long auraSoFar(long userId) {
+        return jdbc.sql("SELECT COALESCE(SUM(amount), 0) FROM xp_event WHERE user_id = :userId AND stat = 'AURA'")
+                .param("userId", userId)
+                .query(Long.class)
+                .single();
+    }
+
     /** The reflection written the day after the fall, and the Aura it won back. */
     private void reflectOnFall(long userId, LocalDate fallDay, String lesson, String reminder) {
+        int lost = jdbc.sql("""
+                SELECT -amount FROM xp_event
+                WHERE user_id = :userId AND source = 'MISSED_DAY' AND period_start = :fallDay
+                """)
+                .param("userId", userId)
+                .param("fallDay", fallDay)
+                .query(Integer.class)
+                .single();
         OffsetDateTime at = fallDay.plusDays(1).atTime(21, 0).atZone(PRAGUE).toOffsetDateTime();
         jdbc.sql("""
                 INSERT INTO reflection (user_id, fall_day, lesson, reminder, created_at)
@@ -325,7 +342,7 @@ class DemoDataLoader implements ApplicationRunner {
                 VALUES (:userId, 'AURA', :amount, 'ATONEMENT', :fallDay, :at)
                 """)
                 .param("userId", userId)
-                .param("amount", Rewards.REFLECTION_AURA)
+                .param("amount", Rewards.auraBackAfterAFall(lost))
                 .param("fallDay", fallDay)
                 .param("at", at)
                 .update();

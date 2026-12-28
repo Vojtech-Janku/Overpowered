@@ -82,8 +82,9 @@ class DemoDataLoaderIntegrationTest {
         assertThat(status.dayNumber()).isEqualTo(10);
         assertThat(status.marketOpen()).isTrue();
         assertThat(status.fallenDay()).isEqualTo(today.minusDays(4));
-        // 6 perfect days, 2 falls, 7 missions, 1 reflection, 2 paid flexes, 2 kudos, 1 practice.
-        assertThat(status.aura()).isEqualTo(6 * 10 - 2 * 5 + 7 * 3 + 3 + 2 * 2 + 2 + 1);
+        // 6 perfect days, 7 missions, 2 paid flexes, 2 kudos, 1 practice; a fall at 13 Aura with its
+        // reflection and one at 40.
+        assertThat(status.aura()).isEqualTo(6 * 10 + 7 * 3 + 2 * 2 + 2 + 1 - 2 + 1 - 4);
         // 13 habits, 7 missions, 3 past quests and the sofa, minus the helmet and the lantern.
         assertThat(status.gold()).isEqualTo(13 * 5 + 7 * 5 + (20 + 10 + 20) + 20 - (80 + 50));
         assertThat(status.equipped()).hasSize(1);

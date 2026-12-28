@@ -67,7 +67,8 @@ The Android app opens the live site in a window of its own: [android/README.md](
   wear shows on it, and the more Aura they have, the stronger the aura around it. They can change
   their class later and keep their Aura, gold, gear and levels.
 - **Agora and Monastery.** From the third day, gold buys gear for the avatar in the Agora, the
-  market. After a fall, a reflection in the Monastery wins some Aura back; skipping it wins nothing.
+  market. A fall costs a tenth of the player's Aura; a reflection in the Monastery wins half of
+  that back, and skipping it wins nothing.
   Otherwise, the first breathing or wall-staring of the day there charges the class skill. For
   those who switch it on, a soft bell ends the three minutes at the wall.
 - **Petrification.** For days away, a player turns to stone in a chamber of the Monastery, for up

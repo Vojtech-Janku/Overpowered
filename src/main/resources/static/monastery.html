@@ -123,7 +123,7 @@
           button.disabled = skip.disabled = true;
           try {
             const { reward } = await api.post("/api/monastery/reflections", body);
-            toast(`${t.reflected} ${rewardText(reward)}`);
+            toast(reward.aura ? `${t.reflected} ${rewardText(reward)}` : t.reflected);
             await Promise.allSettled([load(), refreshHeader()]);
           } catch (error) {
             toast(messageFor(error, t.errors), "error");
@@ -134,7 +134,7 @@
       el("p", { className: "lead" }, t.reflectionIntro(formatDay(monastery.fallenDay))),
       field("lesson", t.lesson, 1000, 5),
       field("reminder", t.reminder, 500, 3),
-      el("p", { className: "note" }, t.auraBack(monastery.auraBack)),
+      el("p", { className: "note" }, t.auraBack(monastery.auraLost, monastery.auraBack)),
       button,
       skip);
       return el("section", { className: "panel" }, el("h2", {}, t.reflection), form);

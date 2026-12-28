@@ -114,6 +114,8 @@ class QuestlineHabitIntegrationTest {
     @Test
     void theDeadlineIsTheHabitsLastDay() throws Exception {
         var player = player();
+        // With the 10 for the perfect Monday, 50 when the missed day closes.
+        players.hasAura(player, 40);
         long race = questline(player, "Run the race", MONDAY.plusDays(1));
         long run = habit(player, "Run 5 km");
         join(player, run, race);

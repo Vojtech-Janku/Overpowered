@@ -106,6 +106,17 @@ public class TestPlayers {
                 .update();
     }
 
+    /** Aura earned long ago, so the player has something to lose. */
+    public void hasAura(Player player, int amount) {
+        jdbc.sql("""
+                INSERT INTO xp_event (user_id, stat, amount, source, period_start, created_at)
+                VALUES (:userId, 'AURA', :amount, 'STREAK', DATE '2026-01-01', now())
+                """)
+                .param("userId", player.id())
+                .param("amount", amount)
+                .update();
+    }
+
     public long totalXp(Player player, String stat) {
         return jdbc.sql("SELECT COALESCE(SUM(amount), 0) FROM xp_event WHERE user_id = :userId AND stat = :stat")
                 .param("userId", player.id())
