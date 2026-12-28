@@ -107,8 +107,8 @@ class AccountController {
     record PasswordRequest(@NotBlank String current, @NewPassword String password) {
     }
 
-    /** {@code endsAt} is a full hour from midnight to six in the morning. */
-    record DayRequest(@NotNull @Min(0) @Max(6) Integer endsAt, @NotBlank String timezone) {
+    /** {@code endsAt} is a full hour counted from midnight: from -2, ten in the evening, to 4 in the morning. */
+    record DayRequest(@NotNull @Min(-2) @Max(4) Integer endsAt, @NotBlank String timezone) {
     }
 
     record WallBellRequest(@NotNull Boolean on) {

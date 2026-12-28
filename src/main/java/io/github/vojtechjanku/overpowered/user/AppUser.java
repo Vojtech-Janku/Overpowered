@@ -37,7 +37,7 @@ public class AppUser {
     @Column(nullable = false)
     private String timezone;
 
-    /** The hour the player's day ends at: 0 is midnight, 3 is three in the morning (V42). */
+    /** The hour the player's day ends at: 0 is midnight, 3 is three in the morning, -2 is ten in the evening (V48). */
     @Column(nullable = false)
     private short dayEndsAt;
 
@@ -127,7 +127,7 @@ public class AppUser {
         return ZoneId.of(timezone);
     }
 
-    /** The hour the player's day ends at, 0 to 6. */
+    /** The hour the player's day ends at, counted from midnight: from -2, ten in the evening, to 4. */
     public int getDayEndsAt() {
         return dayEndsAt;
     }
@@ -198,7 +198,7 @@ public class AppUser {
         LocalDate today = today(clock);
         boolean changedToday = dayChangedOn != null && clock.instant().isBefore(dayChangedUntil);
         if (!changedToday) {
-            dayChangedUntil = today.plusDays(1).atTime(dayEndsAt, 0).atZone(getTimezone()).toInstant();
+            dayChangedUntil = today.plusDays(1).atStartOfDay().plusHours(dayEndsAt).atZone(getTimezone()).toInstant();
         }
         this.dayChangedOn = today;
         this.timezone = timezone.getId();

@@ -133,12 +133,12 @@ damage is lost, and a boss that dies takes exactly one killing blow.
 
 ### 3. Midnight in every time zone
 
-A player's day is their local day, and it ends at midnight or at any full hour until 6 a.m., as they
-choose. A new hour or time zone starts with their next day, so it never brings back a day that is
-over. A scheduled job creates each player's habits for their local
-date and closes the day that ended: Aura for a perfect day, Aura lost for an empty one. Unique
-keys make a second run harmless, so the job simply runs every 15 minutes. The time comes from an
-injected `Clock`, which the tests replace with one they can move.
+A player's day is their local day. It ends at midnight, or at another full hour from 10 p.m. to
+4 a.m. if they choose so. A new hour or time zone starts with their next day, so it never brings
+back a day that is over. A scheduled job creates each player's habits for their local date and
+closes the day that ended: Aura for a perfect day, Aura lost for an empty one. Unique keys make a
+second run harmless, so the job simply runs every 15 minutes. The time comes from an injected
+`Clock`, which the tests replace with one they can move.
 
 Code: [DailyResetJob], [HabitService], `today` in [AppUser]. Test: [PlayerDayTest] checks the day for
 every kind of change; [DailyResetIntegrationTest] moves the clock past

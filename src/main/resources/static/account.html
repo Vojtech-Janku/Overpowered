@@ -72,7 +72,7 @@
           <div class="field">
             <label for="ends-at" data-copy="dayEndsAt"></label>
             <div class="slider">
-              <input type="range" name="endsAt" id="ends-at" min="0" max="6" step="1">
+              <input type="range" name="endsAt" id="ends-at" min="-2" max="4" step="1">
               <output for="ends-at"></output>
             </div>
           </div>
@@ -198,7 +198,8 @@
 
     const { endsAt } = formOf("day").elements;
     const deviceButton = document.getElementById("device-zone");
-    const hour = (value) => `${String(value).padStart(2, "0")}:00`;
+    // The server counts the hours from midnight: -2 is 22:00.
+    const hour = (value) => `${String((Number(value) + 24) % 24).padStart(2, "0")}:00`;
 
     function renderHour() {
       row("day").querySelector("output").value = hour(endsAt.value);

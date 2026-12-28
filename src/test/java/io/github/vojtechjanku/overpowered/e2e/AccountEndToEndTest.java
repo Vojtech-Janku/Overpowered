@@ -179,6 +179,15 @@ class AccountEndToEndTest extends EndToEndTest {
         page.reload();
         open(page, "End of the day");
         assertThat(slider).hasValue("3");
+
+        // From ten in the evening to four in the morning.
+        slider.press("End");
+        assertThat(row(page, "End of the day").locator("output")).hasText("04:00");
+        slider.press("Home");
+        assertThat(row(page, "End of the day").locator("output")).hasText("22:00");
+        assertThat(slider).hasAttribute("aria-valuetext", "22:00");
+        button(page, "Save").click();
+        assertThat(row(page, "End of the day").locator("summary")).containsText("22:00");
     }
 
     @Test
