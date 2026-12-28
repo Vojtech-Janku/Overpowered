@@ -550,4 +550,30 @@ export const copy = {
       409: "This fall can no longer be reflected on.",
     },
   },
+  // A break: the player turns to stone and nothing counts until they wake.
+  petrification: {
+    chamber: "Petrification chamber",
+    door: "For the days you have to be away.",
+    intro: [
+      "Turn to stone while you are away. Nothing hurts a statue: you won't fall, and your streaks wait for you.",
+      "A statue does nothing either: no\u00a0habits, no\u00a0quests, no\u00a0hits on\u00a0the\u00a0boss.",
+    ],
+    words: "What are you coming back to?",
+    until: "Petrified until (that day included)",
+    petrify: "Petrify myself",
+    leave: "Leave the chamber",
+    stone: (day) => `You are petrified until ${day.replaceAll(" ", "\u00a0")}, that\u00a0day\u00a0included.`,
+    wake: "Wake up",
+    notYet: (day) => `You can turn to stone again from ${day}.`,
+    // The server's reason for refusing what a statue tries on a page opened before it was one.
+    refused: "You are petrified",
+    // On the pages, while it lasts, and once after it.
+    line: (day) => `You are petrified until ${day}.`,
+    toChamber: "To the chamber",
+    awake: "You are awake. What you came back to:",
+    close: "Close",
+    state: "Petrified",
+    stateUntil: (day) => `Petrified until ${day}`,
+    statue: (description) => `${description}, turned to stone`,
+  },
 };

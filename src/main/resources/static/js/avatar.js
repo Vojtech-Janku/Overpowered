@@ -40,13 +40,13 @@ const isWide = (equipped) => equipped.some((item) => FLOATING.includes(item.art)
 /**
  * The avatar as one picture: the pose wearing the equipped items, put together by the server
  * (AvatarController). A bought weapon takes the place of the figure's own sword, staff or fiddle.
- * Without {@code effects}, the outline the aura is cut to.
+ * Without {@code effects}, the outline the aura is cut to; with {@code stone}, the statue of it.
  */
-export function avatarSrc(classCode, silhouette, equipped = [], effects = true) {
+export function avatarSrc(classCode, silhouette, equipped = [], effects = true, stone = false) {
   // Item names are lower case words and hyphens: safe in a URL as they are.
   const wear = equipped.map((item) => item.art).filter(Boolean).sort();
   const query = [wear.length ? `wear=${wear.join(",")}` : "", effects ? "" : "effects=false",
-    isWide(equipped) ? "wide=true" : ""].filter(Boolean);
+    isWide(equipped) ? "wide=true" : "", stone ? "stone=true" : ""].filter(Boolean);
   return `/avatar/${classCode.toLowerCase()}-${silhouette}.svg${query.length ? `?${query.join("&")}` : ""}`;
 }
 
@@ -219,10 +219,20 @@ export function memberStage(member, label) {
 }
 
 /**
- * The avatar stage for a status: { classCode, silhouette, aura, equipped }.
- * {@code label} is what a screen reader hears instead of the picture.
+ * The avatar stage for a status: { classCode, silhouette, aura, equipped }, or for a guildmate.
+ * {@code label} is what a screen reader hears instead of the picture. Someone petrified (a
+ * petrifiedUntil of their own, or a guildmate's petrified) stands as a statue, without an aura.
  */
-export function avatarStage({ classCode, silhouette, aura, equipped = [] }, label) {
+export function avatarStage({ classCode, silhouette, aura, equipped = [], petrified, petrifiedUntil }, label) {
+  if (petrified || petrifiedUntil) {
+    return el("div", {
+      className: isWide(equipped) ? "avatar stone wide" : "avatar stone",
+      role: "img",
+      ariaLabel: label,
+      dataset: { class: classCode },
+    }, el("div", { className: "body" },
+      el("img", { className: "figure", src: avatarSrc(classCode, silhouette, equipped, true, true), alt: "" })));
+  }
   const power = auraPower(aura);
   const src = avatarSrc(classCode, silhouette, equipped);
   // The aura follows the figure with what it wears, but not its glowing eyes or sparks.

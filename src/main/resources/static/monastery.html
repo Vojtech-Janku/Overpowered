@@ -21,9 +21,35 @@
       <p data-copy="subtitle"></p>
     </div>
     <p data-message hidden></p>
+    <div class="stone-line" data-stone hidden></div>
     <div class="columns">
       <div class="col" id="practice"></div>
       <div class="col">
+        <!-- A door to another room (chamber.js). -->
+        <section class="panel door-panel">
+          <button type="button" class="door" id="door">
+            <svg viewBox="0 0 120 150" aria-hidden="true">
+              <defs>
+                <linearGradient id="door-frame" x2="1" y2="1"><stop stop-color="#77736c"/><stop offset="1" stop-color="#2c2a28"/></linearGradient>
+                <linearGradient id="door-leaf" x2="1" y2="1"><stop stop-color="#46423d"/><stop offset="1" stop-color="#1b1a19"/></linearGradient>
+              </defs>
+              <path fill="url(#door-frame)" d="M4 150V62a56 56 0 0 1 112 0v88Z"/>
+              <path class="joints" d="M4 118h13M4 86h13M103 118h13M103 86h13M9 45l12 7M29 16l8 12M60 6v14M91 16l-8 12M111 45l-12 7"/>
+              <path class="light" d="M17 150V63a43 43 0 0 1 86 0v87Z"/>
+              <g class="leaf left">
+                <path fill="url(#door-leaf)" d="M17 150V63a43 43 0 0 1 42.3-43v130Z"/>
+                <path class="carving" d="M24 143v-34h28v34ZM24 101V66a36 36 0 0 1 28-35v70Z"/>
+                <circle class="ring" cx="51" cy="107" r="5"/>
+              </g>
+              <g class="leaf right">
+                <path fill="url(#door-leaf)" d="M103 150V63a43 43 0 0 0-42.3-43v130Z"/>
+                <path class="carving" d="M96 143v-34H68v34ZM96 101V66a36 36 0 0 0-28-35v70Z"/>
+                <circle class="ring" cx="69" cy="107" r="5"/>
+              </g>
+            </svg>
+            <span><strong data-copy="chamber"></strong><small data-copy="door"></small></span>
+          </button>
+        </section>
         <section class="panel">
           <h2 data-copy="past"></h2>
           <ul class="reflections" id="reflections"></ul>
@@ -34,20 +60,27 @@
   <script type="module">
     import { api } from "/js/api.js";
     import { readyBell } from "/js/bell.js";
+    import { enterChamber } from "/js/chamber.js";
     import { copy } from "/js/copy.js";
     import {
-      applyCopy, el, formatDay, messageFor, mountNav, refreshHeader, rewardText, showLoadFailure, toast,
+      applyCopy, el, formatDay, messageFor, mountNav, refreshHeader, restDeeds, rewardText, showLoadFailure, toast,
     } from "/js/ui.js";
     import { pauseScreenTime } from "/js/screen-time.js";
 
     const t = copy.monastery;
     applyCopy("monastery");
+    applyCopy("petrification", document.getElementById("door"));
 
     async function load() {
       const monastery = await api.get("/api/monastery");
-      document.getElementById("practice").replaceChildren(...(monastery.fallenDay
+      // A statue does not practise, but it may think about the last fall.
+      const practice = document.getElementById("practice");
+      practice.inert = false;
+      practice.toggleAttribute("data-deeds", !monastery.fallenDay);
+      practice.replaceChildren(...(monastery.fallenDay
         ? [reflectionPanel(monastery)]
         : [breathingPanel(monastery), wallPanel(monastery)]));
+      restDeeds();
       renderReflections(monastery.reflections);
     }
 
@@ -250,6 +283,20 @@
         el("div", { className: "timer" }, note, el("div", { className: "buttons" }, begin)));
     }
 
+    // ---- The door ----
+
+    const door = document.getElementById("door");
+    async function enter() {
+      stopRunning?.();
+      await enterChamber({
+        onChange: async () => {
+          await Promise.allSettled([refreshHeader(), load()]);
+          document.querySelector("[data-stone]").scrollIntoView({ block: "center" });
+        },
+      });
+    }
+    door.addEventListener("click", enter);
+
     // ---- Past reflections ----
 
     function renderReflections(reflections) {
@@ -265,6 +312,8 @@
     try {
       await mountNav("monastery");
       await load();
+      // The other places lead here with #chamber: straight through the door.
+      if (location.hash === "#chamber") await enter();
     } catch (error) {
       showLoadFailure(error);
     }
