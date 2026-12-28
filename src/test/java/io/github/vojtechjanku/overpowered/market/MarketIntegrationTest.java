@@ -34,7 +34,7 @@ import org.springframework.test.web.servlet.ResultActions;
 /**
  * The Market: closed until day 3, five items of each group for sale, cheapest group first, paid
  * from the gold ledger, one payment per item however often "buy" is pressed, and one item worn per
- * slot. An item no longer sold stays with whoever bought it.
+ * slot. An item that is not for sale is seen only by whoever has it.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
