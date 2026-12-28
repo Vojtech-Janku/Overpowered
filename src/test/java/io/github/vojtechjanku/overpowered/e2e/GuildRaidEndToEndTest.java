@@ -89,7 +89,7 @@ class GuildRaidEndToEndTest extends EndToEndTest {
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create")).click();
         String code = page.locator(".invite code").textContent();
 
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Copy")).click();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Copy").setExact(true)).click();
 
         assertThat(toast(page)).hasText("Copied.");
         // Paste it somewhere: the only way to see what really is on the clipboard.

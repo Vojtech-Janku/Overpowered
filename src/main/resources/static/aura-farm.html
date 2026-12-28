@@ -11,8 +11,9 @@
   <meta name="theme-color" content="#070b14">
   <script type="module" src="/js/pwa.js"></script>
 </head>
-<!-- The Aura Farm: where the character lives and where you flex. Also the guild. The avatar
-     stands without a heading on screen; screen readers still hear "Your character". -->
+<!-- The Aura Farm: first the player (the avatar, its gear, the stats), then the guild as a section of
+     its own: everyone's avatars together, the flexes, the wagers. The player's avatar stands without a
+     heading on screen; screen readers still hear "Your character". -->
 <body data-place="aura-farm">
   <header class="topbar"></header>
   <main class="place">
@@ -30,7 +31,11 @@
             <summary><h3 id="silhouette-title"></h3></summary>
             <div class="silhouettes" id="silhouettes" role="group" aria-labelledby="silhouette-title"></div>
           </details>
-          <h3 data-copy="equipped"></h3>
+        </section>
+      </div>
+      <div class="col">
+        <section class="panel" aria-labelledby="gear-title">
+          <h2 id="gear-title" data-copy="equipped"></h2>
           <ul class="gear" id="gear"></ul>
           <details class="fold" id="class-change">
             <summary><h3 data-copy="changeClass"></h3></summary>
@@ -43,36 +48,44 @@
           <div id="stats"></div>
         </section>
       </div>
-      <div class="col">
-        <section class="panel" aria-labelledby="flex-title">
-          <h2 id="flex-title" data-copy="flex"></h2>
-          <form id="flex-form" class="flex-form">
-            <label><span class="sr-only" data-copy="flexLabel"></span>
-              <input name="text" required maxlength="140" autocomplete="off" enterkeyhint="send"></label>
-            <button type="submit" data-copy="flexButton"></button>
-          </form>
-          <small class="flex-count" id="flex-count"></small>
-          <h3 data-copy="feed"></h3>
-          <ul class="feed" id="feed"></ul>
-        </section>
-        <details class="panel" id="wagers" hidden>
-          <summary>
-            <h2 data-copy="wagers"></h2>
-            <span class="fresh-dot" role="img" hidden></span>
-          </summary>
-          <p class="hint" data-copy="wagerHint"></p>
-          <ul class="rows"></ul>
-        </details>
-        <section class="panel" id="guild" aria-labelledby="guild-title">
-          <h2 id="guild-title"></h2>
-          <div id="guild-body"></div>
-        </section>
-      </div>
     </div>
+    <section class="guild" id="guild" aria-labelledby="guild-title">
+      <div class="guild-head">
+        <h2 id="guild-title"></h2>
+        <p id="guild-count"></p>
+      </div>
+      <div class="panel" id="guild-body"></div>
+      <div class="columns">
+        <div class="col">
+          <section class="panel" aria-labelledby="flex-title">
+            <h2 id="flex-title" data-copy="flex"></h2>
+            <form id="flex-form" class="flex-form">
+              <label><span class="sr-only" data-copy="flexLabel"></span>
+                <input name="text" required maxlength="140" autocomplete="off" enterkeyhint="send"></label>
+              <button type="submit" data-copy="flexButton"></button>
+            </form>
+            <small class="flex-count" id="flex-count"></small>
+            <h3 data-copy="feed"></h3>
+            <ul class="feed" id="feed"></ul>
+          </section>
+        </div>
+        <div class="col" id="guild-side">
+          <details class="panel" id="wagers" hidden>
+            <summary>
+              <h2 data-copy="wagers"></h2>
+              <span class="fresh-dot" role="img" hidden></span>
+            </summary>
+            <p class="hint" data-copy="wagerHint"></p>
+            <ul class="rows"></ul>
+          </details>
+          <section class="panel" id="guild-invite" aria-labelledby="invite-title"></section>
+        </div>
+      </div>
+    </section>
   </main>
   <script type="module">
     import { api } from "/js/api.js";
-    import { avatarStage, itemPicture, silhouetteSrc } from "/js/avatar.js";
+    import { avatarStage, itemPicture, memberStage, silhouetteSrc } from "/js/avatar.js";
     import { copy } from "/js/copy.js";
     import {
       applyCopy, auraHelpButton, bar, copyTextOf, el, messageFor, mountNav, refreshHeader, showLoadFailure, statChips,
@@ -85,7 +98,6 @@
     applyCopy("auraFarm");
     // After the heading, not in it: the heading's text comes from copy.js and would wipe it.
     document.getElementById("stats-title").after(statHelpButton());
-    document.getElementById("guild-title").textContent = g.title;
 
     let classes = [];
     let classNames = {};
@@ -108,11 +120,7 @@
           el("span", { className: "aura-number" }, `${status.aura} ${copy.header.aura}`), auraHelp));
 
       const gear = document.getElementById("gear");
-      gear.replaceChildren(...status.equipped.map((item) => el("li", {},
-        itemPicture(item) ?? el("span"),
-        el("span", {}, el("span", { className: "slot" }, copy.agora.slot[item.slot] ?? item.slot), el("br"),
-          item.name && el("strong", { className: "item-name" }, item.name),
-          item.description))));
+      gear.replaceChildren(...gearItems(status.equipped));
       if (status.equipped.length === 0) gear.append(el("li", { className: "empty" }, t.nothingEquipped));
 
       // The class's own five poses.
@@ -125,12 +133,20 @@
         }, el("img", { src: silhouetteSrc(status.classCode, i + 1), alt: "" }))));
     }
 
+    function gearItems(equipped) {
+      return equipped.map((item) => el("li", {},
+        itemPicture(item) ?? el("span"),
+        el("span", {}, el("span", { className: "slot" }, copy.agora.slot[item.slot] ?? item.slot), el("br"),
+          item.name && el("strong", { className: "item-name" }, item.name),
+          item.description)));
+    }
+
     async function pickSilhouette(button, n) {
       button.disabled = true;
       try {
         await api.patch("/api/me/silhouette", { silhouette: n });
         const status = await refreshHeader();
-        if (status) renderCharacter(status);
+        if (status) await render(status);
         const picker = document.getElementById("silhouette-picker");
         picker.open = false;
         picker.querySelector("summary").focus(); // the pressed button is gone; stay in the same place
@@ -256,7 +272,13 @@
     const wagers = wagerPanel({ panel: document.getElementById("wagers"), onWin: refreshAndRender });
 
     async function renderGuild(guild) {
+      const title = document.getElementById("guild-title");
       const body = document.getElementById("guild-body");
+      title.textContent = guild ? guild.name : g.title;
+      title.classList.toggle("guild-name", Boolean(guild));
+      document.getElementById("guild-count").textContent = guild ? g.members(guild.memberCount) : "";
+      // Without a guild there are no wagers and nobody to invite: the flexes take the whole width.
+      document.getElementById("guild-side").hidden = !guild;
       if (!guild) {
         body.replaceChildren(el("p", { className: "empty" }, g.none),
           el("div", { className: "guild-forms" },
@@ -267,10 +289,19 @@
         return;
       }
       const members = await api.get(`/api/guilds/${guild.id}/members`);
+      // Who is in the guild, in the order they joined, as they look. Their Aura is fun to see, but it
+      // is no leaderboard: no ranks. The others are greyed (app.css), so the player stands out.
+      body.replaceChildren(el("ul", { className: "members" }, members.map((member) =>
+        el("li", { className: member.me ? "me" : "" }, el("button", {
+          type: "button",
+          onclick: () => showMember(member),
+        }, Object.assign(memberStage(member, null), { ariaHidden: "true" }),
+        el("strong", { className: "member-name" }, member.displayName),
+        el("span", { className: "member-aura" }, g.memberAura(member.aura)))))));
+
       const inviteCode = el("code", {}, guild.inviteCode);
-      body.replaceChildren(
-        el("p", { className: "guild-name" }, guild.name),
-        el("p", { className: "muted" }, g.members(guild.memberCount)),
+      document.getElementById("guild-invite").replaceChildren(
+        el("h2", { id: "invite-title" }, g.inviteTitle),
         el("p", { className: "invite" }, el("span", { className: "muted" }, `${g.inviteCode}:`), inviteCode,
           el("button", {
             type: "button",
@@ -280,13 +311,6 @@
               else toast(g.copyFailed, "error");
             },
           }, g.copyCode)),
-        // Who is in the guild, in the order they joined. Their Aura is fun to see, but it is no
-        // leaderboard: no ranks.
-        el("h3", {}, g.membersTitle),
-        el("ul", { className: "members" }, members.map((member) => el("li", {},
-          el("span", { className: "member-name" }, member.displayName),
-          el("span", { className: "muted" }, classNames[member.classCode] ?? member.classCode),
-          el("span", { className: "member-aura" }, g.memberAura(member.aura))))),
         el("button", {
           type: "button",
           className: "danger",
@@ -300,6 +324,25 @@
             }
           },
         }, g.leave));
+    }
+
+    /** One member large, in their colours, with what they wear. The next tap anywhere puts them away. */
+    function showMember(member) {
+      const className = classNames[member.classCode] ?? member.classCode;
+      const box = el("dialog", {
+        className: "member-box",
+        ariaLabel: member.displayName,
+        onclick: () => box.close(),
+        onclose: () => box.remove(),
+      },
+        memberStage(member, t.avatarDescription(className, member.aura)),
+        el("p", { className: "avatar-caption" },
+          el("span", { className: "name" }, member.displayName),
+          el("span", { className: "sub" }, className, " · ",
+            el("span", { className: "aura-number" }, g.memberAura(member.aura)))),
+        el("ul", { className: "gear" }, gearItems(member.equipped)));
+      document.body.append(box);
+      box.showModal();
     }
 
     /** A one-field form (a heading, a label, a button) that sends its value, then redraws. */
@@ -341,11 +384,11 @@
       [status, classes, auraRules] = await Promise.all(
         [mountNav("aura-farm"), api.get("/api/classes"), api.get("/api/aura-rules")]);
       // Loot put on from its card: the avatar wears it at once.
-      document.addEventListener("equipped", (event) => event.detail && renderCharacter(event.detail));
+      document.addEventListener("equipped", (event) => event.detail && render(event.detail));
       auraHelp = auraHelpButton(auraRules);
       classNames = Object.fromEntries(classes.map((c) => [c.code, c.name]));
       await Promise.all([render(status), loadFeed(), wagers.load()]);
-      // The Dungeon links here with #guild; the panel only has its height now.
+      // The Dungeon links here with #guild; the section only has its place now.
       if (location.hash === "#guild") document.getElementById("guild").scrollIntoView();
     } catch (error) {
       showLoadFailure(error);

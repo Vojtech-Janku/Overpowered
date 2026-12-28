@@ -204,4 +204,65 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         assertThat(alice.locator("[data-aura]")).hasText("3");
         assertThat(alice.locator(".feed > li").first()).containsText("Kudos 1");
     }
+
+    /**
+     * The guild is a section of its own under the player. Everyone in it stands there as their avatar;
+     * the others are greyed, so the player stays the one who shines.
+     */
+    @Test
+    void theGuildStandsUnderThePlayerAndOnlyThePlayersOwnAvatarHasItsColours() {
+        Page alice = register(uniqueUsername("alice"), "Fighter");
+        String bobName = uniqueUsername("bob");
+        Page bob = register(bobName, "Sorcerer");
+        goTo(alice, "Aura Farm");
+        alice.getByLabel("Guild name").fill("Group Photo");
+        alice.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create")).click();
+        String code = alice.locator(".invite code").textContent();
+        goTo(bob, "Aura Farm");
+        bob.getByLabel("Invite code").fill(code);
+        bob.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Join")).click();
+        assertThat(bob.locator(".guild-name")).hasText("Group Photo");
+        // Bob's pick shows on him in the guild at once, not only on top of the page.
+        bob.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Tall staff")).click();
+        assertThat(bob.locator(".members li.me .figure")).hasAttribute("src", "/avatar/sorcerer-3.svg");
+        jdbc.sql("""
+                INSERT INTO player_item (user_id, item_id, slot, equipped, bought_at)
+                SELECT u.id, i.id, i.slot, true, now() FROM app_user u, item i
+                WHERE u.username = :username AND i.art = 'deep-hood'
+                """).param("username", bobName).update();
+
+        alice.reload();
+        Locator members = alice.locator(".members li");
+        assertThat(members).hasCount(2);
+        assertThat(members.nth(1).locator(".figure")).hasAttribute("src", "/avatar/sorcerer-3.svg?wear=deep-hood");
+        var grey = java.util.regex.Pattern.compile("grayscale");
+        assertThat(members.nth(0)).hasClass("me");
+        assertThat(members.nth(0).locator(".avatar")).not().hasCSS("filter", grey);
+        assertThat(members.nth(1).locator(".avatar")).hasCSS("filter", grey);
+        // Alice has no silhouette yet: a faint Fighter stands in for her.
+        assertThat(members.nth(0).locator(".avatar")).hasClass(java.util.regex.Pattern.compile("unpicked"));
+
+        // Everything about the player first, then the guild: on a computer and on a phone.
+        for (int width : new int[] {1280, 375}) {
+            alice.setViewportSize(width, 800);
+            double guildTop = alice.locator("#guild").boundingBox().y;
+            for (String own : new String[] {"#silhouette-picker", "#gear", "#stats"}) {
+                var box = alice.locator(own).boundingBox();
+                org.assertj.core.api.Assertions.assertThat(box.y + box.height).as(own).isLessThanOrEqualTo(guildTop);
+            }
+            org.assertj.core.api.Assertions.assertThat(alice.locator(".feed").boundingBox().y).isGreaterThan(guildTop);
+            org.assertj.core.api.Assertions.assertThat((Integer) alice.evaluate("document.documentElement.scrollWidth"))
+                    .isLessThanOrEqualTo(width);
+        }
+
+        // A tap shows Bob large, in his colours, with what he wears. The next tap puts him away.
+        members.nth(1).getByRole(AriaRole.BUTTON).click();
+        Locator box = alice.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName(bobName));
+        assertThat(box).containsText("Sorcerer");
+        assertThat(box).containsText("0 Aura");
+        assertThat(box).containsText("A deep hood with only darkness where the face should be.");
+        assertThat(box.locator(".avatar")).not().hasCSS("filter", grey);
+        box.locator(".avatar").click();
+        assertThat(box).hasCount(0);
+    }
 }

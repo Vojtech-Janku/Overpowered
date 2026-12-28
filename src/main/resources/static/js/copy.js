@@ -450,7 +450,8 @@ export const copy = {
     copied: "Copied.",
     copyFailed: "Could not copy. The code is selected, so copy it by hand.",
     members: (n) => `${n} member${n === 1 ? "" : "s"}`,
-    membersTitle: "Members",
+    // Under the avatars: how to get someone in, and the way out.
+    inviteTitle: "Invite",
     memberAura: (n) => `${n} Aura`,
     leave: "Leave guild",
     leaveConfirm: "Leave the guild? Your hits and aura stay yours.",

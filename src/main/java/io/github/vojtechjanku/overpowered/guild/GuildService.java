@@ -3,6 +3,7 @@ package io.github.vojtechjanku.overpowered.guild;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -12,26 +13,39 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import io.github.vojtechjanku.overpowered.market.MarketService;
+import io.github.vojtechjanku.overpowered.market.MarketService.EquippedItem;
+
 @Service
 public class GuildService {
 
     private final GuildRepository guilds;
     private final GuildMemberRepository members;
+    private final MarketService market;
     private final JdbcClient jdbc;
     private final Clock clock;
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int INVITE_CODE_LENGTH = 8;
     private static final String INVITE_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-    public GuildService(GuildRepository guilds, GuildMemberRepository members, JdbcClient jdbc, Clock clock) {
+    public GuildService(GuildRepository guilds, GuildMemberRepository members, MarketService market,
+                        JdbcClient jdbc, Clock clock) {
         this.guilds = guilds;
         this.members = members;
+        this.market = market;
         this.jdbc = jdbc;
         this.clock = clock;
     }
 
-    /** One member of a guild, as the member list shows them. The Aura is all theirs, from before joining too. */
-    public record MemberEntry(String displayName, String classCode, long aura) { }
+    /**
+     * One member of a guild, as they stand among the others: their avatar and what it wears.
+     * {@code silhouette} is null until they pick one. The Aura is all theirs, from before joining too.
+     * {@code me} marks the player who asks.
+     */
+    public record MemberEntry(String displayName, String classCode, Integer silhouette, long aura,
+                              List<EquippedItem> equipped, boolean me) { }
+
+    private record Member(long id, String displayName, String classCode, Integer silhouette, long aura) { }
 
     /** The guild's members in the order they joined, not ranked by Aura. Members only, 404 otherwise. */
     @Transactional(readOnly = true)
@@ -42,8 +56,8 @@ public class GuildService {
         if (!isMember) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such guild");
         }
-        return jdbc.sql("""
-                SELECT u.display_name, u.class_code,
+        List<Member> found = jdbc.sql("""
+                SELECT u.id, u.display_name, u.class_code, u.silhouette,
                        (SELECT COALESCE(SUM(e.amount), 0) FROM xp_event e
                         WHERE e.user_id = u.id AND e.stat = 'AURA') AS aura
                 FROM guild_member gm
@@ -52,8 +66,13 @@ public class GuildService {
                 ORDER BY gm.joined_at, u.id
                 """)
                 .param("guildId", guildId)
-                .query(MemberEntry.class)
+                .query(Member.class)
                 .list();
+        Map<Long, List<EquippedItem>> worn = market.equipped(found.stream().map(Member::id).toList());
+        return found.stream()
+                .map(m -> new MemberEntry(m.displayName(), m.classCode(), m.silhouette(), m.aura(),
+                        worn.getOrDefault(m.id(), List.of()), m.id() == userId))
+                .toList();
     }
 
     /** A new guild with the creator as its first member, in one transaction: never one without the other. */
