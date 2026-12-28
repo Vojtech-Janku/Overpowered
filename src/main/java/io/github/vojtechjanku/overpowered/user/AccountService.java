@@ -67,6 +67,13 @@ public class AccountService {
         return users.save(user);
     }
 
+    @Transactional
+    public AppUser setWallBell(long userId, boolean on) {
+        AppUser user = users.findById(userId).orElseThrow();
+        user.setWallBell(on);
+        return users.save(user);
+    }
+
     /** Accepts region ids (Europe/Prague) only, not fixed offsets (+01:00), which ignore summer time. */
     static ZoneId ianaZone(String id) {
         if (!ZoneId.getAvailableZoneIds().contains(id)) {

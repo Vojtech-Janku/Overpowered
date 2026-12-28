@@ -91,6 +91,11 @@
           <button type="submit" data-copy="save"></button>
         </form>
       </details>
+      <div class="setting switch">
+        <h3><label for="wall-bell" data-copy="wallBell"></label></h3>
+        <p class="hint" id="wall-bell-note" data-copy="wallBellNote"></p>
+        <input type="checkbox" role="switch" id="wall-bell" aria-describedby="wall-bell-note">
+      </div>
     </section>
     </div>
     <!-- A POST: a GET logout could be triggered by any <img> on another site. -->
@@ -101,6 +106,7 @@
   <script type="module">
     import { api } from "/js/api.js";
     import { addCsrfField, checkRepeated } from "/js/auth.js";
+    import { readyBell } from "/js/bell.js";
     import { copy } from "/js/copy.js";
     import { applyCopy, el, messageFor, mountNav, refreshHeader, showLoadFailure, toast } from "/js/ui.js";
     import { cityOfZone, deviceZone, sameZone, zoneField } from "/js/zones.js";
@@ -220,6 +226,23 @@
       toast(t.dayChanged);
     });
 
+    // ---- The bell at the wall: a switch, saved as it is flipped ----
+
+    const bell = document.getElementById("wall-bell");
+    bell.addEventListener("change", async () => {
+      // Heard at once: what it sounds like, and whether this device is muted.
+      if (bell.checked) readyBell()();
+      bell.disabled = true;
+      try {
+        await api.put("/api/me/wall-bell", { on: bell.checked });
+      } catch (error) {
+        bell.checked = !bell.checked; // the server said no: show the real state again
+        toast(messageFor(error), "error");
+      } finally {
+        bell.disabled = false;
+      }
+    });
+
     // Before anything else, and whatever happens to the rest: the way out always works.
     const logout = addCsrfField(document.getElementById("logout"));
     try {
@@ -228,6 +251,7 @@
       renderNickname(me);
       renderEmail(email);
       renderDay(me);
+      bell.checked = me.wallBell;
       document.getElementById("settings").hidden = false;
       await logout;
     } catch (error) {

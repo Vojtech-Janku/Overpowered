@@ -77,6 +77,27 @@ class AccountIntegrationTest {
         session = sessionOf(login);
     }
 
+    // ---- The bell at the end of staring into a wall ----
+
+    @Test
+    void theWallsBellIsOffUntilThePlayerTurnsItOn() throws Exception {
+        bellIs(false);
+        String path = "/api/me/wall-bell";
+        send(put(path).session(session), "{\"on\": true}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.wallBell").value(true));
+        bellIs(true);
+        send(put(path).session(session), "{}").andExpect(status().isBadRequest());
+        bellIs(true);
+        send(put(path).session(session), "{\"on\": false}").andExpect(status().isOk());
+        bellIs(false);
+    }
+
+    /** The settings show it, and the Monastery rings it. */
+    private void bellIs(boolean on) throws Exception {
+        mvc.perform(get("/api/me").session(session)).andExpect(jsonPath("$.wallBell").value(on));
+        mvc.perform(get("/api/monastery").session(session)).andExpect(jsonPath("$.wallBell").value(on));
+    }
+
     // ---- The email as a login ----
 
     @Test

@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * What the player logs in with (the nickname, the password, and the email, which nobody else ever
- * sees), and when their day ends.
+ * sees), and the preferences: when their day ends, and the bell at the wall.
  */
 @RestController
 @RequestMapping("/api/me")
@@ -76,6 +76,12 @@ class AccountController {
         return MeResponse.of(accounts.changeDay(me.id(), body.timezone(), body.endsAt()));
     }
 
+    /** Whether a bell rings at the end of staring into a wall. */
+    @PutMapping("/wall-bell")
+    MeResponse setWallBell(@Valid @RequestBody WallBellRequest body, @AuthenticationPrincipal AppUserPrincipal me) {
+        return MeResponse.of(accounts.setWallBell(me.id(), body.on()));
+    }
+
     @GetMapping("/email")
     PlayerEmail email(@AuthenticationPrincipal AppUserPrincipal me) {
         return accounts.email(me.id());
@@ -103,6 +109,9 @@ class AccountController {
 
     /** {@code endsAt} is a full hour from midnight to six in the morning. */
     record DayRequest(@NotNull @Min(0) @Max(6) Integer endsAt, @NotBlank String timezone) {
+    }
+
+    record WallBellRequest(@NotNull Boolean on) {
     }
 
     record EmailRequest(
