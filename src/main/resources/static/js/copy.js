@@ -520,7 +520,7 @@ export const copy = {
   // The one place without jokes: quiet and serious.
   monastery: {
     title: "Monastery",
-    subtitle: "A quiet place after a fall.",
+    subtitle: "The peaceful eye of the storm. Steady yourself here before facing the dangers outside.",
     reflection: "Reflection",
     reflectionIntro: (day) => `You fell on ${day}. Stop here for a while before you go on.`,
     lesson: "What happened, and what do you take from it?",
