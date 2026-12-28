@@ -253,6 +253,14 @@ class AuraFarmEndToEndTest extends EndToEndTest {
             org.assertj.core.api.Assertions.assertThat(alice.locator(".feed").boundingBox().y).isGreaterThan(guildTop);
             org.assertj.core.api.Assertions.assertThat((Integer) alice.evaluate("document.documentElement.scrollWidth"))
                     .isLessThanOrEqualTo(width);
+            // Wagers and the invite code are left of the flexes; on a phone they come after them.
+            var invite = alice.locator("#guild-invite").boundingBox();
+            var flexes = alice.locator("section:has(> #flex-title)").boundingBox();
+            if (width == 1280) {
+                org.assertj.core.api.Assertions.assertThat(invite.x + invite.width).isLessThanOrEqualTo(flexes.x);
+            } else {
+                org.assertj.core.api.Assertions.assertThat(invite.y).isGreaterThanOrEqualTo(flexes.y + flexes.height);
+            }
         }
 
         // A tap shows Bob large, in his colours, with what he wears. The next tap puts him away.

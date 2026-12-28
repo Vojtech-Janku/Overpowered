@@ -56,6 +56,17 @@
       </div>
       <div class="panel" id="guild-body"></div>
       <div class="columns">
+        <div class="col" id="guild-side">
+          <details class="panel" id="wagers" data-order="1" hidden>
+            <summary>
+              <h2 data-copy="wagers"></h2>
+              <span class="fresh-dot" role="img" hidden></span>
+            </summary>
+            <p class="hint" data-copy="wagerHint"></p>
+            <ul class="rows"></ul>
+          </details>
+          <section class="panel" id="guild-invite" data-order="1" aria-labelledby="invite-title"></section>
+        </div>
         <div class="col">
           <section class="panel" aria-labelledby="flex-title">
             <h2 id="flex-title" data-copy="flex"></h2>
@@ -68,17 +79,6 @@
             <h3 data-copy="feed"></h3>
             <ul class="feed" id="feed"></ul>
           </section>
-        </div>
-        <div class="col" id="guild-side">
-          <details class="panel" id="wagers" hidden>
-            <summary>
-              <h2 data-copy="wagers"></h2>
-              <span class="fresh-dot" role="img" hidden></span>
-            </summary>
-            <p class="hint" data-copy="wagerHint"></p>
-            <ul class="rows"></ul>
-          </details>
-          <section class="panel" id="guild-invite" aria-labelledby="invite-title"></section>
         </div>
       </div>
     </section>
