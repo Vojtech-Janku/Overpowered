@@ -87,8 +87,8 @@ public final class Rewards {
     /** Aura of the first practice (breathing, staring into a wall) of the player's day; later ones pay nothing. */
     public static final int PRACTICE_AURA = 1;
 
-    /** Aura won back by the reflection written after a fall, once per fall. */
-    public static final int REFLECTION_AURA = 3;
+    /** What the reflection written after a fall returns of the Aura that fall took, in percent, once per fall. */
+    public static final int REFLECTION_BACK_PERCENT = 50;
     /** Days after the last missed day of a fall in which it can still be atoned for with a reflection. */
     public static final int ATONEMENT_WINDOW_DAYS = 7;
 
@@ -98,8 +98,11 @@ public final class Rewards {
     public static final int PERFECT_DAY_AURA = 10;
     /** Aura for meeting a habit's goal of so many times a week or month, once per habit per period. */
     public static final int HABIT_GOAL_AURA = 10;
-    /** Aura for a day on which no habit was done: a fall. Missed days in a row are one fall. */
-    public static final int MISSED_DAY_AURA = -5;
+    /**
+     * What a day on which no habit was done costs, in percent of the player's Aura: a fall. Missed
+     * days in a row are one fall.
+     */
+    public static final int FALL_PERCENT = 10;
     /** Aura for a beaten boss, the same for every guildmate who landed a hit on it. */
     public static final int BOSS_DEFEATED_AURA = 20;
 
@@ -149,4 +152,16 @@ public final class Rewards {
     public static final int PETRIFICATION_MAX_DAYS_AHEAD = 14;
     /** Days a player must be awake before turning to stone again. */
     public static final int PETRIFICATION_DAYS_AWAKE = 7;
+
+    // --- The parts, worked out: always rounded up ------------------------------------------------
+
+    /** The Aura a fall takes from a player who has this much. Without any there is nothing to lose. */
+    public static int auraLostInAFall(long aura) {
+        return Math.toIntExact(Math.ceilDiv(Math.max(aura, 0) * FALL_PERCENT, 100));
+    }
+
+    /** The Aura a reflection returns after a fall that took this much. */
+    public static int auraBackAfterAFall(int lost) {
+        return Math.ceilDiv(lost * REFLECTION_BACK_PERCENT, 100);
+    }
 }

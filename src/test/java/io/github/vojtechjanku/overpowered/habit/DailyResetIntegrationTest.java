@@ -19,10 +19,13 @@ import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.vojtechjanku.overpowered.MutableClock;
+import io.github.vojtechjanku.overpowered.TestPlayers;
 import io.github.vojtechjanku.overpowered.TestcontainersConfiguration;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -75,6 +78,8 @@ class DailyResetIntegrationTest {
     void midnightInPragueClosesPraguesDayButNotNewYorks() throws Exception {
         var prague = newPlayerWithBothHabits("Europe/Prague");
         var newYork = newPlayerWithBothHabits("America/New_York");
+        hasAura(prague, 50);
+        hasAura(newYork, 50);
 
         clock.set(LATE);
         job.resetUsers();
@@ -131,9 +136,25 @@ class DailyResetIntegrationTest {
         assertThat(auraEvents(userId, "MISSED_DAY")).isEmpty();
     }
 
+    /** A tenth of what the player has when the day closes, so the more Aura, the more there is to lose. */
+    @ParameterizedTest
+    @CsvSource({"1000, -100", "300, -30", "101, -11", "1, -1", "0, 0", "-10, 0"})
+    void aFallCostsATenthOfTheAuraRoundedUp(int aura, int cost) throws Exception {
+        var player = newPlayerWithBothHabits("Europe/Prague");
+        hasAura(player, aura);
+
+        clock.set(LATE);
+        job.resetUsers();
+        // Run again, it doesn't take a tenth of what is left.
+        job.resetUsers();
+
+        assertThat(auraEvents(userIdOf(player), "MISSED_DAY")).containsExactly(cost);
+    }
+
     @Test
     void twoWeeksAwayAreOneFall() throws Exception {
         var player = newPlayerWithBothHabits("Europe/Prague");
+        hasAura(player, 50);
         for (int day = 1; day <= 14; day++) {
             clock.set(NOON.plus(Duration.ofDays(day)));
             job.resetUsers();
@@ -150,6 +171,7 @@ class DailyResetIntegrationTest {
     @Test
     void aDayMissedAfterAHabitDoneIsANewFall() throws Exception {
         var player = newPlayerWithBothHabits("Europe/Prague");
+        hasAura(player, 50);
         clock.set(NOON.plus(Duration.ofDays(1)));
         job.resetUsers();
         tap(player, todaysInstanceIds(player).getFirst()).andExpect(status().isOk());
@@ -247,6 +269,7 @@ class DailyResetIntegrationTest {
     @Test
     void aLaterEndDoesNotSaveADayThatIsOver() throws Exception {
         var player = newPlayerWithBothHabits("Europe/Prague");
+        hasAura(player, 50);
         long yesterdays = todaysInstanceIds(player).getFirst();
 
         // Half an hour after midnight, before the job has closed the day.
@@ -368,6 +391,10 @@ class DailyResetIntegrationTest {
     }
 
     /** A Bard in the given timezone: registration gives two habits, OPEN for their local today. */
+    private void hasAura(MockHttpSession player, int amount) {
+        new TestPlayers(mvc, jdbc).hasAura(new TestPlayers.Player(userIdOf(player), player), amount);
+    }
+
     private MockHttpSession newPlayerWithBothHabits(String timezone) throws Exception {
         return newPlayer(timezone);
     }

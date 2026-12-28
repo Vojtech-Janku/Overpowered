@@ -164,6 +164,8 @@ class AuraFarmEndToEndTest extends EndToEndTest {
         Locator lost = box.locator("ul").last().getByRole(AriaRole.LISTITEM);
         assertThat(lost).hasCount(2);
         assertThat(lost.filter(new Locator.FilterOptions().setHasText("A failed questline"))).containsText("−10");
+        assertThat(lost.filter(new Locator.FilterOptions().setHasText("the Aura you have"))).containsText("−10%");
+        assertThat(earned.filter(new Locator.FilterOptions().setHasText("A reflection in the Monastery"))).containsText("+50%");
         // Every rule the server knows has its words here.
         assertThat(box).not().containsText("undefined");
 

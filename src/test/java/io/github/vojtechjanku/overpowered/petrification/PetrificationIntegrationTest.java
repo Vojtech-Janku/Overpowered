@@ -219,6 +219,7 @@ class PetrificationIntegrationTest {
     @Test
     void aDayMissedBeforeTheStoneIsStillAFall() throws Exception {
         var player = players.register("FIGHTER");
+        players.hasAura(player, 50);
         // The job has not closed Monday yet when the player goes in on Tuesday.
         clock.set(noon(MONDAY.plusDays(1)));
         petrify(player, MONDAY.plusDays(3), "Back.").andExpect(status().isCreated());
@@ -231,6 +232,8 @@ class PetrificationIntegrationTest {
     @Test
     void theDayAfterTheStoneIsAnOrdinaryDay() throws Exception {
         var player = players.register("FIGHTER");
+        // With the 10 for the perfect Monday, 50 when the missed day closes.
+        players.hasAura(player, 40);
         tickAll(player);
         liveUntil(MONDAY.plusDays(1));
         petrify(player, MONDAY.plusDays(2), "Back.").andExpect(status().isCreated());
@@ -312,6 +315,7 @@ class PetrificationIntegrationTest {
     @Test
     void wakingOnTheSameDayTakesItBack() throws Exception {
         var player = players.register("FIGHTER");
+        players.hasAura(player, 50);
         petrify(player, MONDAY.plusDays(4), "Back.").andExpect(status().isCreated());
         wake(player).andExpect(status().isOk())
                 .andExpect(jsonPath("$.availableFrom").value(nullValue()))

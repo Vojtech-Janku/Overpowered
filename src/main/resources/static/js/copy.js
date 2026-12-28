@@ -70,7 +70,7 @@ export const copy = {
     what: "Your standing: a status more than a strength. You can't claim it, only earn it, and the more you have, the more your avatar shows it.",
     earned: "What earns it",
     lost: "What costs it",
-    amount: (amounts) => `${amounts[0] < 0 ? "−" : "+"}${amounts.map(Math.abs).join(" / ")}`,
+    amount: (amounts, percent) => `${amounts[0] < 0 ? "−" : "+"}${amounts.map(Math.abs).join(" / ")}${percent ? "%" : ""}`,
     rules: {
       BOSS_DEFEATED: () => "Beating the guild's boss, if you landed a hit on it",
       PERFECT_DAY: () => "A perfect day: every habit of the day done",
@@ -78,12 +78,12 @@ export const copy = {
       QUESTLINE: () => "A questline finished on a later day than it started",
       WAGER: (perDay) => `A wager won: easy, medium or hard. The first ${perDay} wins of the day count`,
       MISSION: () => "Today's mission",
-      ATONEMENT: () => "A reflection in the Monastery after a fall",
+      ATONEMENT: () => "A reflection in the Monastery after a fall, out of what the fall took",
       FLEX: (perDay) => `A flex. The first ${perDay} flexes of the day count`,
       KUDOS: () => "Each kudos on a flex that earned Aura",
       PRACTICE: () => "The day's first exercise in the Monastery",
       QUESTLINE_FAILED: () => "A failed questline",
-      MISSED_DAY: () => "A fall: a day with habits to do and none of them done. Missed days in a row are one fall",
+      MISSED_DAY: () => "A fall, out of the Aura you have: a day with habits to do and none of them done. Missed days in a row are one fall",
     },
   },
   days: {
@@ -527,7 +527,9 @@ export const copy = {
     reminder: "What is the goal you are trying to reach?",
     submit: "Finish the reflection",
     skip: "Skip the reflection",
-    auraBack: (n) => `Finishing it returns ${n} Aura. Skipping it returns none.`,
+    auraBack: (lost, back) => (lost
+      ? `The fall took ${lost} Aura. Finishing the reflection returns ${back}, skipping it returns none.`
+      : "You had no Aura to lose, so there is none to return."),
     reflected: "The reflection is written.",
     skipped: "Skipped.",
     breathing: "Breathing",

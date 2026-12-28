@@ -365,7 +365,7 @@ export function auraHelpButton(rules) {
     el("h3", {}, title),
     el("ul", {}, listed.map((rule) => el("li", {},
       el("span", {}, t.rules[rule.code](rule.paidPerDay)),
-      el("strong", {}, t.amount(rule.amounts))))),
+      el("strong", {}, t.amount(rule.amounts, rule.percent))))),
   ];
   return helpButton(t.button, helpBox(t.button,
     el("strong", { className: "help-title" }, t.title),

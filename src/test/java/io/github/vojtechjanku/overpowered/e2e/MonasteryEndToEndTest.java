@@ -40,6 +40,7 @@ class MonasteryEndToEndTest extends EndToEndTest {
         assertThat(monastery).isVisible();
 
         goTo(page, "Monastery");
+        assertThat(page.locator("form.reflection")).containsText("The fall took 5 Aura. Finishing the reflection returns 3");
         // Two questions: what happened together with the lesson, and the goal.
         assertThat(page.locator("form.reflection textarea")).hasCount(2);
         page.getByLabel("What happened, and what do you take from it?")
@@ -67,7 +68,7 @@ class MonasteryEndToEndTest extends EndToEndTest {
         fellYesterday(username);
         page.navigate(url("/monastery.html"));
 
-        assertThat(page.locator("form.reflection")).containsText("Skipping it returns none.");
+        assertThat(page.locator("form.reflection")).containsText("skipping it returns none.");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Skip the reflection")).click();
 
         assertThat(toast(page)).hasText("Skipped.");

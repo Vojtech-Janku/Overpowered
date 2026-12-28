@@ -327,18 +327,19 @@ public class RaidService {
     }
 
     private int bossCount() {
-        return jdbc.sql("SELECT COUNT(*) FROM boss").query(Integer.class).single();
+        return jdbc.sql("SELECT COUNT(*) FROM boss WHERE NOT shelved").query(Integer.class).single();
     } 
 
     /**
-     * Which boss the guild meets this week. Rotation goes by week so that the bosses are common for all players
+     * Which boss the guild meets this week. Rotation goes by week so that the bosses are common for all players.
+     * The shelved ones are left out.
      */
     private String pickBoss(LocalDate weekStart) {
         int bossCount = bossCount();
         if (bossCount == 0) 
                 throw new IllegalStateException( "The boss pool is empty: seed the boss table in a migration");
         long offset = Math.floorMod( ChronoUnit.WEEKS.between(BOSS_SEED_DATE, weekStart), bossCount );
-        return jdbc.sql("SELECT code FROM boss ORDER BY code LIMIT 1 OFFSET :offset")
+        return jdbc.sql("SELECT code FROM boss WHERE NOT shelved ORDER BY code LIMIT 1 OFFSET :offset")
                 .param("offset", offset)
                 .query(String.class)
                 .single();
