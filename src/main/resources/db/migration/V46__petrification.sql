@@ -6,11 +6,11 @@ CREATE TABLE petrification (
     user_id    bigint      NOT NULL REFERENCES app_user (id),
     from_day   date        NOT NULL,
     until_day  date        NOT NULL CHECK (until_day >= from_day),
-    -- What the player is coming back to, in their own words. They read it again on waking.
-    words      text        NOT NULL CHECK (length(words) BETWEEN 1 AND 200),
+    -- Why, in the player's own words. Their guild can read it, and they read it again on waking.
+    reason     text        NOT NULL CHECK (length(reason) BETWEEN 1 AND 200),
     -- The day the player woke up by hand, before the stone ended by itself. That day is still safe.
     woken_on   date        CHECK (woken_on > from_day AND woken_on <= until_day),
-    -- When the player had read their words again.
+    -- When the player had read their reason again.
     seen_at    timestamptz,
     created_at timestamptz NOT NULL,
     UNIQUE (user_id, from_day)

@@ -7,7 +7,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
@@ -45,15 +44,17 @@ public class PetrificationService {
     }
 
     /**
-     * {@code until}, the last day in stone, and {@code words} are null while the player is awake.
+     * {@code until}, the last day in stone, and {@code reason} are null while the player is awake.
      * {@code today} and {@code latest} are the first and the last day they may pick, and
      * {@code availableFrom} the day they may go in again, null when they may go in now.
-     * {@code woken} holds the words of a statue that woke up, until the player has read them.
+     * {@code woken} holds the reason of a statue that woke up, until the player has read it.
      */
-    public record PetrificationView(LocalDate until, String words, LocalDate today, LocalDate latest,
+    public record PetrificationView(LocalDate until, String reason, LocalDate today, LocalDate latest,
                                     LocalDate availableFrom, String woken) { }
 
-    private record Stone(long id, LocalDate fromDay, LocalDate untilDay, LocalDate wokenOn, String words, boolean seen) {
+    private record Statue(long userId, String reason) { }
+
+    private record Stone(long id, LocalDate fromDay, LocalDate untilDay, LocalDate wokenOn, String reason, boolean seen) {
 
         boolean lasts(LocalDate today) {
             return wokenOn == null && !today.isAfter(untilDay);
@@ -73,11 +74,11 @@ public class PetrificationService {
             return new PetrificationView(null, null, today, latest, null, null);
         }
         if (last.lasts(today)) {
-            return new PetrificationView(last.untilDay(), last.words(), today, latest, null, null);
+            return new PetrificationView(last.untilDay(), last.reason(), today, latest, null, null);
         }
         LocalDate next = last.firstDayAwake().plusDays(Rewards.PETRIFICATION_DAYS_AWAKE);
         return new PetrificationView(null, null, today, latest, today.isBefore(next) ? next : null,
-                last.seen() ? null : last.words());
+                last.seen() ? null : last.reason());
     }
 
     /**
@@ -86,7 +87,7 @@ public class PetrificationService {
      * for a player who has not been awake for a week.
      */
     @Transactional
-    public PetrificationView petrify(long userId, LocalDate until, String words) {
+    public PetrificationView petrify(long userId, LocalDate until, String reason) {
         playerLock.lock(userId);
         PetrificationView now = view(userId);
         if (now.until() != null) {
@@ -100,13 +101,13 @@ public class PetrificationService {
                     "The last day must be from today to %d days ahead".formatted(Rewards.PETRIFICATION_MAX_DAYS_AHEAD));
         }
         jdbc.sql("""
-                INSERT INTO petrification (user_id, from_day, until_day, words, created_at)
-                VALUES (:userId, :today, :until, :words, :now)
+                INSERT INTO petrification (user_id, from_day, until_day, reason, created_at)
+                VALUES (:userId, :today, :until, :reason, :now)
                 """)
                 .param("userId", userId)
                 .param("today", now.today())
                 .param("until", until)
-                .param("words", words.strip())
+                .param("reason", reason.strip())
                 .param("now", clock.instant().atOffset(ZoneOffset.UTC))
                 .update();
         return view(userId);
@@ -133,7 +134,7 @@ public class PetrificationService {
         return view(userId);
     }
 
-    /** The player has read their words again. A statue has not woken yet, so nothing changes for one. */
+    /** The player has read their reason again. A statue has not woken yet, so nothing changes for one. */
     @Transactional
     public void seen(long userId) {
         jdbc.sql("""
@@ -155,25 +156,26 @@ public class PetrificationService {
         }
     }
 
-    /** Which of these players are statues at this moment, each by their own day. */
+    /** Which of these players are statues at this moment, each by their own day, with the reason they gave. */
     @Transactional(readOnly = true)
-    public Set<Long> statuesAmong(Collection<Long> userIds) {
+    public Map<Long, String> statuesAmong(Collection<Long> userIds) {
         Map<Long, LocalDate> todays = users.findAllById(userIds).stream()
                 .collect(Collectors.toMap(user -> user.getId(), user -> user.today(clock)));
         if (todays.isEmpty()) {
-            return Set.of();
+            return Map.of();
         }
         List<Object[]> players = todays.entrySet().stream()
                 .map(entry -> new Object[] {entry.getKey(), entry.getValue()})
                 .toList();
-        return Set.copyOf(jdbc.sql("""
-                SELECT p.user_id FROM petrification p
+        return jdbc.sql("""
+                SELECT p.user_id, p.reason FROM petrification p
                 JOIN (VALUES :players) AS player (id, today) ON player.id = p.user_id
                 WHERE p.woken_on IS NULL AND player.today <= p.until_day
                 """)
                 .param("players", players)
-                .query(Long.class)
-                .list());
+                .query(Statue.class)
+                .stream()
+                .collect(Collectors.toMap(Statue::userId, Statue::reason));
     }
 
     /** Whether the player spent {@code day} in stone, the day they went in and the day they woke included. */
@@ -201,7 +203,7 @@ public class PetrificationService {
 
     private Optional<Stone> lastOf(long userId) {
         return jdbc.sql("""
-                SELECT id, from_day, until_day, woken_on, words, seen_at IS NOT NULL AS seen
+                SELECT id, from_day, until_day, woken_on, reason, seen_at IS NOT NULL AS seen
                 FROM petrification
                 WHERE user_id = :userId
                 ORDER BY from_day DESC

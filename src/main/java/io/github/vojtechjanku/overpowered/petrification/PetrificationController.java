@@ -39,7 +39,7 @@ public class PetrificationController {
     @ResponseStatus(HttpStatus.CREATED)
     public PetrificationView petrify(@Valid @RequestBody PetrifyRequest request,
                                      @AuthenticationPrincipal AppUserPrincipal me) {
-        return service.petrify(me.id(), request.until(), request.words());
+        return service.petrify(me.id(), request.until(), request.reason());
     }
 
     /** Wakes the player before the time. Not a statue: 409. */
@@ -55,5 +55,5 @@ public class PetrificationController {
         service.seen(me.id());
     }
 
-    record PetrifyRequest(@NotNull LocalDate until, @NotBlank @Size(max = 200) String words) { }
+    record PetrifyRequest(@NotNull LocalDate until, @NotBlank @Size(max = 200) String reason) { }
 }

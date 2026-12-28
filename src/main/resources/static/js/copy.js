@@ -560,7 +560,7 @@ export const copy = {
       "Her spell didn't end with her death, but our ancestors found a way to harness it. Here, pick a candle of any length, light it and stare into her eyes with a prayer in your mind. You'll become petrified, but it will be dispelled once the flame reaches your fingers.\"",
     ],
     effects: "When you're petrified, you can't fall and your streaks stay as they are. You can't do habits or quests or hit the boss either, but you can still flex and give kudos.",
-    words: "What are you coming back to?",
+    reason: "Reason for petrification (your guild can see it)",
     until: "Petrified until (that day included)",
     petrify: "Petrify myself",
     leave: "Leave the chamber",
@@ -572,7 +572,7 @@ export const copy = {
     // On the pages, while it lasts, and once after it.
     line: (day) => `You are petrified until ${day}.`,
     toChamber: "To the chamber",
-    awake: "You are awake. What you came back to:",
+    awake: "You are awake again. You were petrified for this reason:",
     close: "Close",
     state: "Petrified",
     stateUntil: (day) => `Petrified until ${day}`,

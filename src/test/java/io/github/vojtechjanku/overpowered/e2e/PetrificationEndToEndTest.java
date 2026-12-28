@@ -151,9 +151,18 @@ class PetrificationEndToEndTest extends EndToEndTest {
         assertThat(member.locator(".avatar.stone")).isVisible();
         assertThat(member.locator(".member-state")).hasText("Petrified");
         assertThat(page.locator(".members .member-state")).hasCount(1);
-        // When it ends is the statue's own business: the guild reads only that it is stone.
+        // Why, for whoever points at the statue. A phone has no pointer: a tap tells it.
+        Locator reason = member.locator(".member-reason");
+        page.mouse().move(0, 0);
+        assertThat(reason).isHidden();
+        member.hover();
+        assertThat(reason).isVisible();
+        assertThat(reason).hasText("Back to the forge.");
+        assertThat(page.locator(".members .member-reason")).hasCount(1);
         member.getByRole(AriaRole.BUTTON).click();
         assertThat(page.locator(".member-box")).containsText("Petrified");
+        assertThat(page.locator(".member-box")).containsText("Back to the forge.");
+        // When it ends is the statue's own business.
         assertThat(page.locator(".member-box")).not().containsText("until");
         page.locator(".member-box").click();
 
@@ -165,7 +174,7 @@ class PetrificationEndToEndTest extends EndToEndTest {
     private static void petrify(Page page, int days, String words) {
         goTo(page, "Monastery");
         openDoor(page);
-        chamber(page).getByLabel("What are you coming back to?").fill(words);
+        chamber(page).getByLabel("Reason for petrification (your guild can see it)").fill(words);
         chamber(page).getByLabel("Petrified until (that day included)").fill(TODAY.plusDays(days).toString());
         chamber(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Petrify myself")).click();
         assertThat(page.locator("[data-stone]")).isVisible();

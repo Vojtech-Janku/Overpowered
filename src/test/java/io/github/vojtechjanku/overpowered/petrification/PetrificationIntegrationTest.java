@@ -75,7 +75,7 @@ class PetrificationIntegrationTest {
         petrify(player, MONDAY.plusDays(3), "The cello concert.")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.until").value("2026-11-26"))
-                .andExpect(jsonPath("$.words").value("The cello concert."));
+                .andExpect(jsonPath("$.reason").value("The cello concert."));
 
         liveUntil(MONDAY.plusDays(3));
         view(player).andExpect(jsonPath("$.until").value("2026-11-26"));
@@ -102,7 +102,7 @@ class PetrificationIntegrationTest {
     }
 
     @Test
-    void itTakesASentence() throws Exception {
+    void itTakesAReason() throws Exception {
         var player = players.register("FIGHTER");
         petrify(player, MONDAY.plusDays(1), "   ").andExpect(status().isBadRequest());
         petrify(player, MONDAY.plusDays(1), "x".repeat(201)).andExpect(status().isBadRequest());
@@ -324,7 +324,7 @@ class PetrificationIntegrationTest {
     }
 
     @Test
-    void theSentenceComesBackOnceOnWaking() throws Exception {
+    void theReasonComesBackOnceOnWaking() throws Exception {
         var player = players.register("FIGHTER");
         petrify(player, MONDAY.plusDays(1), " The cello concert. ").andExpect(status().isCreated());
         view(player).andExpect(jsonPath("$.woken").value(nullValue()));
@@ -343,10 +343,10 @@ class PetrificationIntegrationTest {
         var guildmate = players.register("BARD");
         var third = players.register("SORCERER");
         long guild = players.newGuild(player, guildmate, third);
-        petrify(player, MONDAY.plusDays(2), "Back.").andExpect(status().isCreated());
+        petrify(player, MONDAY.plusDays(2), "A week in the mountains.").andExpect(status().isCreated());
 
         mvc.perform(get("/api/guilds/{id}/members", guild).session(guildmate.session()))
-                .andExpect(jsonPath("$[*].petrified", contains(true, false, false)));
+                .andExpect(jsonPath("$[*].petrifiedReason", contains("A week in the mountains.", null, null)));
         int perMember = jdbc.sql("""
                         SELECT b.hp_per_member FROM boss b JOIN raid r ON r.boss_code = b.code WHERE r.guild_id = :id
                         """)
@@ -379,10 +379,10 @@ class PetrificationIntegrationTest {
         }
     }
 
-    private ResultActions petrify(Player player, LocalDate until, String words) throws Exception {
+    private ResultActions petrify(Player player, LocalDate until, String reason) throws Exception {
         return send(player, "/api/me/petrification", """
-                {"until": "%s", "words": "%s"}
-                """.formatted(until, words));
+                {"until": "%s", "reason": "%s"}
+                """.formatted(until, reason));
     }
 
     private ResultActions wake(Player player) throws Exception {

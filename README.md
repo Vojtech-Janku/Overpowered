@@ -72,7 +72,7 @@ The Android app opens the live site in a window of its own: [android/README.md](
   those who switch it on, a soft bell ends the three minutes at the wall.
 - **Petrification.** For days away, a player turns to stone in a chamber of the Monastery, for up
   to two weeks. A statue can't do anything and can't lose anything: no falls, and streaks wait.
-  The guild sees the avatar in stone.
+  The guild sees the avatar in stone and can read why.
 - **Guilds and raids.** Friends join a guild with an invite code, see each other's avatars side by
   side and fight a weekly boss whose HP grows with the guild. A beaten boss lies defeated until the
   next one comes. Everyone who landed a hit on it earns Aura, and some bosses drop gear that gold

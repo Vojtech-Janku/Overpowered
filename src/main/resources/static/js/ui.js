@@ -139,7 +139,7 @@ export function restDeeds() {
 
 /**
  * The line in the page's [data-stone]: that the player is stone, and until when. After waking, once,
- * what they wrote on going in, until they close it.
+ * the reason they gave on going in, until they close it.
  */
 function showStone({ petrifiedUntil, woken }) {
   petrified = petrifiedUntil !== null;

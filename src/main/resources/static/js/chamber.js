@@ -44,19 +44,19 @@ export async function enterChamber({ onChange }) {
   }
 
   function petrifyForm() {
-    const words = el("input", { name: "words", required: true, maxLength: 200, autocomplete: "off" });
+    const reason = el("input", { name: "reason", required: true, maxLength: 200, autocomplete: "off" });
     const until = el("input", { type: "date", name: "until", required: true, min: stone.today, max: stone.latest });
     const button = el("button", { type: "submit" }, t.petrify);
     return el("form", {
       onsubmit: (event) => {
         event.preventDefault();
-        words.value = words.value.trim();
-        if (!words.reportValidity()) return;
-        change(button, () => api.post("/api/me/petrification", { until: until.value, words: words.value }));
+        reason.value = reason.value.trim();
+        if (!reason.reportValidity()) return;
+        change(button, () => api.post("/api/me/petrification", { until: until.value, reason: reason.value }));
       },
     }, el("div", { className: "lore" }, ...t.lore.map((line) => el("p", {}, line))),
       el("p", {}, t.effects),
-      el("label", {}, t.words, words), el("label", {}, t.until, until), button);
+      el("label", {}, t.reason, reason), el("label", {}, t.until, until), button);
   }
 
   function wakeForm() {
@@ -65,7 +65,7 @@ export async function enterChamber({ onChange }) {
         event.preventDefault();
         change(event.submitter, () => api.post("/api/me/petrification/wake"));
       },
-    }, el("p", { className: "state" }, t.stone(formatDay(stone.until))), el("blockquote", {}, stone.words),
+    }, el("p", { className: "state" }, t.stone(formatDay(stone.until))), el("blockquote", {}, stone.reason),
       el("button", { type: "submit" }, t.wake));
   }
 }

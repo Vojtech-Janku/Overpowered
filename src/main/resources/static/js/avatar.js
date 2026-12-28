@@ -221,10 +221,10 @@ export function memberStage(member, label) {
 /**
  * The avatar stage for a status: { classCode, silhouette, aura, equipped }, or for a guildmate.
  * {@code label} is what a screen reader hears instead of the picture. Someone petrified (a
- * petrifiedUntil of their own, or a guildmate's petrified) stands as a statue, without an aura.
+ * petrifiedUntil of their own, or a guildmate's petrifiedReason) stands as a statue, without an aura.
  */
-export function avatarStage({ classCode, silhouette, aura, equipped = [], petrified, petrifiedUntil }, label) {
-  if (petrified || petrifiedUntil) {
+export function avatarStage({ classCode, silhouette, aura, equipped = [], petrifiedReason, petrifiedUntil }, label) {
+  if (petrifiedReason || petrifiedUntil) {
     return el("div", {
       className: isWide(equipped) ? "avatar stone wide" : "avatar stone",
       role: "img",

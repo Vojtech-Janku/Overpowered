@@ -302,7 +302,10 @@
         }, Object.assign(memberStage(member, null), { ariaHidden: "true" }),
         el("strong", { className: "member-name" }, member.displayName),
         el("span", { className: "member-aura" }, g.memberAura(member.aura)),
-        member.petrified && el("span", { className: "member-state" }, p.state))))));
+        ...(member.petrifiedReason ? [
+          el("span", { className: "member-state" }, p.state),
+          el("span", { className: "member-reason" }, member.petrifiedReason),
+        ] : []))))));
 
       const inviteCode = el("code", {}, guild.inviteCode);
       document.getElementById("guild-invite").replaceChildren(
@@ -341,12 +344,15 @@
         onclick: () => box.close(),
         onclose: () => box.remove(),
       },
-        memberStage(member, member.petrified ? p.statue(looks) : looks),
+        memberStage(member, member.petrifiedReason ? p.statue(looks) : looks),
         el("p", { className: "avatar-caption" },
           el("span", { className: "name" }, member.displayName),
           el("span", { className: "sub" }, className, " · ",
             el("span", { className: "aura-number" }, g.memberAura(member.aura))),
-          member.petrified && el("span", { className: "state" }, p.state)),
+          ...(member.petrifiedReason ? [
+            el("span", { className: "state" }, p.state),
+            el("span", { className: "reason" }, member.petrifiedReason),
+          ] : [])),
         el("ul", { className: "gear" }, gearItems(member.equipped)));
       document.body.append(box);
       box.showModal();

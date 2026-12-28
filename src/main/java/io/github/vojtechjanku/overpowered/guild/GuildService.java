@@ -5,7 +5,6 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -44,10 +43,11 @@ public class GuildService {
     /**
      * One member of a guild, as they stand among the others: their avatar and what it wears.
      * {@code silhouette} is null until they pick one. The Aura is all theirs, from before joining too.
-     * {@code petrified} is a member taking a break. {@code me} marks the player who asks.
+     * {@code petrifiedReason} is why a member takes a break, null for one who is awake. {@code me}
+     * marks the player who asks.
      */
     public record MemberEntry(String displayName, String classCode, Integer silhouette, long aura,
-                              List<EquippedItem> equipped, boolean petrified, boolean me) { }
+                              List<EquippedItem> equipped, String petrifiedReason, boolean me) { }
 
     private record Member(long id, String displayName, String classCode, Integer silhouette, long aura) { }
 
@@ -74,10 +74,10 @@ public class GuildService {
                 .list();
         List<Long> ids = found.stream().map(Member::id).toList();
         Map<Long, List<EquippedItem>> worn = market.equipped(ids);
-        Set<Long> statues = petrification.statuesAmong(ids);
+        Map<Long, String> statues = petrification.statuesAmong(ids);
         return found.stream()
                 .map(m -> new MemberEntry(m.displayName(), m.classCode(), m.silhouette(), m.aura(),
-                        worn.getOrDefault(m.id(), List.of()), statues.contains(m.id()), m.id() == userId))
+                        worn.getOrDefault(m.id(), List.of()), statues.get(m.id()), m.id() == userId))
                 .toList();
     }
 
