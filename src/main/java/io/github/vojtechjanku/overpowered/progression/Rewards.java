@@ -142,4 +142,11 @@ public final class Rewards {
 
     /** The player's day on which the Agora (the market) opens; the day of registering is day 1. */
     public static final int MARKET_OPENS_ON_DAY = 3;
+
+    // --- The petrification chamber ---------------------------------------------------------------
+
+    /** How far ahead the last day in stone can be. */
+    public static final int PETRIFICATION_MAX_DAYS_AHEAD = 14;
+    /** Days a player must be awake before turning to stone again. */
+    public static final int PETRIFICATION_DAYS_AWAKE = 7;
 }

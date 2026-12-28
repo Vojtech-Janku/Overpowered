@@ -17,6 +17,7 @@ import io.github.vojtechjanku.overpowered.guild.GuildMember;
 import io.github.vojtechjanku.overpowered.guild.GuildMemberRepository;
 import io.github.vojtechjanku.overpowered.guild.RaidService;
 import io.github.vojtechjanku.overpowered.guild.RaidService.Blow;
+import io.github.vojtechjanku.overpowered.petrification.PetrificationService;
 import io.github.vojtechjanku.overpowered.progression.LevelCurve;
 import io.github.vojtechjanku.overpowered.progression.Reward;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
@@ -37,15 +38,17 @@ public class SkillService {
     private final AppUserRepository users;
     private final GuildMemberRepository members;
     private final RaidService raids;
+    private final PetrificationService petrification;
     private final PlayerLock playerLock;
     private final JdbcClient jdbc;
     private final Clock clock;
 
     public SkillService(AppUserRepository users, GuildMemberRepository members, RaidService raids,
-                        PlayerLock playerLock, JdbcClient jdbc, Clock clock) {
+                        PetrificationService petrification, PlayerLock playerLock, JdbcClient jdbc, Clock clock) {
         this.users = users;
         this.members = members;
         this.raids = raids;
+        this.petrification = petrification;
         this.playerLock = playerLock;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -75,6 +78,7 @@ public class SkillService {
     @Transactional
     public SkillResult use(long userId) {
         playerLock.lock(userId);
+        petrification.requireFlesh(userId);
         Skill skill = Skill.of(users.findById(userId).orElseThrow().getClassCode());
         long guildId = members.findById(userId)
                 .map(GuildMember::getGuildId)

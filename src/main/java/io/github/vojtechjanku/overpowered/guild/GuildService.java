@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -15,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import io.github.vojtechjanku.overpowered.market.MarketService;
 import io.github.vojtechjanku.overpowered.market.MarketService.EquippedItem;
+import io.github.vojtechjanku.overpowered.petrification.PetrificationService;
 
 @Service
 public class GuildService {
@@ -22,6 +24,7 @@ public class GuildService {
     private final GuildRepository guilds;
     private final GuildMemberRepository members;
     private final MarketService market;
+    private final PetrificationService petrification;
     private final JdbcClient jdbc;
     private final Clock clock;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -29,10 +32,11 @@ public class GuildService {
     private static final String INVITE_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
     public GuildService(GuildRepository guilds, GuildMemberRepository members, MarketService market,
-                        JdbcClient jdbc, Clock clock) {
+                        PetrificationService petrification, JdbcClient jdbc, Clock clock) {
         this.guilds = guilds;
         this.members = members;
         this.market = market;
+        this.petrification = petrification;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -40,10 +44,10 @@ public class GuildService {
     /**
      * One member of a guild, as they stand among the others: their avatar and what it wears.
      * {@code silhouette} is null until they pick one. The Aura is all theirs, from before joining too.
-     * {@code me} marks the player who asks.
+     * {@code petrified} is a member taking a break. {@code me} marks the player who asks.
      */
     public record MemberEntry(String displayName, String classCode, Integer silhouette, long aura,
-                              List<EquippedItem> equipped, boolean me) { }
+                              List<EquippedItem> equipped, boolean petrified, boolean me) { }
 
     private record Member(long id, String displayName, String classCode, Integer silhouette, long aura) { }
 
@@ -68,10 +72,12 @@ public class GuildService {
                 .param("guildId", guildId)
                 .query(Member.class)
                 .list();
-        Map<Long, List<EquippedItem>> worn = market.equipped(found.stream().map(Member::id).toList());
+        List<Long> ids = found.stream().map(Member::id).toList();
+        Map<Long, List<EquippedItem>> worn = market.equipped(ids);
+        Set<Long> statues = petrification.statuesAmong(ids);
         return found.stream()
                 .map(m -> new MemberEntry(m.displayName(), m.classCode(), m.silhouette(), m.aura(),
-                        worn.getOrDefault(m.id(), List.of()), m.id() == userId))
+                        worn.getOrDefault(m.id(), List.of()), statues.contains(m.id()), m.id() == userId))
                 .toList();
     }
 

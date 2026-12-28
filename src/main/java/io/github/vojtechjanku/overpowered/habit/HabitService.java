@@ -27,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 import io.github.vojtechjanku.overpowered.activity.ActivityService;
 import io.github.vojtechjanku.overpowered.activity.ActivityService.Completion;
 import io.github.vojtechjanku.overpowered.habit.HabitController.HabitRequest;
+import io.github.vojtechjanku.overpowered.petrification.PetrificationService;
 import io.github.vojtechjanku.overpowered.progression.Difficulty;
 import io.github.vojtechjanku.overpowered.progression.Reward;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
@@ -45,19 +46,21 @@ public class HabitService {
     private final PlayerClassRepository classes;
     private final ActivityService activityService;
     private final HabitGoals habitGoals;
+    private final PetrificationService petrification;
     private final PlayerLock playerLock;
     private final JdbcClient jdbc;
     private final Clock clock;
 
 	public HabitService(HabitRepository habits, HabitInstanceRepository habitInstances, AppUserRepository users,
                         PlayerClassRepository classes, ActivityService activityService, HabitGoals habitGoals,
-                        PlayerLock playerLock, JdbcClient jdbc, Clock clock) {
+                        PetrificationService petrification, PlayerLock playerLock, JdbcClient jdbc, Clock clock) {
         this.habits = habits;
         this.habitInstances = habitInstances;
         this.users = users;
         this.classes = classes;
         this.activityService = activityService;
         this.habitGoals = habitGoals;
+        this.petrification = petrification;
         this.playerLock = playerLock;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -498,7 +501,8 @@ public class HabitService {
      * periods of its current span that have an instance, and a period is met when
      * {@code habit_goal_met} has it. The streak is the met periods after the last unmet period
      * before the current one. The current period never breaks the streak, and counts once met; a
-     * period with no instance (switched off) is not in the list, so it neither counts nor breaks.
+     * period with no instance (switched off) is not in the list, so it neither counts nor breaks;
+     * nor does an unmet one with a day in stone in it (V46).
      * The dates are cast to a timestamp so the session time zone plays no part.
      */
     private static final String STREAKS = """
@@ -520,14 +524,20 @@ public class HabitService {
                        EXISTS (SELECT 1 FROM habit_goal_met g
                                WHERE g.habit_id = i.habit_id AND g.per = h.goal_per
                                  AND g.period_start = date_trunc(lower(h.goal_per),
-                                                                 CAST(i.period_start AS timestamp))::date) AS met
+                                                                 CAST(i.period_start AS timestamp))::date) AS met,
+                       EXISTS (SELECT 1 FROM petrification p
+                               WHERE p.user_id = i.user_id
+                                 AND date_trunc(lower(h.goal_per), CAST(i.period_start AS timestamp))
+                                     BETWEEN date_trunc(lower(h.goal_per), CAST(p.from_day AS timestamp))
+                                         AND date_trunc(lower(h.goal_per),
+                                                        CAST(COALESCE(p.woken_on, p.until_day) AS timestamp))) AS in_stone
                 FROM habit_instance i
                 JOIN habit h ON h.id = i.habit_id
                 WHERE i.user_id = :userId AND h.goal_per IS NOT NULL
             ), goal_last_miss AS (
                 SELECT habit_id, MAX(start) AS start
                 FROM goal_periods
-                WHERE NOT met AND start < current_start
+                WHERE NOT met AND start < current_start AND NOT in_stone
                 GROUP BY habit_id
             ), goal_streaks AS (
                 SELECT p.habit_id, COUNT(*) AS length
@@ -624,11 +634,13 @@ public class HabitService {
         OffsetDateTime now = clock.instant().atOffset(ZoneOffset.UTC);
 
         // A goal habit has no fixed days, so an unticked day of it is skipped, not failed. The
-        // item's own mode counts, not the habit's now: a day keeps the mode it had.
+        // item's own mode counts, not the habit's now: a day keeps the mode it had. Nor does a day
+        // in stone fail: it neither counts in a streak nor breaks one.
         jdbc.sql("""
             UPDATE habit_instance i
             SET status = 'SKIPPED'
-            WHERE i.goal
+            WHERE (i.goal OR EXISTS (SELECT 1 FROM petrification p WHERE p.user_id = i.user_id
+                                     AND i.period_start BETWEEN p.from_day AND COALESCE(p.woken_on, p.until_day)))
             AND i.user_id = :userId
             AND i.status = 'OPEN'
             AND i.period_start < :today
@@ -665,7 +677,7 @@ public class HabitService {
         if (result.total() > 0 && result.done() == result.total()) {
             awardAura(userId, Rewards.PERFECT_DAY_AURA, "PERFECT_DAY", yesterday, now);
         } else if (result.total() > 0 && result.done() == 0 && result.goalTicks() == 0
-                && !alreadyFallen(userId, yesterday)) {
+                && !petrification.wasStoneOn(userId, yesterday) && !alreadyFallen(userId, yesterday)) {
             // A fall: it costs Aura, and the Monastery offers a reflection that wins some back.
             awardAura(userId, Rewards.MISSED_DAY_AURA, "MISSED_DAY", yesterday, now);
         }

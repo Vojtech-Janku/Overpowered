@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 import io.github.vojtechjanku.overpowered.activity.ActivityService;
 import io.github.vojtechjanku.overpowered.activity.ActivityService.Completion;
 import io.github.vojtechjanku.overpowered.market.MarketService;
+import io.github.vojtechjanku.overpowered.petrification.PetrificationService;
 import io.github.vojtechjanku.overpowered.progression.Difficulty;
 import io.github.vojtechjanku.overpowered.progression.Reward;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
@@ -52,16 +53,19 @@ public class WagerService {
     private final ActivityService activities;
     private final MarketService market;
     private final AppUserRepository users;
+    private final PetrificationService petrification;
     private final PlayerLock playerLock;
     private final JdbcClient jdbc;
     private final Clock clock;
 
     public WagerService(QuestService quests, ActivityService activities, MarketService market,
-                        AppUserRepository users, PlayerLock playerLock, JdbcClient jdbc, Clock clock) {
+                        AppUserRepository users, PetrificationService petrification, PlayerLock playerLock,
+                        JdbcClient jdbc, Clock clock) {
         this.quests = quests;
         this.activities = activities;
         this.market = market;
         this.users = users;
+        this.petrification = petrification;
         this.playerLock = playerLock;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -111,6 +115,7 @@ public class WagerService {
     @Transactional
     public WagerView place(long userId, long questId) {
         playerLock.lock(userId);
+        petrification.requireFlesh(userId);
         int stake = quests.giveAway(userId, questId).getDifficulty().wagerStake();
         long guildId = guildOf(userId).filter(this::hasGuildmate)
                 .orElseThrow(() -> conflict("A wager needs a guildmate to take it"));

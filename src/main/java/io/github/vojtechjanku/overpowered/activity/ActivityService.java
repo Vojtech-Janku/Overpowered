@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.github.vojtechjanku.overpowered.guild.RaidService;
 import io.github.vojtechjanku.overpowered.guild.RaidService.Blow;
+import io.github.vojtechjanku.overpowered.petrification.PetrificationService;
 import io.github.vojtechjanku.overpowered.progression.Difficulty;
 import io.github.vojtechjanku.overpowered.progression.LevelCurve;
 import io.github.vojtechjanku.overpowered.progression.Reward;
@@ -36,15 +37,17 @@ public class ActivityService {
     private final ActivityRepository activities;
     private final XpEventRepository xpEvents;
     private final RaidService raids;
+    private final PetrificationService petrification;
     private final PlayerLock playerLock;
     private final JdbcClient jdbc;
     private final Clock clock;
 
     public ActivityService(ActivityRepository activities, XpEventRepository xpEvents, RaidService raids,
-                           PlayerLock playerLock, JdbcClient jdbc, Clock clock) {
+                           PetrificationService petrification, PlayerLock playerLock, JdbcClient jdbc, Clock clock) {
         this.activities = activities;
         this.xpEvents = xpEvents;
         this.raids = raids;
+        this.petrification = petrification;
         this.playerLock = playerLock;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -122,6 +125,7 @@ public class ActivityService {
      * The second now waits, then finds the first one's activity and gets the same answer.
      * {@code UNIQUE (user_id, client_request_id)} and the partial unique indexes from V8 are the
      * backstop. The hit on the boss joins this transaction: if it fails, nothing was paid.
+     * A petrified player can complete nothing: 409.
      */
     @Transactional
     public Result complete(long userId, Completion completion) {
@@ -131,6 +135,7 @@ public class ActivityService {
         if (existing.isPresent()) {
             return new Result(existing.get(), false, rewardOf(existing.get().getId()));
         }
+        petrification.requireFlesh(userId);
 
         // The levels the rewards depend on, as they stood before this activity paid anything.
         XpTotals before = xpTotals(userId);
