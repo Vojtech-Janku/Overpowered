@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import io.github.vojtechjanku.overpowered.habit.HabitService;
 import io.github.vojtechjanku.overpowered.habit.HabitService.QuestlineHabit;
+import io.github.vojtechjanku.overpowered.petrification.PetrificationService;
 import io.github.vojtechjanku.overpowered.progression.Reward;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
 import io.github.vojtechjanku.overpowered.quest.QuestService.QuestView;
@@ -36,16 +37,19 @@ public class QuestlineService {
     private final QuestRepository quests;
     private final AppUserRepository users;
     private final HabitService habits;
+    private final PetrificationService petrification;
     private final JdbcClient jdbc;
     private final PlayerLock playerLock;
     private final Clock clock;
 
     public QuestlineService(QuestlineRepository questlines, QuestRepository quests, AppUserRepository users,
-                            HabitService habits, JdbcClient jdbc, PlayerLock playerLock, Clock clock) {
+                            HabitService habits, PetrificationService petrification, JdbcClient jdbc,
+                            PlayerLock playerLock, Clock clock) {
         this.questlines = questlines;
         this.quests = quests;
         this.users = users;
         this.habits = habits;
+        this.petrification = petrification;
         this.jdbc = jdbc;
         this.playerLock = playerLock;
         this.clock = clock;
@@ -136,6 +140,7 @@ public class QuestlineService {
     @Transactional
     public QuestlineResult finish(long userId, long questlineId) {
         playerLock.lock(userId);
+        petrification.requireFlesh(userId);
         Questline questline = ownQuestline(userId, questlineId);
         if (!questline.isOpen()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The questline is already closed");
@@ -164,6 +169,7 @@ public class QuestlineService {
     @Transactional
     public QuestlineResult fail(long userId, long questlineId) {
         playerLock.lock(userId);
+        petrification.requireFlesh(userId);
         Questline questline = ownQuestline(userId, questlineId);
         if (!questline.isOpen()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The questline is already closed");
@@ -179,15 +185,20 @@ public class QuestlineService {
 
     /**
      * Fails every questline left unanswered for {@link Rewards#QUESTLINE_ANSWER_DAYS} days after
-     * its deadline, the same as "I didn't". Run by {@link QuestlineDeadlineJob}; a questline fails
-     * once, so running it again changes nothing.
+     * its deadline, the same as "I didn't". Days spent in stone don't count: a statue cannot answer.
+     * Run by {@link QuestlineDeadlineJob}; a questline fails once, so running it again changes nothing.
      */
     @Transactional
     public void failUnanswered(long userId) {
         playerLock.lock(userId);
-        LocalDate lastDayToAnswer = today(userId).minusDays(Rewards.QUESTLINE_ANSWER_DAYS);
-        questlines.findByUserIdAndStatusAndDeadlineBefore(userId, "OPEN", lastDayToAnswer)
-                .forEach(questline -> closeAsFailed(userId, questline));
+        LocalDate today = today(userId);
+        LocalDate lastDayToAnswer = today.minusDays(Rewards.QUESTLINE_ANSWER_DAYS);
+        for (Questline questline : questlines.findByUserIdAndStatusAndDeadlineBefore(userId, "OPEN", lastDayToAnswer)) {
+            int inStone = petrification.daysInStone(userId, questline.getDeadline().plusDays(1), today);
+            if (questline.getDeadline().plusDays(inStone).isBefore(lastDayToAnswer)) {
+                closeAsFailed(userId, questline);
+            }
+        }
     }
 
     /** Fails it, ends its habits, sends its open quests back to the loose list, and charges the Aura: 1 if charged. */

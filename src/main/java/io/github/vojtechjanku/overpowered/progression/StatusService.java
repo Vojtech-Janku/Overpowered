@@ -14,6 +14,7 @@ import io.github.vojtechjanku.overpowered.market.MarketService;
 import io.github.vojtechjanku.overpowered.market.MarketService.EquippedItem;
 import io.github.vojtechjanku.overpowered.market.MarketService.Loot;
 import io.github.vojtechjanku.overpowered.monastery.MonasteryService;
+import io.github.vojtechjanku.overpowered.petrification.PetrificationService;
 import io.github.vojtechjanku.overpowered.user.AccountService;
 import io.github.vojtechjanku.overpowered.user.AppUser;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
@@ -32,6 +33,7 @@ public class StatusService {
     private final PlayerClassRepository classes;
     private final MarketService market;
     private final MonasteryService monastery;
+    private final PetrificationService petrification;
     private final GuildService guilds;
     private final WagerService wagers;
     private final AccountService accounts;
@@ -39,12 +41,13 @@ public class StatusService {
     private final Clock clock;
 
     public StatusService(AppUserRepository users, PlayerClassRepository classes, MarketService market,
-                         MonasteryService monastery, GuildService guilds, WagerService wagers, AccountService accounts,
+                         MonasteryService monastery, PetrificationService petrification, GuildService guilds, WagerService wagers, AccountService accounts,
                          JdbcClient jdbc, Clock clock) {
         this.users = users;
         this.classes = classes;
         this.market = market;
         this.monastery = monastery;
+        this.petrification = petrification;
         this.guilds = guilds;
         this.wagers = wagers;
         this.accounts = accounts;
@@ -58,13 +61,15 @@ public class StatusService {
      * for a page that counts from it. {@code wagerNews} is whether the guild's wagers hold
      * something the player hasn't seen, and {@code loot} what a boss dropped that they haven't seen
      * yet, or null. {@code emailMissing} is whether to remind the player to add an email.
+     * {@code petrifiedUntil} is the last day in stone, or null, and {@code woken} what the player wrote
+     * on turning to stone, from waking until they have read it again, or null.
      */
     public record StatusResponse(String displayName, String classCode, String className, Stat mainStat,
                                  Integer silhouette, long aura, long gold,
                                  LocalDate fallenDay, int dayNumber, LocalDate today, boolean marketOpen,
                                  List<StatLevel> stats,
                                  List<EquippedItem> equipped, GuildResponse guild, boolean wagerNews, Loot loot,
-                                 boolean emailMissing) { }
+                                 boolean emailMissing, LocalDate petrifiedUntil, String woken) { }
 
     public record StatLevel(String code, String name, long totalXp, int level, long xpIntoLevel,
                             long xpForNextLevel) { }
@@ -106,11 +111,12 @@ public class StatusService {
                 .query(Long.class)
                 .single();
 
+        var stone = petrification.view(userId);
         return new StatusResponse(user.getDisplayName(), playerClass.getCode(), playerClass.getName(),
                 playerClass.getMainStat(), user.getSilhouette(), aura, market.goldOf(userId),
                 monastery.fallenDay(userId, today).orElse(null), dayNumber, today,
                 MarketService.isOpen(dayNumber), stats, market.equipped(userId),
                 guilds.findGuildOf(userId).orElse(null), wagers.hasNews(userId),
-                market.newLoot(userId).orElse(null), accounts.emailMissing(user));
+                market.newLoot(userId).orElse(null), accounts.emailMissing(user), stone.until(), stone.woken());
     }
 }

@@ -123,7 +123,51 @@ export function updateHeader(status) {
   countScreenTimeOf(status);
   renderPlaces(status);
   renderAccount(status);
+  showStone(status);
   showLoot(status.loot);
+}
+
+let petrified = false;
+
+/**
+ * A petrified player can do nothing: everything marked data-deeds goes grey and takes no click, no
+ * key and no focus. For a page that has just drawn such a part again.
+ */
+export function restDeeds() {
+  for (const node of document.querySelectorAll("[data-deeds]")) node.inert = petrified;
+}
+
+/**
+ * The line in the page's [data-stone]: that the player is stone, and until when. After waking, once,
+ * the reason they gave on going in, until they close it.
+ */
+function showStone({ petrifiedUntil, woken }) {
+  petrified = petrifiedUntil !== null;
+  restDeeds();
+  const line = document.querySelector("[data-stone]");
+  if (!line) return;
+  const t = copy.petrification;
+  line.hidden = !petrified && woken === null;
+  if (petrified) {
+    line.replaceChildren(el("p", {}, t.line(formatDay(petrifiedUntil))),
+      document.body.dataset.place === "monastery" ? ""
+        : el("a", { href: "/monastery.html#chamber" }, t.toChamber));
+  } else if (woken !== null) {
+    line.replaceChildren(el("p", {}, t.awake, el("strong", {}, woken)), el("button", {
+      type: "button",
+      className: "small ghost",
+      onclick: async (event) => {
+        event.currentTarget.disabled = true;
+        try {
+          await api.post("/api/me/petrification/seen");
+          line.hidden = true;
+        } catch (error) {
+          toast(messageFor(error), "error");
+          line.querySelector("button").disabled = false;
+        }
+      },
+    }, t.close));
+  }
 }
 
 /**
@@ -220,6 +264,7 @@ export function applyCopy(section, root = document) {
  */
 export function messageFor(error, messages = {}) {
   if (!(error instanceof ApiError)) return copy.common.connectionLost;
+  if (error.message === copy.petrification.refused) return `${error.message}.`;
   return messages[error.status] ?? error.message;
 }
 

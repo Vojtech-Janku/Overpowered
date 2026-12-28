@@ -8,11 +8,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
+
+import javax.xml.parsers.DocumentBuilderFactory;
 
 import io.github.vojtechjanku.overpowered.TestPlayers;
 import io.github.vojtechjanku.overpowered.TestPlayers.Player;
@@ -158,6 +163,39 @@ class AvatarIntegrationTest {
             assertThat(top).as(pose + " top").isGreaterThanOrEqualTo(-48);
             assertThat(left + n[4]).as(pose + " right").isLessThanOrEqualTo(212);
         }
+    }
+
+    @Test
+    void aStatueIsTheFigureAndItsGearInStoneWithoutAnythingThatGlows() throws Exception {
+        String wear = "horned-helmet,crimson-cloak,glowing-eyes,element-weapon,drifting-sparks";
+        String statue = mvc.perform(get("/avatar/fighter-1.svg").param("wear", wear).param("stone", "true")
+                        .session(player.session()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("image/svg+xml")))
+                .andReturn().getResponse().getContentAsString();
+
+        // What is behind the body, the body, what is in front of it: each cut out of the same rock.
+        assertThat(statue).containsSubsequence("class=\"crimson-cloak-back\"", "class=\"body\"", "class=\"horned-helmet\"");
+        assertThat(statue).contains("class=\"own-weapon\"", "url(#stone-rock)");
+        assertThat(statue).doesNotContain("glowing-eyes", "element-weapon", "drifting-sparks");
+        assertThat(art.statue("fighter-1", Set.of(), false).orElseThrow()).doesNotContain("stone-front", "stone-back");
+        assertThat(art.statue("fighter-1", Set.of("broken-clock-ring"), true).orElseThrow())
+                .contains("viewBox=\"-12 -48 224 348\"");
+    }
+
+    @Test
+    void everyPoseHasItsOwnStatue() throws Exception {
+        Set<String> statues = new HashSet<>();
+        for (String pose : POSES) {
+            String statue = art.statue(pose, Set.of(), false).orElseThrow();
+            // Well-formed: a browser shows nothing at all of a picture with one tag left open.
+            DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                    .parse(new ByteArrayInputStream(statue.getBytes(StandardCharsets.UTF_8)));
+            statues.add(statue);
+        }
+        assertThat(statues).hasSameSizeAs(POSES);
+        mvc.perform(get("/avatar/necromancer-1.svg").param("stone", "true").session(player.session()))
+                .andExpect(status().isNotFound());
     }
 
     @Test

@@ -1731,6 +1731,49 @@ details.silhouette-picker[open] > summary { margin-bottom: 8px; }
 .member-box { width: 360px; padding: 14px 16px; }
 .member-box .gear:not(:empty) { margin-top: 14px; }
 
+/* Petrified: a statue. No aura, no glow, only a cold light on it and its shadow. */
+.avatar.stone {
+  background:
+    radial-gradient(ellipse 60% 12% at 50% 93%, rgba(0, 0, 0, 0.55), transparent),
+    radial-gradient(ellipse 50% 52% at 46% 48%, rgba(176, 188, 208, 0.13), rgba(0, 0, 0, 0.4) 100%);
+}
+.avatar.stone .figure { filter: drop-shadow(3px 6px 7px rgba(0, 0, 0, 0.75)); }
+.members .avatar.stone { background: radial-gradient(ellipse 42% 44% at 50% 56%, rgba(176, 188, 208, 0.16), transparent 100%); }
+.members li:not(.me) .avatar.stone { filter: brightness(0.85); }
+.avatar-caption .state, .members .member-state { display: block; font-size: 0.82rem; font-style: italic; color: #a9adb5; }
+.avatar-caption .state { margin-top: 2px; font-size: 0.88rem; }
+.avatar-caption .reason { display: block; margin-top: 6px; font-size: 0.95rem; text-wrap: balance; overflow-wrap: anywhere; }
+/* Why a guildmate is petrified: a bubble for whoever points at the statue. It hangs from the top,
+   as the panel would cut off one that sticks out. On a phone a tap opens the same line. */
+.members li { position: relative; }
+.members .member-reason {
+  visibility: hidden;
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  width: max-content;
+  max-width: 240px;
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  color: #e4e6ea;
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  background: #35363a;
+  border: 1px solid rgba(190, 196, 206, 0.35);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.members button:focus-visible .member-reason { visibility: visible; }
+@media (hover: hover) {
+  .members li:hover .member-reason { visibility: visible; }
+}
+
 /* ---- Agora ---- */
 
 .purse-big { display: flex; align-items: baseline; gap: 10px; }
@@ -1821,6 +1864,104 @@ body[data-place="monastery"] button:not(.link):not(.ghost) { letter-spacing: 0.0
 body.at-the-wall { overflow: hidden; }
 .buttons { display: flex; gap: 8px; justify-content: center; }
 .practice-note { margin: 0 0 12px; font-size: 0.85rem; color: var(--muted); }
+
+/* ---- Petrified (ui.js) and the chamber (chamber.js) ---- */
+
+/* What the player could do, resting while they are stone. */
+[data-deeds][inert] { filter: grayscale(1); }
+[data-deeds][inert]:not(.panel) { opacity: 0.5; }
+[data-deeds][inert].panel { background: linear-gradient(160deg, rgba(64, 65, 68, 0.9), rgba(36, 37, 39, 0.92)); border-color: rgba(190, 196, 206, 0.2); }
+[data-deeds][inert].panel > * { opacity: 0.5; }
+
+.stone-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  color: #d9dce1;
+  background: linear-gradient(100deg, rgba(74, 76, 80, 0.82), rgba(38, 39, 42, 0.86));
+  border: 1px solid rgba(190, 196, 206, 0.28);
+  border-radius: 10px;
+}
+.stone-line[hidden] { display: none; }
+.stone-line p { margin: 0; }
+.stone-line strong { display: block; margin-top: 2px; font-family: var(--serif); font-size: 1.1rem; overflow-wrap: anywhere; }
+.stone-line a { color: inherit; font-size: 0.88rem; }
+
+.door-panel { padding: 0; }
+.door {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  padding: 16px 18px;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border-radius: var(--radius);
+}
+.door svg { flex: none; width: 76px; }
+.door strong { display: block; font-family: var(--serif); font-size: 1.15rem; font-weight: 600; }
+.door small { display: block; text-wrap: balance; margin-top: 4px; color: var(--muted); font-size: 0.88rem; font-weight: 400; letter-spacing: normal; }
+.door .light { fill: #e8b46a; }
+.door .joints { fill: none; stroke: rgba(0, 0, 0, 0.5); stroke-width: 1.4; }
+.door .carving { fill: rgba(0, 0, 0, 0.2); stroke: rgba(210, 200, 185, 0.14); }
+.door .ring { fill: none; stroke: #8d7a55; stroke-width: 1.8; }
+/* The leaves come apart a little for whoever reaches for the door. */
+.door .leaf { transition: transform 0.5s ease; }
+.door:is(:hover, :focus-visible) { filter: none; }
+.door:is(:hover, :focus-visible) .left { transform: translateX(-3px); }
+.door:is(:hover, :focus-visible) .right { transform: translateX(3px); }
+
+/* A room of its own: the altar on top in the light of its candles, the words below it. */
+.chamber {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0 0 calc(32px + env(safe-area-inset-bottom, 0px));
+  overflow: auto;
+  color: #ddd7cc;
+  background: #080606;
+  border: 0;
+}
+.chamber[open] { animation: enter-chamber 0.9s ease-out; }
+@keyframes enter-chamber { from { opacity: 0; } }
+.chamber .altar {
+  overflow: hidden;
+  padding-top: clamp(28px, 6vh, 64px);
+  background: radial-gradient(ellipse 450px 50% at 50% 50%, rgba(214, 128, 52, 0.26), transparent);
+}
+/* On a phone the altar is wider than the screen: the head and its candles count, not the steps' ends. */
+.chamber .altar img {
+  position: relative;
+  left: 50%;
+  display: block;
+  width: clamp(540px, 74vw, 900px);
+  max-width: none;
+  height: auto;
+  transform: translateX(-50%);
+  mask-image: linear-gradient(#000 70%, transparent 99%);
+}
+.chamber-text { display: grid; gap: 16px; width: min(100% - 40px, 560px); margin: 18px auto 0; }
+.chamber-text form { gap: 16px; }
+.chamber h2 { margin: 0; font-family: var(--serif); font-size: 1.5rem; font-weight: 600; letter-spacing: 0.06em; text-align: center; }
+.chamber h2:focus { outline: none; }
+.chamber p { margin: 0; line-height: 1.55; text-wrap: pretty; }
+.chamber .lore { display: grid; gap: 12px; padding-bottom: 18px; font-family: var(--serif); font-size: 1.06rem; color: #cfc4b2; border-bottom: 1px solid rgba(214, 160, 98, 0.22); }
+.chamber .state { text-align: center; text-wrap: balance; }
+.chamber label { color: #b9b1a4; }
+.chamber blockquote { margin: 0; font-family: var(--serif); font-size: 1.15rem; font-style: italic; text-align: center; overflow-wrap: anywhere; }
+.chamber button[type="submit"] { color: #1a1008; background: #dca45c; }
+body:has(> .chamber) { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .chamber[open] { animation: none; }
+  .door .leaf { transition: none; }
+}
 
 .reflections { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .reflections li { padding: 12px; background: rgba(0, 0, 0, 0.22); border: 1px solid var(--line); border-radius: 10px; }

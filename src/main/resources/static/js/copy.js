@@ -550,4 +550,32 @@ export const copy = {
       409: "This fall can no longer be reflected on.",
     },
   },
+  // A break: the player turns to stone and nothing counts until they wake.
+  petrification: {
+    chamber: "Petrification chamber",
+    door: "For the days you have to be away.",
+    lore: [
+      "An old monk welcomes you into a dark chamber, filled with various statues holding burning candles.",
+      "\"See that head on the altar? That is Medusa, one of the monsters of the old era slain by the first adventurers. There is still a field of statues not far from the city, the victims of her rampage. Still not a crack on any of them, like they're frozen in time.",
+      "Her spell didn't end with her death, but our ancestors found a way to harness it. Here, pick a candle of any length, light it and stare into her eyes with a prayer in your mind. You'll become petrified, but it will be dispelled once the flame reaches your fingers.\"",
+    ],
+    effects: "When you're petrified, you can't fall and your streaks stay as they are. You can't do habits or quests or hit the boss either, but you can still flex and give kudos.",
+    reason: "Reason for petrification (your guild can see it)",
+    until: "Petrified until (that day included)",
+    petrify: "Petrify myself",
+    leave: "Leave the chamber",
+    stone: (day) => `You are petrified until ${day.replaceAll(" ", "\u00a0")}, that\u00a0day\u00a0included.`,
+    wake: "Wake up",
+    notYet: (day) => `You can turn to stone again from ${day}.`,
+    // The server's reason for refusing what a statue tries on a page opened before it was one.
+    refused: "You are petrified",
+    // On the pages, while it lasts, and once after it.
+    line: (day) => `You are petrified until ${day}.`,
+    toChamber: "To the chamber",
+    awake: "You are awake again. You were petrified for this reason:",
+    close: "Close",
+    state: "Petrified",
+    stateUntil: (day) => `Petrified until ${day}`,
+    statue: (description) => `${description}, turned to stone`,
+  },
 };

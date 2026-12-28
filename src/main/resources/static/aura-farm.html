@@ -63,7 +63,7 @@
               <span class="fresh-dot" role="img" hidden></span>
             </summary>
             <p class="hint" data-copy="wagerHint"></p>
-            <ul class="rows"></ul>
+            <ul class="rows" data-deeds></ul>
           </details>
           <section class="panel" id="guild-invite" data-order="1" aria-labelledby="invite-title"></section>
         </div>
@@ -88,13 +88,14 @@
     import { avatarStage, itemPicture, memberStage, silhouetteSrc } from "/js/avatar.js";
     import { copy } from "/js/copy.js";
     import {
-      applyCopy, auraHelpButton, bar, copyTextOf, el, messageFor, mountNav, refreshHeader, showLoadFailure, statChips,
+      applyCopy, auraHelpButton, bar, copyTextOf, el, formatDay, messageFor, mountNav, refreshHeader, showLoadFailure, statChips,
       statHelpButton, timeAgo, toast, updateHeader,
     } from "/js/ui.js";
     import { wagerPanel } from "/js/wagers.js";
 
     const t = copy.auraFarm;
     const g = copy.guild;
+    const p = copy.petrification;
     applyCopy("auraFarm");
     // After the heading, not in it: the heading's text comes from copy.js and would wipe it.
     document.getElementById("stats-title").after(statHelpButton());
@@ -109,7 +110,9 @@
     // A new player has no silhouette yet: the picker stays open and the avatar appears with the
     // first pick. After that the picker folds away behind "Change silhouette".
     function renderCharacter(status) {
-      const label = t.avatarDescription(status.className, status.aura);
+      const stone = status.petrifiedUntil !== null;
+      const looks = t.avatarDescription(status.className, status.aura);
+      const label = stone ? p.statue(looks) : looks;
       const picked = status.silhouette != null;
       document.getElementById("avatar").replaceChildren(...(picked ? [avatarStage(status, label)] : []));
       document.getElementById("silhouette-title").textContent = picked ? t.changeSilhouette : t.chooseSilhouette;
@@ -117,7 +120,8 @@
       document.getElementById("caption").replaceChildren(
         el("span", { className: "name" }, status.displayName),
         el("span", { className: "sub" }, status.className, " · ",
-          el("span", { className: "aura-number" }, `${status.aura} ${copy.header.aura}`), auraHelp));
+          el("span", { className: "aura-number" }, `${status.aura} ${copy.header.aura}`), auraHelp),
+        stone ? el("span", { className: "state" }, p.stateUntil(formatDay(status.petrifiedUntil))) : "");
 
       const gear = document.getElementById("gear");
       gear.replaceChildren(...gearItems(status.equipped));
@@ -297,7 +301,11 @@
           onclick: () => showMember(member),
         }, Object.assign(memberStage(member, null), { ariaHidden: "true" }),
         el("strong", { className: "member-name" }, member.displayName),
-        el("span", { className: "member-aura" }, g.memberAura(member.aura)))))));
+        el("span", { className: "member-aura" }, g.memberAura(member.aura)),
+        ...(member.petrifiedReason ? [
+          el("span", { className: "member-state" }, p.state),
+          el("span", { className: "member-reason" }, member.petrifiedReason),
+        ] : []))))));
 
       const inviteCode = el("code", {}, guild.inviteCode);
       document.getElementById("guild-invite").replaceChildren(
@@ -329,17 +337,22 @@
     /** One member large, in their colours, with what they wear. The next tap anywhere puts them away. */
     function showMember(member) {
       const className = classNames[member.classCode] ?? member.classCode;
+      const looks = t.avatarDescription(className, member.aura);
       const box = el("dialog", {
         className: "member-box",
         ariaLabel: member.displayName,
         onclick: () => box.close(),
         onclose: () => box.remove(),
       },
-        memberStage(member, t.avatarDescription(className, member.aura)),
+        memberStage(member, member.petrifiedReason ? p.statue(looks) : looks),
         el("p", { className: "avatar-caption" },
           el("span", { className: "name" }, member.displayName),
           el("span", { className: "sub" }, className, " · ",
-            el("span", { className: "aura-number" }, g.memberAura(member.aura)))),
+            el("span", { className: "aura-number" }, g.memberAura(member.aura))),
+          ...(member.petrifiedReason ? [
+            el("span", { className: "state" }, p.state),
+            el("span", { className: "reason" }, member.petrifiedReason),
+          ] : [])),
         el("ul", { className: "gear" }, gearItems(member.equipped)));
       document.body.append(box);
       box.showModal();

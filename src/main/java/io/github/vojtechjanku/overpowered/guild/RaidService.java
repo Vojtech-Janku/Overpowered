@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import io.github.vojtechjanku.overpowered.petrification.PetrificationService;
 import io.github.vojtechjanku.overpowered.progression.LevelCurve;
 import io.github.vojtechjanku.overpowered.progression.Rewards;
 import io.github.vojtechjanku.overpowered.user.AppUserRepository;
@@ -33,14 +34,17 @@ public class RaidService {
 
     private final GuildMemberRepository members;
     private final AppUserRepository users;
+    private final PetrificationService petrification;
     private final JdbcClient jdbc;
     private final Clock clock;
 
     private static final LocalDate BOSS_SEED_DATE = LocalDate.of(2026, 11, 30);
 
-    public RaidService(GuildMemberRepository members, AppUserRepository users, JdbcClient jdbc, Clock clock) {
+    public RaidService(GuildMemberRepository members, AppUserRepository users, PetrificationService petrification,
+                       JdbcClient jdbc, Clock clock) {
         this.members = members;
         this.users = users;
+        this.petrification = petrification;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -72,22 +76,24 @@ public class RaidService {
     /**
      * This week's raid id for the guild, created if it doesn't exist yet. Two members at the same
      * moment: both INSERTs run, {@code UNIQUE (guild_id, week_start)} lets one win and makes the
-     * other do nothing, and both then read the same row. Max HP is fixed here, from the member
-     * count at this moment; a player who joins mid-week doesn't change it.
+     * other do nothing, and both then read the same row. Max HP is fixed here, from the members
+     * at this moment who can fight: not the petrified ones, but never for fewer than one. A player
+     * who joins or wakes mid-week doesn't change it.
      */
     @Transactional
     public long currentRaid(long guildId) {
         LocalDate week = weekStart(clock);
         jdbc.sql("""
                 INSERT INTO raid (guild_id, week_start, boss_code, max_hp, hp_remaining, status)
-                SELECT :guildId, :weekStart, b.code, b.hp_per_member * m.members, b.hp_per_member * m.members, 'ACTIVE'
-                FROM boss b, (SELECT COUNT(*) AS members FROM guild_member WHERE guild_id = :guildId) m
+                SELECT :guildId, :weekStart, b.code, b.hp_per_member * :fighters, b.hp_per_member * :fighters, 'ACTIVE'
+                FROM boss b
                 WHERE b.code = :bossCode
                 ON CONFLICT (guild_id, week_start) DO NOTHING
                 """)
                 .param("guildId", guildId)
                 .param("weekStart", week)
                 .param("bossCode", pickBoss(week))
+                .param("fighters", fighters(guildId))
                 .update();
 
         return jdbc.sql("SELECT id FROM raid WHERE guild_id = :guildId AND week_start = :weekStart")
@@ -95,6 +101,11 @@ public class RaidService {
                 .param("weekStart", week)
                 .query(Long.class)
                 .single();
+    }
+
+    private int fighters(long guildId) {
+        List<Long> ids = members.findByGuildIdOrderByJoinedAt(guildId).stream().map(GuildMember::getUserId).toList();
+        return Math.max(1, ids.size() - petrification.statuesAmong(ids).size());
     }
 
     /**
