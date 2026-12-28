@@ -435,7 +435,7 @@ export const copy = {
     poses: {
       FIGHTER: ["Blade lowered", "Fists up", "Blade on the shoulders", "Foot on a rock", "Crouched lunge"],
       SORCERER: ["Spell in hand", "High collar", "Tall staff", "Arm flung out", "Crooked staff"],
-      BARD: ["Hand raised", "Dancing", "Lute", "Seated, thinking", "Fiddle"],
+      BARD: ["Hand raised", "Dancing", "Lute", "Seated, thinking", "Arms wide"],
     },
     stats: "Stats",
     level: (n) => `Lv ${n}`,

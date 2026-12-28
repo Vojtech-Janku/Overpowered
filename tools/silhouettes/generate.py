@@ -2,7 +2,7 @@
 pictures.
 
 Not part of the app: it writes files the app serves, which are committed. The figures come from the
-owner's sheet, which trace.py traced into static/img/silhouettes once; the items are the owner's
+owner's pictures, which trace.py traced into static/img/silhouettes; the items are the owner's
 pictures too, cut out in art/. To change how an item sits on a figure, edit the item's module in
 worn/ or the figure's joints in poses.py, look at it with check.py, and run from the repository root:
 
@@ -16,7 +16,7 @@ It writes, in place under src/main/resources:
   AvatarArt stacks into the picture of a dressed avatar;
 - static/img/items/<item>.webp, each item's picture for the Agora (pictures.py).
 
-The files: trace.py (the sheet into outlines), poses.py (each figure's joints), figure.py, geo.py
+The files: trace.py (the pictures into outlines), poses.py (each figure's joints), figure.py, geo.py
 (vectors), raster.py (bending a picture to a figure), worn/ (how each item is worn),
 layers.py (the avatar in layers), pictures.py, render.py (SVG), check.py (sheets to look at).
 """
