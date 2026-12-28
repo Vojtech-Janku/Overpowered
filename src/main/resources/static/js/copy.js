@@ -29,6 +29,16 @@ export const copy = {
     // Read out after "Settings" while the player has no email; on screen it is a small dot.
     addEmail: "add your email",
   },
+  // Over the blurred page, after every 20 minutes of a day spent on the site. The title is only read out.
+  screenTime: {
+    title: "Time on this site",
+    // Two sentences, each on a line of its own.
+    text: (minutes) => [
+      `You have spent ${minutes} minutes on this site today.`,
+      "Shouldn't you be aura farming in the real world?",
+    ],
+    close: "Close",
+  },
   common: {
     loadFailed: "Could not load this place. Reload the page.",
     // fetch() failed without any answer. Completions are safe to repeat: they never count twice.

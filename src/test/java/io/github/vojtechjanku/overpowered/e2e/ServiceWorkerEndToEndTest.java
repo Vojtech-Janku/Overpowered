@@ -34,9 +34,10 @@ class ServiceWorkerEndToEndTest extends EndToEndTest {
         page.navigate(url("/login.html"));
         page.waitForFunction("() => navigator.serviceWorker.controller !== null");
 
-        assertThat(page.evaluate("() => caches.keys()")).asInstanceOf(LIST).containsExactly("overpowered-shell-v9");
+        assertThat(page.evaluate("() => caches.keys()")).asInstanceOf(LIST).containsExactly("overpowered-shell-v10");
         assertThat(page.evaluate("async () => Boolean(await caches.match('/js/boss.js'))")).isEqualTo(true);
         assertThat(page.evaluate("async () => Boolean(await caches.match('/js/quest-drag.js'))")).isEqualTo(true);
+        assertThat(page.evaluate("async () => Boolean(await caches.match('/js/screen-time.js'))")).isEqualTo(true);
 
         Object status = page.evaluate("() => fetch('/img/places/dungeon.jpg').then((res) => res.status)");
         assertThat(status).isEqualTo(200);

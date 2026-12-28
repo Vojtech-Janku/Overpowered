@@ -989,6 +989,43 @@ button.task:hover .check { border-color: var(--accent); }
 .help-box li strong { flex: none; color: var(--aura); font-variant-numeric: tabular-nums; }
 .help-box ul:last-child li strong { color: var(--danger); }
 
+/* After every 20 minutes on the site: the whole page blurs behind one line. The blur is on the page
+   itself, which an open dialog is not part of: a blur on the backdrop leaves sharp strips along the
+   window's edges. Another dialog that is open gets a blur of its own. What moves stands still, so
+   the browser blurs once, not at every frame. */
+:root:has(> body > .screen-time),
+body:has(> .screen-time) dialog:not(.screen-time) { filter: blur(14px); }
+.screen-time {
+  max-width: calc(100vw - 48px);
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  color: var(--text);
+  text-align: center;
+  background: none;
+  border: 0;
+}
+.screen-time::backdrop { background: rgba(5, 5, 10, 0.62); }
+.screen-time p {
+  margin: 0 0 28px;
+  font-family: var(--serif);
+  /* On a phone each sentence fills two even lines; with more room each fits on one. */
+  font-size: min(1.6rem, calc((100vw - 48px) / 14.5));
+  line-height: 1.4;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9);
+}
+.screen-time p:focus { outline: none; }
+.screen-time span { display: block; text-wrap: balance; }
+.screen-time span + span { margin-top: 0.35em; }
+@media (min-width: 600px) {
+  .screen-time p { font-size: min(2rem, calc((100vw - 48px) / 25)); }
+  .screen-time span + span { margin-top: 0; }
+}
+body:has(> .screen-time) { overflow: hidden; }
+body:has(> .screen-time) *,
+body:has(> .screen-time) *::before,
+body:has(> .screen-time) *::after { animation-play-state: paused !important; }
+
 /* ---- Dungeon ---- */
 
 .mission .head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
