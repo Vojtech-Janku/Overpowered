@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -86,15 +88,44 @@ class MissionIntegrationTest {
                 .containsExactly(Stat.INT, Stat.DEX, Stat.TEN, Stat.STR, Stat.CHA);
     }
 
+    /** The lists are of different lengths, and still no kind comes two days in a row, at any point. */
     @Test
-    void everyMissionComesOnceBeforeAnyComesAgain() {
-        int count = jdbc.sql("SELECT COUNT(*) FROM mission").query(Integer.class).single();
+    void aDayIsNeverOfTheSameKindAsTheDayBefore() {
         LocalDate first = LocalDate.of(2026, 11, 30);
 
-        List<String> cycle = first.datesUntil(first.plusDays(count)).map(day -> missions.missionOn(day).text()).toList();
+        List<String> year = first.datesUntil(first.plusYears(1)).map(day -> missions.missionOn(day).kind()).toList();
 
-        assertThat(cycle).doesNotHaveDuplicates().hasSize(count);
-        assertThat(missions.missionOn(first.plusDays(count)).text()).isEqualTo(cycle.getFirst());
+        for (int day = 5; day < year.size(); day++) {
+            assertThat(year.subList(day - 4, day + 1)).as("the five days up to day %d", day).doesNotHaveDuplicates();
+        }
+    }
+
+    @Test
+    void everyMissionOfAKindComesOnceBeforeAnyOfThemComesAgain() {
+        LocalDate first = LocalDate.of(2026, 11, 30);
+        Map<String, List<String>> byKind = first.datesUntil(first.plusYears(1)).map(missions::missionOn)
+                .collect(Collectors.groupingBy(Mission::kind, Collectors.mapping(Mission::text, Collectors.toList())));
+
+        assertThat(byKind).hasSize(5);
+        byKind.forEach((kind, texts) -> {
+            int count = jdbc.sql("SELECT COUNT(*) FROM mission WHERE kind = :kind").param("kind", kind)
+                    .query(Integer.class).single();
+            assertThat(texts.subList(0, count)).as(kind).doesNotHaveDuplicates();
+            assertThat(texts.get(count)).as(kind).isEqualTo(texts.getFirst());
+        });
+    }
+
+    @Test
+    void thePoolIsTheOwnersList() {
+        Map<String, Integer> counts = jdbc.sql("SELECT kind, COUNT(*) FROM mission GROUP BY kind")
+                .query((row, n) -> Map.entry(row.getString(1), row.getInt(2))).list().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+
+        assertThat(counts).isEqualTo(
+                Map.of("KNOW", 16, "SKILL", 15, "EXPERIENCE", 15, "FEAT", 15, "CONNECTION", 22));
+        assertThat(jdbc.sql("SELECT text FROM mission").query(String.class).list())
+                .contains("Learn to make a coin vanish from your hand.", "Touch some grass.")
+                .doesNotContain("Walk ten thousand steps today.");
     }
 
     @Test
