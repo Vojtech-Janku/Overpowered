@@ -40,10 +40,13 @@
         <section class="panel" data-deeds data-order="2" aria-labelledby="today-title">
           <h2 id="today-title" data-copy="today"></h2>
           <ul class="rows" id="today"></ul>
+          <div class="new-forms">
+            <button type="button" class="new" aria-controls="habit-form" aria-expanded="false" data-copy="habitButton"></button>
+            <div id="habit-form" hidden></div>
+          </div>
         </section>
         <details class="panel" id="all-habits" data-deeds data-order="5">
           <summary><h2 data-copy="allHabits"></h2></summary>
-          <div id="habit-form"></div>
           <ul class="rows" id="habits"></ul>
         </details>
       </div>
@@ -58,9 +61,11 @@
           <h2 id="quests-title" data-copy="quests"></h2>
           <ul class="questlines" id="questlines"></ul>
           <ul class="rows" id="quests"></ul>
-          <div class="quest-forms">
-            <div id="quest-form"></div>
-            <div id="questline-form"></div>
+          <div class="new-forms">
+            <button type="button" class="new" aria-controls="quest-form" aria-expanded="false" data-copy="questButton"></button>
+            <button type="button" class="new new-questline" aria-controls="questline-form" aria-expanded="false" data-copy="questlineButton"></button>
+            <div id="quest-form" hidden></div>
+            <div id="questline-form" hidden></div>
           </div>
         </section>
         <section class="panel raid" data-order="4" aria-labelledby="raid-title">
@@ -801,7 +806,7 @@
       if (reward.aura) await refreshHeader();
     }
 
-    // ---- All habits: switch them on and off, edit one, delete one, add one ----
+    // ---- All habits: switch them on and off, edit one, delete one ----
 
     let player; // the status the forms were built from: the stat list and the class's main stat
 
@@ -928,7 +933,7 @@
         required: true,
         maxLength: 64,
         autocomplete: "off",
-        placeholder: t.newQuestline,
+        placeholder: t.startQuestline,
         enterKeyHint: "done",
       });
       const deadline = el("input", {
@@ -955,6 +960,7 @@
             await api.post("/api/me/questlines", { title: text, deadline: deadline.value });
             title.value = "";
             resetDeadline();
+            showForm("questline-form", false);
             await loadQuests();
           } catch (error) {
             toast(messageFor(error, t.questlineErrors), "error");
@@ -963,10 +969,37 @@
           }
         },
       },
-      el("span", { className: "caption", ariaHidden: "true" }, t.questlineCaption),
-      el("label", { className: "quick-title" }, el("span", { className: "sr-only" }, t.newQuestline), title),
+      el("label", { className: "quick-title" }, el("span", { className: "sr-only" }, t.startQuestline), title),
       el("label", { className: "deadline-field" }, el("span", {}, t.questlineDeadline), deadline),
       button);
+    }
+
+    // The forms wait behind + Habit, + Quest and + Questline. Closed on every visit; each button
+    // minds only its own form, and what was typed in one stays when it is put away.
+    for (const [id, label] of [["habit-form", t.newHabit], ["quest-form", t.newQuest], ["questline-form", t.newQuestline]]) {
+      const form = document.getElementById(id);
+      const button = buttonOf(id);
+      button.ariaLabel = label;
+      button.addEventListener("click", () => showForm(id, form.hidden));
+      form.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") showForm(id, false);
+      });
+    }
+
+    function buttonOf(id) {
+      return document.querySelector(`.new[aria-controls="${id}"]`);
+    }
+
+    function showForm(id, shown) {
+      const form = document.getElementById(id);
+      form.hidden = !shown;
+      buttonOf(id).ariaExpanded = String(shown);
+      if (shown) {
+        form.querySelector("[name=title]")?.focus();
+        form.scrollIntoView({ block: "nearest" });
+      } else {
+        buttonOf(id).focus();
+      }
     }
 
     function mountForms(status) {
@@ -994,8 +1027,10 @@
         errors: t.habitErrors,
         withDays: true,
         send: async (body) => {
-          await api.post("/api/me/habits", body);
+          const habit = await api.post("/api/me/habits", body);
           await loadBothHabitLists();
+          // Not due today, it is only in the folded list: say so, or it looks lost.
+          if (!document.querySelector(`#today [data-habit="${habit.id}"]`)) toast(t.habitAddedForLater);
         },
       }));
     }

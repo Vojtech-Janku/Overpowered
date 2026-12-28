@@ -17,6 +17,7 @@ class HabitGoalEndToEndTest extends EndToEndTest {
     void aWeekGoalHabitShowsItsProgressAndKeepsItsGoalWhenEdited() {
         Page page = register(uniqueUsername("goal"), "Bard");
         addGoalHabit(page, "Cello", "3");
+        page.locator("#all-habits > summary").click();
 
         Locator habitRow = page.locator("#habits .row").filter(new Locator.FilterOptions().setHasText("Cello"));
         assertThat(habitRow.locator(".days")).hasText("3× a week");
@@ -151,8 +152,7 @@ class HabitGoalEndToEndTest extends EndToEndTest {
     @Test
     void switchingTheModeKeepsATypedNumberWithinTheNewLimit() {
         Page page = register(uniqueUsername("mode"), "Bard");
-        page.locator("#all-habits > summary").click();
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));
+        Locator form = openForm(page, "New habit");
         Locator times = form.getByRole(AriaRole.SPINBUTTON, new Locator.GetByRoleOptions().setName("Times"));
 
         howOften(form).selectOption("Times a week");
@@ -175,8 +175,7 @@ class HabitGoalEndToEndTest extends EndToEndTest {
         page.setViewportSize(375, 800);
         page.addStyleTag(new Page.AddStyleTagOptions()
                 .setContent("body, body * { font-family: 'DejaVu Sans', Verdana, sans-serif !important; }"));
-        page.locator("#all-habits > summary").click();
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));
+        Locator form = openForm(page, "New habit");
         Locator menu = howOften(form);
 
         assertThat(menu).hasValue("DAYS");
@@ -188,8 +187,7 @@ class HabitGoalEndToEndTest extends EndToEndTest {
     }
 
     private static void addGoalHabit(Page page, String title, String times) {
-        page.locator("#all-habits > summary").click();
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New habit"));
+        Locator form = openForm(page, "New habit");
         form.getByRole(AriaRole.TEXTBOX).fill(title);
         howOften(form).selectOption("Times a week");
         form.getByRole(AriaRole.SPINBUTTON, new Locator.GetByRoleOptions().setName("Times")).fill(times);

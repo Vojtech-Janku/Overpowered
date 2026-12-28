@@ -148,7 +148,7 @@ class QuestlineHabitEndToEndTest extends EndToEndTest {
     }
 
     private static void startQuestline(Page page, String title) {
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("Start a questline"));
+        Locator form = openForm(page, "New questline");
         form.getByLabel("Start a questline").fill(title);
         form.getByLabel("Start a questline").press("Enter");
         assertThat(questline(page)).isVisible();

@@ -130,6 +130,16 @@ abstract class EndToEndTest {
                 .click();
     }
 
+    /**
+     * The form behind a button in the Dungeon: "New habit", "New quest" or "New questline". Opens
+     * it unless it is open already: a second tap would put it away.
+     */
+    static Locator openForm(Page page, String name) {
+        Locator button = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(name).setExact(true));
+        if ("false".equals(button.getAttribute("aria-expanded"))) button.click();
+        return page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName(name).setExact(true));
+    }
+
     /** Today's habits that can still be done: one button each, named "Complete <title>". */
     static Locator openHabits(Page page) {
         return page.locator("#today").getByRole(AriaRole.BUTTON);

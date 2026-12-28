@@ -87,7 +87,7 @@ class NewPlayerEndToEndTest extends EndToEndTest {
     @Test
     void aBardsNewQuestTrainsCharismaUnlessToldOtherwise() {
         Page page = register(uniqueUsername("bard"), "Bard");
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        Locator form = openForm(page, "New quest");
 
         assertThat(form.getByRole(AriaRole.CHECKBOX, new Locator.GetByRoleOptions().setName("CHA"))).isChecked();
         assertThat(form.getByRole(AriaRole.CHECKBOX, new Locator.GetByRoleOptions().setName("DEX"))).not().isChecked();

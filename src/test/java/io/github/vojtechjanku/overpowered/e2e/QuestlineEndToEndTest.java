@@ -35,7 +35,7 @@ class QuestlineEndToEndTest extends EndToEndTest {
     @Test
     void aQuestlineStacksItsQuestsAndIsFinishedByHand() {
         Page page = register(uniqueUsername("goal"), "Fighter");
-        Locator questlineForm = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("Start a questline"));
+        Locator questlineForm = openForm(page, "New questline");
         questlineForm.getByLabel("Start a questline").fill("Run a half marathon");
         questlineForm.getByLabel("Start a questline").press("Enter");
         Locator questline = page.locator("#questlines .questline")
@@ -244,7 +244,7 @@ class QuestlineEndToEndTest extends EndToEndTest {
         page.navigate(url("/"));
 
         LocalDate today = LocalDate.now(ZoneId.of("Pacific/Kiritimati"));
-        Locator deadline = page.getByLabel("Deadline");
+        Locator deadline = openForm(page, "New questline").getByLabel("Deadline");
         assertThat(deadline).hasAttribute("min", today.toString());
         assertThat(deadline).hasValue(today.plusDays(7).toString());
         startQuestline(page, "Learn to whistle");
@@ -252,7 +252,7 @@ class QuestlineEndToEndTest extends EndToEndTest {
     }
 
     private static void startQuestline(Page page, String title) {
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("Start a questline"));
+        Locator form = openForm(page, "New questline");
         form.getByLabel("Start a questline").fill(title);
         form.getByLabel("Start a questline").press("Enter");
         assertThat(page.locator("#questlines")).containsText(title);
@@ -260,7 +260,7 @@ class QuestlineEndToEndTest extends EndToEndTest {
 
     /** A new quest from the form: it lands on the quest list, outside any questline. */
     private static void newQuest(Page page, String title) {
-        Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New quest"));
+        Locator form = openForm(page, "New quest");
         form.getByLabel("New quest").fill(title);
         form.getByLabel("New quest").press("Enter");
         assertThat(page.locator("#quests .row").filter(new Locator.FilterOptions().setHasText(title))).isVisible();
