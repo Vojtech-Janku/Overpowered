@@ -37,7 +37,7 @@ export const copy = {
       `You have spent ${minutes} minutes on this site today.`,
       "Shouldn't you be aura farming in the real world?",
     ],
-    close: "Close",
+    close: "Yes",
   },
   common: {
     loadFailed: "Could not load this place. Reload the page.",
