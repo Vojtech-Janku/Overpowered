@@ -68,7 +68,7 @@ class ScreenTimeEndToEndTest extends EndToEndTest {
         }
         page.setViewportSize(420, 900);
 
-        reminder(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Close")).click();
+        reminder(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Yes")).click();
         assertThat(reminder(page)).hasCount(0);
         assertThat(page.locator("html")).hasCSS("filter", "none");
         // Closed is closed, on the next page too, until another 20 minutes are gone.
