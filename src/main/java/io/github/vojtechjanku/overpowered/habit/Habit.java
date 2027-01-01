@@ -74,6 +74,10 @@ public class Habit {
     @Column(name = "questline_id")
     private Long questlineId;
 
+    /** Where it stands among the player's habits; a deleted one's means nothing. */
+    @Column(nullable = false)
+    private int position;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -135,6 +139,10 @@ public class Habit {
         this.questlineId = null;
     }
 
+    void setPosition(int position) {
+        this.position = position;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -168,7 +176,7 @@ public class Habit {
     }
 
     public Habit(Long userId, String title, Difficulty difficulty, Set<Stat> stats, Set<DayOfWeek> days,
-                 Goal goal, boolean active, Instant createdAt) {
+                 Goal goal, boolean active, int position, Instant createdAt) {
         this.userId = userId;
         this.title = title;
         this.difficulty = difficulty;
@@ -177,6 +185,7 @@ public class Habit {
         this.goalTimes = goal == null ? null : (short) goal.times();
         this.goalPer = goal == null ? null : goal.per();
         this.active = active;
+        this.position = position;
         this.createdAt = createdAt;
     }
 

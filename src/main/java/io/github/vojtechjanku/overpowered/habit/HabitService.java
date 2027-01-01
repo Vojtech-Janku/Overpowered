@@ -8,6 +8,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -90,7 +91,8 @@ public class HabitService {
 
         requireEitherGoalOrDays(request);
         var habit = new Habit(userId, request.title().strip(), request.difficulty(),
-                statsOrMainStat(request.stats(), user), daysFor(request), request.goal(), true, clock.instant());
+                statsOrMainStat(request.stats(), user), daysFor(request), request.goal(), true,
+                habits.maxPosition(userId) + 1, clock.instant());
         Habit saved;
         try {
             saved = habits.saveAndFlush(habit);
@@ -156,6 +158,29 @@ public class HabitService {
         jdbc.sql("DELETE FROM habit_instance WHERE habit_id = :habitId AND status = 'OPEN'")
                 .param("habitId", habitId)
                 .update();
+    }
+
+    /**
+     * Puts a habit just before {@code beforeHabitId} in the player's order; with null, or a habit
+     * that isn't the player's or was deleted meanwhile, it goes last. Today's list and the list of
+     * all habits are in this one order, so one that isn't due today keeps its place for when it is.
+     */
+    @Transactional
+    public void place(long userId, long habitId, Long beforeHabitId) {
+        playerLock.lock(userId);
+        Habit habit = ownHabit(userId, habitId);
+        List<Habit> order = new ArrayList<>(habits.findByUserIdAndDeletedAtIsNullOrderByPosition(userId));
+        order.removeIf(other -> other.getId().equals(habitId));
+        int at = order.size();
+        for (int i = 0; i < order.size(); i++) {
+            if (order.get(i).getId().equals(beforeHabitId)) {
+                at = i;
+            }
+        }
+        order.add(at, habit);
+        for (int i = 0; i < order.size(); i++) {
+            order.get(i).setPosition(i + 1);
+        }
     }
 
     /** Someone else's habit, or a deleted one, is 404, the same as one that doesn't exist. */
@@ -232,8 +257,8 @@ public class HabitService {
     @Transactional
     public void addStarterHabits(AppUser user) {
         jdbc.sql("""
-            INSERT INTO habit (user_id, title, description, difficulty, created_at)
-            SELECT :userId, sh.title, sh.description, sh.difficulty, :now
+            INSERT INTO habit (user_id, title, description, difficulty, position, created_at)
+            SELECT :userId, sh.title, sh.description, sh.difficulty, row_number() OVER (ORDER BY sh.title), :now
             FROM starter_habit sh
             WHERE sh.class_code = :classCode
             ON CONFLICT DO NOTHING
@@ -353,7 +378,7 @@ public class HabitService {
                 .query(rs -> {
                     timesDone.put(rs.getLong("id"), rs.getInt("times"));
                 });
-        return habits.findByQuestlineIdInOrderByTitle(questlineIds).stream()
+        return habits.findByQuestlineIdInOrderByPosition(questlineIds).stream()
                 .collect(Collectors.groupingBy(Habit::getQuestlineId, Collectors.mapping(
                         habit -> new QuestlineHabit(habit.getId(), habit.getTitle(), habit.getDays(), habit.getGoal(),
                                 habit.getActive(), timesDone.getOrDefault(habit.getId(), 0)),
@@ -367,7 +392,7 @@ public class HabitService {
      */
     @Transactional
     public void endWithQuestline(long questlineId, LocalDate today) {
-        for (Habit habit : habits.findByQuestlineIdInOrderByTitle(List.of(questlineId))) {
+        for (Habit habit : habits.findByQuestlineIdInOrderByPosition(List.of(questlineId))) {
             habit.setActive(false);
             habit.leaveQuestline();
             deleteOpenItem(habit.getId(), today);
@@ -587,7 +612,7 @@ public class HabitService {
         LocalDate today = users.findById(userId).orElseThrow().today(clock);
         // A deleted habit's day that was done stays in the records, but not on the list.
         return jdbc.sql(VIEW + "WHERE i.user_id = :userId AND i.period_start = :today AND h.deleted_at IS NULL "
-                        + "ORDER BY h.title")
+                        + "ORDER BY h.position")
                 .param("userId", userId)
                 .param("today", today)
                 .query(HabitService::toTodayHabit)

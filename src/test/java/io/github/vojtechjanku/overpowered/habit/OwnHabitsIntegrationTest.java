@@ -289,6 +289,58 @@ class OwnHabitsIntegrationTest {
     }
 
     @Test
+    void habitsStayInTheOrderThePlayerPutsThemIn() throws Exception {
+        var player = newPlayer();
+        assertThat(titles(player, "/api/me/habits")).containsExactly("Draw something", "Write a poem");
+        // A new habit goes last, whatever its name.
+        long run = createAndGetId(player, "A run");
+        assertThat(titles(player, "/api/me/habits")).containsExactly("Draw something", "Write a poem", "A run");
+        long draw = createdId(player, "Draw something");
+        long poem = createdId(player, "Write a poem");
+
+        place(player, run, draw).andExpect(status().isNoContent());
+        assertThat(titles(player, "/api/me/habits")).containsExactly("A run", "Draw something", "Write a poem");
+        assertThat(titles(player, "/api/habits")).containsExactly("A run", "Draw something", "Write a poem");
+
+        place(player, draw, null).andExpect(status().isNoContent());
+        assertThat(titles(player, "/api/me/habits")).containsExactly("A run", "Write a poem", "Draw something");
+
+        // Before itself, or before a habit deleted meanwhile: nothing breaks, it goes last.
+        deleteHabit(player, poem).andExpect(status().isNoContent());
+        place(player, run, poem).andExpect(status().isNoContent());
+        assertThat(titles(player, "/api/me/habits")).containsExactly("Draw something", "A run");
+
+        createAndGetId(player, "Bake");
+        assertThat(titles(player, "/api/habits")).containsExactly("Draw something", "A run", "Bake");
+    }
+
+    /** A habit that isn't on today's list keeps its place among the others. */
+    @Test
+    void aHabitThatIsOffKeepsItsPlace() throws Exception {
+        var player = newPlayer();
+        long run = createAndGetId(player, "Run");
+        long poem = createdId(player, "Write a poem");
+        setActive(player, poem, false).andExpect(status().isOk());
+
+        place(player, run, createdId(player, "Draw something")).andExpect(status().isNoContent());
+
+        assertThat(titles(player, "/api/me/habits")).containsExactly("Run", "Draw something", "Write a poem");
+    }
+
+    @Test
+    void anotherPlayersHabitCannotBeMovedNorUsedAsAPlace() throws Exception {
+        var owner = newPlayer();
+        var other = newPlayer();
+        long owners = createdId(owner, "Draw something");
+
+        place(other, owners, null).andExpect(status().isNotFound());
+        place(other, createdId(other, "Draw something"), owners).andExpect(status().isNoContent());
+
+        assertThat(titles(owner, "/api/me/habits")).containsExactly("Draw something", "Write a poem");
+        assertThat(titles(other, "/api/me/habits")).containsExactly("Write a poem", "Draw something");
+    }
+
+    @Test
     void aDeletedHabitLeavesTheListsAndTodaysUnfinishedDay() throws Exception {
         var player = newPlayer();
         long habitId = createAndGetId(player, "Run");
@@ -440,6 +492,16 @@ class OwnHabitsIntegrationTest {
         String today = mvc.perform(get("/api/habits").session(player)).andReturn().getResponse().getContentAsString();
         List<Number> ids = JsonPath.read(today, "$[?(@.habitId == %d)].instanceId".formatted(habitId));
         return ids.getFirst().longValue();
+    }
+
+    private ResultActions place(MockHttpSession session, long habitId, Long beforeHabitId) throws Exception {
+        return mvc.perform(put("/api/me/habits/{id}/place", habitId).session(session).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"beforeHabitId\": %s}".formatted(beforeHabitId)));
+    }
+
+    private List<String> titles(MockHttpSession session, String list) throws Exception {
+        return JsonPath.read(mvc.perform(get(list).session(session)).andReturn().getResponse().getContentAsString(),
+                "$[*].title");
     }
 
     private ResultActions setActive(MockHttpSession player, long habitId, boolean active) throws Exception {
