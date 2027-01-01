@@ -15,7 +15,6 @@
   <!-- Hidden until the page knows what the server offers, so nothing moves once it is seen. -->
   <main class="window" hidden>
     <h1 data-copy="title"></h1>
-    <p class="subtitle" id="google-account" hidden></p>
     <p data-message hidden></p>
     <!-- Shown where the server has Google's keys. -->
     <div class="google" id="google" hidden>
@@ -33,10 +32,10 @@
       </div>
       <button type="submit" data-copy="button"></button>
     </form>
-    <p class="alt"><span data-copy="newPlayer"></span> <a href="/register.html" id="other" data-copy="register"></a></p>
+    <p class="alt"><span data-copy="newPlayer"></span> <a href="/register.html" data-copy="register"></a></p>
   </main>
   <script type="module">
-    import { addCsrfField, loginOptions, showMessage, waitingGoogle } from "/js/auth.js";
+    import { addCsrfField, loginOptions, showMessage } from "/js/auth.js";
     import { copy } from "/js/copy.js";
     import { applyCopy } from "/js/ui.js";
 
@@ -44,21 +43,16 @@
     const t = copy.login;
     const form = document.getElementById("login");
     const csrf = addCsrfField(form);
-    const [{ email, google }, waiting] = await Promise.all([loginOptions(), waitingGoogle()]);
+    const { email, google } = await loginOptions();
+    const params = new URLSearchParams(location.search);
+    // Just back from Google, whose email belongs to a player already.
+    const isPlayer = params.get("google") === "player";
     if (email) form.querySelector("[data-copy=username]").textContent = t.usernameOrEmail;
     document.getElementById("forgot").hidden = !email;
-    document.getElementById("google").hidden = !google || Boolean(waiting);
-    if (waiting) {
-      // A player who has just come from Google but isn't connected yet: this login connects them.
-      const account = document.getElementById("google-account");
-      account.textContent = [t.googleAccount(waiting.email), ...t.googleConnects].join("\n");
-      account.hidden = false;
-      form.append(Object.assign(document.createElement("input"), { type: "hidden", name: "google", value: "connect" }));
-      document.getElementById("other").href = "/register.html?google";
-    }
+    document.getElementById("google").hidden = !google || isPlayer;
     document.querySelector("main").hidden = false;
 
-    const params = new URLSearchParams(location.search);
+    if (isPlayer) showMessage(t.googleIsPlayer);
     if (params.has("error")) showMessage(email ? t.wrongPasswordOrEmail : t.wrongPassword, "error");
     if (params.get("google") === "failed") showMessage(t.googleFailed, "error");
     if (params.has("logout")) showMessage(t.loggedOut, "ok");

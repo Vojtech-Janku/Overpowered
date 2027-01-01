@@ -44,8 +44,8 @@ import org.springframework.stereotype.Component;
 /**
  * "Continue with Google", where the server has Google's keys (application-google.yaml). Spring asks
  * Google and checks the answer; what it means is decided here. A player's account logs them in. One
- * that is nobody's waits in the session while its owner registers, or logs in with their password
- * and is connected to it.
+ * that is nobody's waits in the session while its owner registers. A player who has one already
+ * connects the two in the settings.
  */
 @Component
 public class GoogleLogin {
@@ -143,8 +143,13 @@ public class GoogleLogin {
             response.sendRedirect("/");
             return;
         }
+        if (accounts.isPlayersEmail(account.email())) {
+            // Most likely the same person, but that takes their password.
+            response.sendRedirect("/login.html?google=player");
+            return;
+        }
         request.getSession().setAttribute(WAITING, account);
-        response.sendRedirect(accounts.isPlayersEmail(account.email()) ? "/login.html?google" : "/register.html?google");
+        response.sendRedirect("/register.html?google");
     }
 
     private void notAnswered(HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
@@ -174,24 +179,6 @@ public class GoogleLogin {
     /** The player's next question to Google is for connecting. The caller has checked their password. */
     void willConnect(long userId, HttpServletRequest request) {
         request.getSession().setAttribute(CONNECT, userId);
-    }
-
-    /**
-     * After a login with a password. The login page sends {@code google=connect} if it has told the
-     * player that their Google account will be connected.
-     */
-    public void passwordAccepted(HttpServletRequest request, HttpServletResponse response, Authentication login)
-            throws IOException {
-        Object waiting = take(request, WAITING);
-        if (waiting != null && sent(request, "google")) {
-            accounts.connect(((AppUserPrincipal) login.getPrincipal()).id(), (GoogleAccount) waiting);
-        }
-        response.sendRedirect("/");
-    }
-
-    public void passwordRefused(HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
-            throws IOException {
-        response.sendRedirect("/login.html?error" + (sent(request, "google") ? "&google" : ""));
     }
 
     /** As a login with the password does it: a session that is known to the registry, and the cookie. */

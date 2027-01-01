@@ -215,9 +215,8 @@ body.auth { display: grid; place-items: center; padding: 16px; }
   text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 .window .subtitle { margin: -16px 0 20px; color: var(--muted); font-size: 0.9rem; text-align: center; }
-.window [data-message] { text-align: center; }
-.window .subtitle + .subtitle:not([hidden]) { margin-top: -12px; }
-.subtitle { overflow-wrap: anywhere; text-wrap: balance; white-space: pre-line; }
+.window [data-message] { text-align: center; white-space: pre-line; }
+.subtitle { overflow-wrap: anywhere; text-wrap: balance; }
 /* The colours are from Google's rules for its button, the dark one. */
 .google a {
   display: flex;

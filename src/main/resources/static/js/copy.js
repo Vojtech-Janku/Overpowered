@@ -10,7 +10,6 @@
 const google = {
   google: "Continue with Google",
   or: "or",
-  googleAccount: (email) => `Signed in with Google${email ? ` as ${email}` : ""}`,
 };
 
 export const copy = {
@@ -161,8 +160,8 @@ export const copy = {
     // Beside "Password".
     forgot: "Forgot it?",
     ...google,
-    // Under the Google account, each on a line of its own: this one time the player uses the password.
-    googleConnects: ["No player has it yet.", "Log in once to connect yours."],
+    // Back from Google with the email of a player who hasn't connected it.
+    googleIsPlayer: "Your Google email already has a player.\nLog in, then connect Google in the settings.",
     googleFailed: "Google did not log you in. Try again.",
   },
   reset: {
@@ -213,9 +212,13 @@ export const copy = {
     classPick: "Pick one to read about it.",
     mainStat: "Main stat",
     ...google,
+    // For a new player who has just come from Google.
+    googleAccount: (email) => `Signed in with Google${email ? ` as ${email}` : ""}`,
     button: "Register",
     already: "Already a player?",
     login: "Log in",
+    // Goes on after "Log in", for a player who hasn't connected Google yet.
+    googleAlready: "then connect Google in the settings.",
     failed: (status) => `Registration failed (${status}).`,
     classesFailed: (status) => `Could not load the classes (${status}).`,
     errors: {

@@ -68,34 +68,40 @@ class GoogleLoginEndToEndTest extends EndToEndTest {
     }
 
     @Test
-    void anExistingPlayerLogsInOnceAndIsConnected() {
+    void aPlayerWhoHasNotConnectedGoogleIsSentToTheSettings() {
         String username = uniqueUsername("old");
         register(username, "Fighter");
-        Account account = account(uniqueUsername("other") + "@gmail.com");
 
         Page phone = newPlayerPage();
         phone.navigate(url("/login.html"));
-        continueWithGoogle(phone, account);
+        continueWithGoogle(phone, account(uniqueUsername("other") + "@gmail.com"));
+        assertThat(phone.getByText("Already a player? Log in, then connect Google in the settings.")).isVisible();
         link(phone, "Log in").click();
-        Locator who = phone.getByText("Signed in with Google as " + account.email());
-        assertThat(who).isVisible();
-        assertThat(phone.getByText("No player has it yet. Log in once to connect yours.")).isVisible();
-        assertThat(link(phone, "Continue with Google")).isHidden();
-        // A new player who got here by mistake can go back.
-        link(phone, "Register").click();
-        assertThat(who).isVisible();
-        link(phone, "Log in").click();
-
-        logIn(phone, username, "wrong horse");
-        assertThat(phone.locator("[data-message]")).containsText("Wrong login or password.");
-        assertThat(who).isVisible();
+        assertThat(link(phone, "Continue with Google")).isVisible();
         logIn(phone, username, "correct horse");
         phone.waitForURL(url("/"));
+        openSettings(phone);
+        assertThat(row(phone, "Google").locator("summary")).containsText("Not connected");
+    }
 
-        Page tablet = newPlayerPage();
-        tablet.navigate(url("/login.html"));
-        continueWithGoogle(tablet, account);
-        tablet.waitForURL(url("/"));
+    /** Google only checked this address once, so the email alone is not enough, and a second player is not offered. */
+    @Test
+    void anEmailThatHasAPlayerAsksForThePassword() throws Exception {
+        String username = uniqueUsername("work");
+        String email = username + "@example.com";
+        Page page = register(username, "Fighter");
+        page.navigate(url("/confirm-email.html#" + mailbox.nextToken(email)));
+        button(page, "Confirm my email").click();
+        assertThat(page.getByText("Email confirmed.")).isVisible();
+
+        Page phone = newPlayerPage();
+        phone.navigate(url("/register.html"));
+        continueWithGoogle(phone, account(email));
+        assertThat(phone.locator("[data-message]"))
+                .hasText("Your Google email already has a player. Log in, then connect Google in the settings.");
+        assertThat(link(phone, "Continue with Google")).isHidden();
+        logIn(phone, username, "correct horse");
+        phone.waitForURL(url("/"));
     }
 
     @Test
@@ -116,6 +122,11 @@ class GoogleLoginEndToEndTest extends EndToEndTest {
         assertThat(google.locator("summary")).containsText("Connected");
         // Said once, not at every reload.
         page.waitForURL(url("/account.html"));
+
+        Page phone = newPlayerPage();
+        phone.navigate(url("/login.html"));
+        continueWithGoogle(phone, account);
+        phone.waitForURL(url("/"));
 
         // One Google account, one player.
         Page second = register(uniqueUsername("second"), "Bard");

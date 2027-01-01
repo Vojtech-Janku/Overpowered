@@ -65,7 +65,7 @@ export async function loginOptions() {
 
 /**
  * Who has just come from Google and is no player yet: { email }, or null. The server sends them to
- * a page with "?google".
+ * the register page with "?google".
  */
 export async function waitingGoogle() {
   if (new URLSearchParams(location.search).get("google") !== "") return null;

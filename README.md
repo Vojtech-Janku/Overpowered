@@ -217,7 +217,7 @@ flowchart TB
 | Schema | Flyway owns it, in versioned SQL migrations. Hibernate only validates (`ddl-auto: validate`) |
 | Data access | JPA for ordinary CRUD. Plain SQL through `JdbcClient` where SQL is the point: the raid update, streaks (a CTE: the DONE days since the last missed one), idempotent inserts (`ON CONFLICT DO NOTHING`) |
 | Login | Spring Security form login with a session cookie and CSRF tokens. Pages and API share one origin, so no JWT |
-| Google login | Spring Security's OpenID Connect client. A player is known by Google's id of the account, not by its email. An email alone logs in only where Google runs the mailbox; with any other address the player connects the two once with their password |
+| Google login | Spring Security's OpenID Connect client. A player is known by Google's id of the account, not by its email. An email alone logs in only where Google runs the mailbox; everyone else connects the two in the settings |
 | Email links | One-time links that confirm an address or reset a password. The link holds a random token and the database only its hash |
 | Errors | RFC 9457 problem details. Uniqueness is enforced by database constraints, and a violation is reported as `409` |
 | Frontend | HTML and JavaScript modules, no framework or build step. Player input is always inserted as text, never as HTML, so a name can't inject a script |

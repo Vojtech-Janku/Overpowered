@@ -141,16 +141,16 @@ class GoogleLoginIntegrationTest {
 
     /** Google checked such an address once, years ago maybe; its mailbox can be somebody else's by now. */
     @Test
-    void withAnyOtherAddressThePlayerLogsInOnceAndIsConnected() throws Exception {
+    void anyOtherAddressIsNotEnough() throws Exception {
         Account elsewhere = Account.of(name + "@example.com");
         newPlayer(name, elsewhere.email());
         var session = new MockHttpSession();
 
-        continueWithGoogle(session, elsewhere).andExpect(redirectedUrl("/login.html?google")).andExpect(unauthenticated());
-        logIn(session, name, "wrong password", true).andExpect(redirectedUrl("/login.html?error&google"));
-        logIn(session, name, PASSWORD, true).andExpect(redirectedUrl("/")).andExpect(authenticated());
+        continueWithGoogle(session, elsewhere).andExpect(redirectedUrl("/login.html?google=player"))
+                .andExpect(unauthenticated());
 
-        continueWithGoogle(new MockHttpSession(), elsewhere).andExpect(authenticated().withUsername(name));
+        // It makes no second player either.
+        registerWithGoogle(session, "second" + name).andExpect(status().isGone());
     }
 
     @Test
@@ -169,11 +169,11 @@ class GoogleLoginIntegrationTest {
     }
 
     @Test
-    void aSecondPlayerOfOnePersonDoesNotTakeTheFirstOnesEmail() throws Exception {
+    void anEmailConfirmedMeanwhileStaysWithItsPlayer() throws Exception {
         Account elsewhere = Account.of(name + "@example.com");
-        newPlayer(name, elsewhere.email());
         var session = new MockHttpSession();
-        continueWithGoogle(session, elsewhere);
+        continueWithGoogle(session, elsewhere).andExpect(redirectedUrl("/register.html?google"));
+        newPlayer(name, elsewhere.email());
 
         registerWithGoogle(session, "second" + name).andExpect(status().isCreated());
 
@@ -183,24 +183,23 @@ class GoogleLoginIntegrationTest {
         mvc.perform(get("/api/me/status").session(session)).andExpect(jsonPath("$.emailMissing").value(false));
     }
 
-    /** Somebody else left their Google account waiting in this browser and a player just logs in. */
+    /** A player who came from Google before connecting it, or whose browser somebody else used for that. */
     @Test
-    void anOrdinaryLoginConnectsNothing() throws Exception {
+    void aLoginConnectsNothing() throws Exception {
         newPlayer(name, null);
         var session = new MockHttpSession();
         continueWithGoogle(session, gmail).andExpect(redirectedUrl("/register.html?google"));
 
-        logIn(session, name, PASSWORD, false).andExpect(authenticated());
+        logIn(session, name, PASSWORD).andExpect(authenticated());
 
         mvc.perform(get("/api/me/google").session(session)).andExpect(jsonPath("$.connected").value(false));
-        mvc.perform(get("/api/auth/google").session(session)).andExpect(jsonPath("$.waiting").value(false));
     }
 
     @Test
     void aPlayerConnectsGoogleInTheSettings() throws Exception {
         newPlayer(name, null);
         var session = new MockHttpSession();
-        logIn(session, name, PASSWORD, false);
+        logIn(session, name, PASSWORD);
         mvc.perform(get("/api/me/google").session(session))
                 .andExpect(jsonPath("$.available").value(true))
                 .andExpect(jsonPath("$.connected").value(false))
@@ -221,7 +220,7 @@ class GoogleLoginIntegrationTest {
         newGooglePlayer("first" + name, gmail);
         newPlayer(name, null);
         var session = new MockHttpSession();
-        logIn(session, name, PASSWORD, false);
+        logIn(session, name, PASSWORD);
         askToConnect(session, PASSWORD);
 
         comeBack(session, sendToGoogle(session, "?connect"), gmail)
@@ -236,7 +235,7 @@ class GoogleLoginIntegrationTest {
     void theLoginPagesButtonNeverConnects() throws Exception {
         newPlayer(name, null);
         var session = new MockHttpSession();
-        logIn(session, name, PASSWORD, false);
+        logIn(session, name, PASSWORD);
         askToConnect(session, PASSWORD);
 
         continueWithGoogle(session, gmail).andExpect(redirectedUrl("/register.html?google"));
@@ -250,7 +249,7 @@ class GoogleLoginIntegrationTest {
     void aDeviceLoggedOutByANewPasswordConnectsNothing() throws Exception {
         newPlayer(name, gmail.email());
         var session = new MockHttpSession();
-        logIn(session, name, PASSWORD, false);
+        logIn(session, name, PASSWORD);
         askToConnect(session, PASSWORD);
         URI sentTo = sendToGoogle(session, "?connect");
 
@@ -279,7 +278,7 @@ class GoogleLoginIntegrationTest {
         setPasswordByEmail(PASSWORD);
 
         var again = new MockHttpSession();
-        logIn(again, name, PASSWORD, false).andExpect(authenticated());
+        logIn(again, name, PASSWORD).andExpect(authenticated());
         mvc.perform(delete("/api/me/google").session(again).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(get("/api/me/google").session(again)).andExpect(jsonPath("$.connected").value(false));
     }
@@ -292,7 +291,7 @@ class GoogleLoginIntegrationTest {
                 .andExpect(redirectedUrl("/login.html"));
 
         newPlayer(name, null);
-        logIn(session, name, PASSWORD, false);
+        logIn(session, name, PASSWORD);
         askToConnect(session, PASSWORD);
         state = query(sendToGoogle(session, "?connect"), "state");
         mvc.perform(get("/login/oauth2/code/google").session(session).param("error", "access_denied").param("state", state))
@@ -371,9 +370,8 @@ class GoogleLoginIntegrationTest {
                 .query(String.class).single();
     }
 
-    private ResultActions logIn(MockHttpSession session, String user, String password, boolean connect) throws Exception {
-        var request = post("/login").session(session).with(csrf()).param("username", user).param("password", password);
-        return mvc.perform(connect ? request.param("google", "connect") : request);
+    private ResultActions logIn(MockHttpSession session, String user, String password) throws Exception {
+        return mvc.perform(post("/login").session(session).with(csrf()).param("username", user).param("password", password));
     }
 
     private ResultActions askToConnect(MockHttpSession session, String password) throws Exception {

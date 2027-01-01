@@ -55,8 +55,8 @@ public class SecurityConfig {
                 .formLogin(form -> form
                         .loginPage("/login.html")
                         .loginProcessingUrl("/login")
-                        .successHandler(google::passwordAccepted)
-                        .failureHandler(google::passwordRefused)
+                        .defaultSuccessUrl("/", true)
+                        .failureUrl("/login.html?error")
                         .permitAll())
                 // PlayerRememberMe. Logout clears this cookie as well as the session.
                 .rememberMe(remember -> remember.rememberMeServices(rememberMe))

@@ -55,7 +55,7 @@
       </fieldset>
       <button type="submit" data-copy="button"></button>
     </form>
-    <p class="alt"><span data-copy="already"></span> <a href="/login.html" id="other" data-copy="login"></a></p>
+    <p class="alt"><span data-copy="already"></span> <a href="/login.html" data-copy="login"></a></p>
   </main>
   <script type="module">
     import { logIn, loginOptions, postJson, showMessage, waitingGoogle } from "/js/auth.js";
@@ -102,8 +102,7 @@
       const account = document.getElementById("google-account");
       account.textContent = t.googleAccount(waiting.email);
       account.hidden = false;
-      // A player already: the login connects them.
-      document.getElementById("other").href = "/login.html?google";
+      document.querySelector(".alt").append(", ", document.createElement("br"), t.googleAlready);
     }
 
     // The class list comes from the player_class table, so a new class needs no change here.
