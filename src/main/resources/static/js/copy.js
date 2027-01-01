@@ -184,7 +184,6 @@ export const copy = {
   },
   register: {
     title: "Overpowered",
-    subtitle: "A new player has been detected.",
     username: "Nickname",
     usernameHint: "The name your friends see.",
     // Shown only to a player who types something else.
