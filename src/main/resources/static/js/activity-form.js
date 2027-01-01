@@ -25,7 +25,8 @@ export function scheduleLabel(habit) {
   return habit.goal ? copy.goals.short(habit.goal.times, habit.goal.per) : daysLabel(habit.days);
 }
 
-const GOAL_LIMITS = { WEEK: { max: 7, start: 3 }, MONTH: { max: 28, start: 12 } };
+const GOAL_MOST = 999;
+const GOAL_START = { WEEK: 3, MONTH: 12 };
 
 /**
  * {@code name} tells the forms on a page apart ("quest", "habit"); {@code stats} is the
@@ -164,19 +165,15 @@ function howOften(name, goal, days) {
   const menu = el("select", { name: `${name}-mode`, ariaLabel: copy.goals.label, onchange: () => show(menu.value) },
     ["DAYS", "WEEK", "MONTH"].map((code) => el("option", { value: code }, copy.goals[code === "DAYS" ? "days" : code])));
   menu.value = start;
-  const times = el("input", { type: "number", name: `${name}-times`, min: 1, inputMode: "numeric", required: true });
+  const times = el("input", { type: "number", name: `${name}-times`, min: 1, max: GOAL_MOST, inputMode: "numeric", required: true });
   const label = el("label", { className: "goal-times" }, el("span", { className: "sr-only" }, copy.goals.times), times);
   const show = (mode) => {
-    const limits = GOAL_LIMITS[mode];
     days.hidden = mode !== "DAYS";
     label.hidden = mode === "DAYS";
     times.disabled = mode === "DAYS";
-    if (!limits) return;
-    times.max = limits.max;
-    // A number typed under another mode stays, cut down to this mode's largest; the mode's own
-    // starting number is only for an empty field.
-    const typed = Number(times.value);
-    times.value = goal?.per === mode ? goal.times : typed >= 1 ? Math.min(typed, limits.max) : limits.start;
+    if (mode === "DAYS") return;
+    // A number typed under another mode stays; the mode's own starting number is only for an empty field.
+    times.value = goal?.per === mode ? goal.times : times.value || GOAL_START[mode];
   };
   show(start);
   return { element: el("span", { className: "how-often" }, menu, label), mode: menu, times };

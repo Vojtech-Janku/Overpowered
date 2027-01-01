@@ -96,15 +96,15 @@ class HabitGoalIntegrationTest {
     }
 
     @Test
-    void aGoalIsOneToSevenAWeekOrOneToTwentyEightAMonth() throws Exception {
+    void aGoalIsOneToNineHundredNinetyNineTimesAWeekOrAMonth() throws Exception {
         on(DEC_16);
         Player p = player();
 
         create(p, goalJson("A", 0, "WEEK")).andExpect(status().isBadRequest());
-        create(p, goalJson("B", 8, "WEEK")).andExpect(status().isBadRequest());
-        create(p, goalJson("C", 7, "WEEK")).andExpect(status().isCreated());
-        create(p, goalJson("D", 29, "MONTH")).andExpect(status().isBadRequest());
-        create(p, goalJson("E", 28, "MONTH")).andExpect(status().isCreated());
+        create(p, goalJson("B", 1000, "WEEK")).andExpect(status().isBadRequest());
+        create(p, goalJson("C", 999, "WEEK")).andExpect(status().isCreated());
+        create(p, goalJson("D", 1000, "MONTH")).andExpect(status().isBadRequest());
+        create(p, goalJson("E", 999, "MONTH")).andExpect(status().isCreated());
         create(p, goalJson("F", 3, "YEAR")).andExpect(status().isBadRequest());
         create(p, """
                 {"title": "G", "difficulty": "EASY", "goal": {"per": "WEEK"}}

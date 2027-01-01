@@ -164,16 +164,10 @@ public class HabitService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such habit"));
     }
 
-    /** A habit is due on days or has a goal, never both; and a goal asks for no more than fits its period. */
+    /** A habit is due on days or has a goal, never both. */
     private static void requireEitherGoalOrDays(HabitRequest request) {
-        Goal goal = request.goal();
-        if (goal != null && request.days() != null) {
+        if (request.goal() != null && request.days() != null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A habit has days or a goal, not both");
-        }
-        if (goal != null && goal.times() > goal.per().maxTimes()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "A goal is at most %d times a %s".formatted(goal.per().maxTimes(),
-                            goal.per().name().toLowerCase()));
         }
     }
 
