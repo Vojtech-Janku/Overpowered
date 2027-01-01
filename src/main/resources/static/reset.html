@@ -35,7 +35,7 @@
     <p class="alt"><a href="/login.html" data-copy="login"></a></p>
   </main>
   <script type="module">
-    import { checkRepeated, logIn, postJson, sendsEmail, showMessage } from "/js/auth.js";
+    import { checkRepeated, logIn, loginOptions, postJson, showMessage } from "/js/auth.js";
     import { copy } from "/js/copy.js";
     import { applyCopy } from "/js/ui.js";
 
@@ -52,7 +52,7 @@
 
     /** The form that sends a link, where the server can send one. */
     async function offerLink() {
-      if (await sendsEmail()) ask.hidden = false;
+      if ((await loginOptions()).email) ask.hidden = false;
       else if (!token) showMessage(t.noEmail);
     }
 

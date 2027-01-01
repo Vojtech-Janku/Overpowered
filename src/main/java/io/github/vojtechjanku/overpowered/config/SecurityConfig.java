@@ -1,5 +1,7 @@
 package io.github.vojtechjanku.overpowered.config;
 
+import io.github.vojtechjanku.overpowered.user.GoogleLogin;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -31,7 +33,7 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRegistry sessions,
-                                            RememberMeServices rememberMe) {
+                                            RememberMeServices rememberMe, GoogleLogin google) {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login.html", "/register.html", "/css/**", "/js/**", "/img/**").permitAll()
@@ -42,10 +44,11 @@ public class SecurityConfig {
                         .requestMatchers("/.well-known/assetlinks.json").permitAll()
                         // The pages the links in our emails open.
                         .requestMatchers("/reset.html", "/confirm-email.html").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/auth/options").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/auth/options",
+                                "/api/auth/google").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/classes").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/password/*",
-                                "/api/auth/email/confirm").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/register/google",
+                                "/api/auth/password/*", "/api/auth/email/confirm").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .anyRequest().authenticated())
@@ -71,6 +74,7 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex.defaultAuthenticationEntryPointFor(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                         PathPatternRequestMatcher.withDefaults().matcher("/api/**")));
+        google.addTo(http);
         return http.build();
     }
 

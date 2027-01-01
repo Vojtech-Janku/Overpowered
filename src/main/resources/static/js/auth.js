@@ -57,10 +57,21 @@ export function checkRepeated(password, repeated, message) {
   repeated.addEventListener("input", check);
 }
 
-/** Can the server send email? Where it can't, the pages don't mention any. */
-export async function sendsEmail() {
+/** What the server has: { email, google }. What it hasn't, the pages don't mention. */
+export async function loginOptions() {
   const res = await fetch("/api/auth/options").catch(() => null);
-  return res?.ok ? (await res.json()).email : false;
+  return res?.ok ? res.json() : { email: false, google: false };
+}
+
+/**
+ * Who has just come from Google and is no player yet: { email }, or null. The server sends them to
+ * the register page with "?google".
+ */
+export async function waitingGoogle() {
+  if (new URLSearchParams(location.search).get("google") !== "") return null;
+  const res = await fetch("/api/auth/google").catch(() => null);
+  const account = res?.ok ? await res.json() : null;
+  return account?.waiting ? account : null;
 }
 
 /** Shows a message in the page's [data-message] element. */

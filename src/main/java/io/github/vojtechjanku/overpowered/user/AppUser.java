@@ -27,8 +27,13 @@ public class AppUser {
     @Column(nullable = false, unique = true)
     private String username;
 
-    @Column(name = "password_hash", nullable = false)
+    /** Null for a player who registered through Google and hasn't set a password. */
+    @Column(name = "password_hash")
     private String passwordHash;
+
+    /** Google's id of the account that logs the player in (V51), or null. */
+    @Column(unique = true)
+    private String googleId;
 
     @Column(name = "display_name", nullable = false)
     private String displayName;
@@ -103,6 +108,18 @@ public class AppUser {
 
     void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public boolean hasPassword() {
+        return passwordHash != null;
+    }
+
+    String getGoogleId() {
+        return googleId;
+    }
+
+    void setGoogleId(String googleId) {
+        this.googleId = googleId;
     }
 
     public String getEmail() {

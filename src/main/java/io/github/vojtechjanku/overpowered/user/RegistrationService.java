@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.ErrorResponseException;
 
 import io.github.vojtechjanku.overpowered.habit.HabitService;
+import io.github.vojtechjanku.overpowered.user.GoogleController.GoogleRegistrationRequest;
 
 @Service
 public class RegistrationService {
@@ -41,8 +42,6 @@ public class RegistrationService {
      */
     @Transactional
     public AppUser register(RegistrationRequest request) {
-        ZoneId timezone = AccountService.ianaZone(request.timezone());
-        String classCode = checkClassExists(request.classCode());
         String displayName = request.displayName();
         if (displayName == null || displayName.isBlank()) {
             displayName = request.username();
@@ -50,24 +49,41 @@ public class RegistrationService {
             displayName = displayName.strip();
         }
 
-        var user = new AppUser(
-                request.username().toLowerCase(Locale.ROOT),
-                passwordEncoder.encode(request.password()),
-                displayName,
-                timezone,
-                clock.instant(),
-                classCode);
+        AppUser user = newPlayer(request.username(), passwordEncoder.encode(request.password()), displayName,
+                request.timezone(), request.classCode());
+        add(user);
+        accounts.emailAtRegistration(user, request.email());
+        return user;
+    }
+
+    /** The same for somebody who came through Google: no password, and the email needs no confirming. */
+    @Transactional
+    AppUser register(GoogleRegistrationRequest request, GoogleAccount google) {
+        AppUser user = newPlayer(request.username(), null, request.username(), request.timezone(), request.classCode());
+        user.setGoogleId(google.id());
+        // Another player's stays theirs: one person can have two.
+        if (google.email() != null && users.findByEmail(google.email()).isEmpty()) {
+            user.setEmail(google.email());
+        }
+        add(user);
+        return user;
+    }
+
+    private AppUser newPlayer(String username, String passwordHash, String displayName, String timezone,
+                              String classCode) {
+        return new AppUser(username.toLowerCase(Locale.ROOT), passwordHash, displayName,
+                AccountService.ianaZone(timezone), clock.instant(), checkClassExists(classCode));
+    }
+
+    private void add(AppUser user) {
         // No "does this username exist?" query first: two requests could both pass it. The UNIQUE
         // constraint in the database is the one real check, so we insert and translate its error.
-        AppUser saved;
         try {
-            saved = users.saveAndFlush(user);
+            users.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
             throw problem(HttpStatus.CONFLICT, "Username '%s' is taken".formatted(user.getUsername()));
         }
-        habitService.addStarterHabits(saved);
-        accounts.emailAtRegistration(saved, request.email());
-        return saved;
+        habitService.addStarterHabits(user);
     }
 
     private String checkClassExists(String classCode ) {

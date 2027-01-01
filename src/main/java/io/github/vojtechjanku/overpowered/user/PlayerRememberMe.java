@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 /**
  * The cookie that keeps a player logged in. Spring's own holds the username, so a new nickname
  * would log every device out; this one holds the player's id. Both are signed with the password's
- * hash: a new password ends them.
+ * hash: a new password ends them, a first one too.
  *
  * <p>Cookies from before the nickname could change hold the username. They work until it changes.
  */
@@ -23,6 +23,9 @@ class PlayerRememberMe extends TokenBasedRememberMeServices {
 
     /** Before the id. No username can hold it, so the two kinds of cookies can't be mixed up. */
     private static final String ID = "#";
+
+    /** In place of the hash for a player who logs in with Google only. Spring sets no cookie without one. */
+    private static final String NO_PASSWORD = "no password";
 
     /** {@code key} signs the cookie; anyone who knows it could forge one, so production sets its own. */
     PlayerRememberMe(@Value("${overpowered.remember-me-key}") String key, AppUserRepository users) {
@@ -37,7 +40,7 @@ class PlayerRememberMe extends TokenBasedRememberMeServices {
                 ? users.findById(Long.valueOf(inCookie.substring(ID.length())))
                 : users.findByUsername(inCookie);
         // Spring checks the signature with the principal's name, so that has to be what the cookie holds.
-        return user.map(u -> new AppUserPrincipal(u, inCookie))
+        return user.map(u -> new AppUserPrincipal(u, inCookie, u.hasPassword() ? u.getPasswordHash() : NO_PASSWORD))
                 .orElseThrow(() -> new UsernameNotFoundException("No such user"));
     }
 

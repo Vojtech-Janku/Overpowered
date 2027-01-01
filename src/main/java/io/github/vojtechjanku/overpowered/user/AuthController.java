@@ -25,13 +25,15 @@ class AuthController {
     private final RegistrationService registration;
     private final AccountService accounts;
     private final AccountMail mail;
+    private final GoogleLogin google;
     private final SessionRegistry sessions;
 
     AuthController(RegistrationService registration, AccountService accounts, AccountMail mail,
-                   SessionRegistry sessions) {
+                   GoogleLogin google, SessionRegistry sessions) {
         this.registration = registration;
         this.accounts = accounts;
         this.mail = mail;
+        this.google = google;
         this.sessions = sessions;
     }
 
@@ -52,10 +54,10 @@ class AuthController {
         return new CsrfResponse(token.getHeaderName(), token.getParameterName(), token.getToken());
     }
 
-    /** What the login and register pages may offer: email only where the server can send it. */
+    /** What the login and register pages may offer: email only where the server can send it, Google where it has its keys. */
     @GetMapping("/options")
     OptionsResponse options() {
-        return new OptionsResponse(mail.available());
+        return new OptionsResponse(mail.available(), google.available());
     }
 
     /** Sends a link to the player's email. The answer is the same when there is no such player. */
@@ -81,7 +83,7 @@ class AuthController {
         accounts.confirmEmail(request.token());
     }
 
-    record OptionsResponse(boolean email) {
+    record OptionsResponse(boolean email, boolean google) {
     }
 
     /** {@code player} is a username or an email. */

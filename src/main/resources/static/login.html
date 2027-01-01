@@ -12,9 +12,15 @@
   <script type="module" src="/js/pwa.js"></script>
 </head>
 <body class="auth" data-place="dungeon">
-  <main class="window">
+  <!-- Hidden until the page knows what the server offers, so nothing moves once it is seen. -->
+  <main class="window" hidden>
     <h1 data-copy="title"></h1>
     <p data-message hidden></p>
+    <!-- Shown where the server has Google's keys. -->
+    <div class="google" id="google" hidden>
+      <a href="/oauth2/authorization/google"><img src="/img/google.svg" alt=""> <span data-copy="google"></span></a>
+      <p data-copy="or"></p>
+    </div>
     <!-- A plain form POST to Spring Security's /login filter. JS only adds the CSRF field. -->
     <form id="login" method="post" action="/login">
       <label><span data-copy="username"></span> <input name="username" autocomplete="username" required></label>
@@ -29,7 +35,7 @@
     <p class="alt"><span data-copy="newPlayer"></span> <a href="/register.html" data-copy="register"></a></p>
   </main>
   <script type="module">
-    import { addCsrfField, sendsEmail, showMessage } from "/js/auth.js";
+    import { addCsrfField, loginOptions, showMessage } from "/js/auth.js";
     import { copy } from "/js/copy.js";
     import { applyCopy } from "/js/ui.js";
 
@@ -37,12 +43,18 @@
     const t = copy.login;
     const form = document.getElementById("login");
     const csrf = addCsrfField(form);
-    const email = await sendsEmail();
+    const { email, google } = await loginOptions();
+    const params = new URLSearchParams(location.search);
+    // Just back from Google, whose email belongs to a player already.
+    const isPlayer = params.get("google") === "player";
     if (email) form.querySelector("[data-copy=username]").textContent = t.usernameOrEmail;
     document.getElementById("forgot").hidden = !email;
+    document.getElementById("google").hidden = !google || isPlayer;
+    document.querySelector("main").hidden = false;
 
-    const params = new URLSearchParams(location.search);
+    if (isPlayer) showMessage(t.googleIsPlayer);
     if (params.has("error")) showMessage(email ? t.wrongPasswordOrEmail : t.wrongPassword, "error");
+    if (params.get("google") === "failed") showMessage(t.googleFailed, "error");
     if (params.has("logout")) showMessage(t.loggedOut, "ok");
     if (params.has("registered")) showMessage(t.registered, "ok");
     await csrf;

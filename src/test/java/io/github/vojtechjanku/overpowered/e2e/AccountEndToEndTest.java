@@ -33,6 +33,8 @@ class AccountEndToEndTest extends EndToEndTest {
         Page page = register(before, "Fighter");
         openSettings(page);
         assertThat(row(page, "Nickname")).containsText(before);
+        // This server has no keys from Google, so nothing mentions it.
+        assertThat(page.getByText("Google")).hasCount(0);
 
         // No row is open at first.
         assertThat(page.getByLabel("New nickname")).isHidden();
@@ -294,13 +296,13 @@ class AccountEndToEndTest extends EndToEndTest {
         }
     }
 
-    private static void openSettings(Page page) {
+    static void openSettings(Page page) {
         page.locator(".topbar").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Settings")).click();
         assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Settings"))).isVisible();
         assertThat(row(page, "Nickname")).isVisible();
     }
 
-    private static Locator row(Page page, String name) {
+    static Locator row(Page page, String name) {
         return page.locator("details.setting").filter(new Locator.FilterOptions()
                 .setHas(page.locator("summary h3").getByText(name, new Locator.GetByTextOptions().setExact(true))));
     }
@@ -326,21 +328,21 @@ class AccountEndToEndTest extends EndToEndTest {
         return minutes == 0 ? "GMT" : "GMT%+d%s".formatted(minutes / 60, rest);
     }
 
-    private static void open(Page page, String name) {
+    static void open(Page page, String name) {
         row(page, name).locator("summary").click();
     }
 
-    private static void logIn(Page page, String login, String password) {
+    static void logIn(Page page, String login, String password) {
         page.locator("[name=username]").fill(login);
         exactly(page, "Password").fill(password);
         button(page, "Log in").click();
     }
 
-    private static Locator exactly(Page page, String label) {
+    static Locator exactly(Page page, String label) {
         return page.getByLabel(label, new Page.GetByLabelOptions().setExact(true));
     }
 
-    private static Locator button(Page page, String name) {
+    static Locator button(Page page, String name) {
         return page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(name));
     }
 }

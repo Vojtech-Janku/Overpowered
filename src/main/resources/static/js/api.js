@@ -1,6 +1,6 @@
 // JSON calls to the backend for the logged-in pages. No framework, no build step.
 //
-// Every call resolves to the parsed JSON body (or null for 204 No Content) and throws an
+// Every call resolves to the parsed JSON body (or null for an empty one) and throws an
 // ApiError for any other non-2xx status. fetch() itself only throws on network failure,
 // so without this wrapper every caller would have to check res.ok by hand.
 
@@ -40,7 +40,8 @@ async function request(method, url, body) {
   if (!res.ok) {
     throw new ApiError(res.status, await res.json().catch(() => ({})));
   }
-  return { status: res.status, body: res.status === 204 ? null : await res.json() };
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
 }
 
 const bodyOf = (response) => response.body;

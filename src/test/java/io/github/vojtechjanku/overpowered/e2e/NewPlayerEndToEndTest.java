@@ -59,6 +59,8 @@ class NewPlayerEndToEndTest extends EndToEndTest {
         page.navigate(url("/register.html"));
         Locator about = page.locator("#class-about");
         assertThat(about.getByText("Pick one to read about it.")).isVisible();
+        // This server has no keys from Google, so the page doesn't offer it.
+        assertThat(page.getByText("Continue with Google")).isHidden();
         Locator button = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Register"));
         double place = button.boundingBox().y;
 
