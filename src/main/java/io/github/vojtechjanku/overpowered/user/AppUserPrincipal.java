@@ -32,6 +32,12 @@ public final class AppUserPrincipal implements UserDetails, CredentialsContainer
         this.passwordHash = user.getPasswordHash();
     }
 
+    AppUserPrincipal(AppUser user, String username, String passwordHash) {
+        this.id = user.getId();
+        this.username = username;
+        this.passwordHash = passwordHash;
+    }
+
     public long id() {
         return id;
     }

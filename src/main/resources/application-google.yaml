@@ -1,0 +1,14 @@
+# "Continue with Google". deploy/compose.prod.yaml turns this profile on when deploy/.env has the
+# client id; without the profile the pages don't offer it. deploy/README.md says where to get both.
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          # Spring knows Google's addresses. Google sends players back to
+          # <the site>/login/oauth2/code/google.
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            # Who it is and their email. No name, no picture.
+            scope: openid, email

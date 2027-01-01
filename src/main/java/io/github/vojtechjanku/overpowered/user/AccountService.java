@@ -82,6 +82,17 @@ public class AccountService {
         return ZoneId.of(id);
     }
 
+    @Transactional(readOnly = true)
+    public boolean hasPassword(long userId) {
+        return users.findById(userId).orElseThrow().hasPassword();
+    }
+
+    /** 403 for a wrong one, and for a player who has none. */
+    @Transactional(readOnly = true)
+    public void checkPassword(long userId, String password) {
+        requirePassword(users.findById(userId).orElseThrow(), password);
+    }
+
     private void setPassword(AppUser user, String password) {
         user.setPasswordHash(passwordEncoder.encode(password));
         // An older email must not undo the new password.
@@ -161,9 +172,14 @@ public class AccountService {
         links.end(Purpose.RESET_PASSWORD, link.userId());
     }
 
+    /** 409 for a player without a password: the email is their only way to one. */
     @Transactional
     public void removeEmail(long userId) {
-        users.findById(userId).orElseThrow().setEmail(null);
+        AppUser user = users.findById(userId).orElseThrow();
+        if (!user.hasPassword()) {
+            throw problem(HttpStatus.CONFLICT, "Set a password first");
+        }
+        user.setEmail(null);
         links.end(Purpose.CONFIRM_EMAIL, userId);
         links.end(Purpose.RESET_PASSWORD, userId);
     }
