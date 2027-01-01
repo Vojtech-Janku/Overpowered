@@ -616,30 +616,30 @@ progress.hp { --bar: var(--hp); height: 12px; }
 .row[data-status="DONE"] { opacity: 0.72; }
 .row[data-status="DONE"] strong { text-decoration: line-through; text-decoration-color: var(--muted); }
 
-/* Today's habit: the whole row is the button, a big target for a thumb. */
+/* Today's habit. The circle ticks it; the row around it is only held to drag it. */
 .task {
   display: flex;
   gap: 12px;
   align-items: center;
-  width: 100%;
   padding: 12px;
-  text-align: left;
-  font-weight: 400;
-  letter-spacing: normal;
-  color: var(--text);
   background: rgba(0, 0, 0, 0.22);
   border: 1px solid var(--line);
   border-radius: 10px;
 }
-button.task:hover { filter: none; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, rgba(0, 0, 0, 0.3)); }
 .task .check {
+  position: relative;
   flex: none;
-  width: 24px;
-  height: 24px;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: none;
   border: 2px solid var(--line-strong);
   border-radius: 50%;
 }
-button.task:hover .check { border-color: var(--accent); }
+/* What takes the tap is bigger than the circle: a thumb's 48px, up to the card's edge and the text. */
+button.check::before { content: ""; position: absolute; inset: -12px; border-radius: 10px; }
+button.check:hover { filter: none; border-color: var(--accent); background-color: color-mix(in srgb, var(--accent) 22%, transparent); }
 .task .main { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .task strong { font-weight: 600; }
 .task[data-status="DONE"] .check {
@@ -653,14 +653,15 @@ button.task:hover .check { border-color: var(--accent); }
 .task.tap .check {
   display: grid;
   place-items: center;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 700;
   line-height: 1;
+  letter-spacing: normal;
 }
 .task.tap[data-status="DONE"] .check { background-image: none; color: #061008; }
 .task.tap[data-status="DONE"] strong { text-decoration: none; color: var(--text); }
 /* Resting after a tap: dimmed by button:disabled, and the pointer says it is busy. */
-.task[data-cooling] { cursor: progress; }
+.check[data-cooling] { cursor: progress; }
 .task .badge { margin-left: auto; }
 
 /* ---- The one-line add form ---- */
@@ -845,7 +846,7 @@ button.task:hover .check { border-color: var(--accent); }
 /* ---- Cards that are dragged: quests (quest-drag.js) and habits (habit-drag.js) ---- */
 
 #quests .row > .main, #habits .row > .main, .questline .row > .main, .dormant .row > .main { flex: 1 1 auto; }
-.row[data-drag], .row[data-habit]:not(.editing) { cursor: grab; }
+.row[data-drag], .row[data-habit]:not(.editing), .task { cursor: grab; }
 /* Held under a finger, a card comes loose: no text selected, no menu. */
 .row[data-drag], [data-habit]:not(.editing) { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .row:is([data-drag], [data-habit]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -876,7 +877,7 @@ button.task:hover .check { border-color: var(--accent); }
 .dragging-habit, .dragging-habit .task { cursor: grabbing; }
 .dragging-habit .questline:not([data-overdue="true"]) { outline: 1px dashed var(--accent); outline-offset: 2px; }
 .dragging-habit .questline.drop-target { outline-style: solid; background: rgba(233, 169, 72, 0.08); }
-/* Today's row is a button in a bare list item: its copy needs the card's corners. */
+/* Today's row is a card in a bare list item: its copy needs the card's corners. */
 .drag-ghost:not(.row) { border-radius: 10px; }
 .drag-ghost > .task { border-color: var(--accent); }
 
