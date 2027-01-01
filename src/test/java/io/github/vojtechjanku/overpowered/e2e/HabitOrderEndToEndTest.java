@@ -67,7 +67,7 @@ class HabitOrderEndToEndTest extends EndToEndTest {
         BoundingBox to = row(page, "#today", DRAW).boundingBox();
         pickUp(page, row(page, "#today", POEM));
         page.mouse().move(to.x + 80, to.y + 6);
-        page.mouse().up();
+        saved(page, () -> page.mouse().up());
 
         assertThat(page.locator("#today > li").first()).containsText(POEM);
         page.reload();
@@ -88,7 +88,7 @@ class HabitOrderEndToEndTest extends EndToEndTest {
         assertThat(page.locator(".drag-ghost")).isVisible();
         touch(finger, "touchMove", to.x + 80, to.y + 6);
         assertThat(page.locator("#today > .drop-slot")).isVisible();
-        touch(finger, "touchEnd", 0, 0);
+        saved(page, () -> touch(finger, "touchEnd", 0, 0));
 
         assertThat(page.locator("#today > li").first()).containsText(POEM);
         page.reload();
@@ -143,6 +143,11 @@ class HabitOrderEndToEndTest extends EndToEndTest {
         page.mouse().down();
         page.mouse().move(box.x + 90, box.y + 25);
         assertThat(page.locator(".drag-ghost")).isVisible();
+    }
+
+    /** The row is in its new place at once; a reload would cut off the save, so this waits for it. */
+    private static void saved(Page page, Runnable drop) {
+        page.waitForResponse(response -> response.url().endsWith("/place"), drop);
     }
 
     private static void touch(CDPSession finger, String type, double x, double y) {
