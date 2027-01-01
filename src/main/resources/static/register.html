@@ -12,9 +12,16 @@
   <script type="module" src="/js/pwa.js"></script>
 </head>
 <body class="auth" data-place="dungeon">
-  <main class="window">
+  <!-- Hidden until the page knows what the server offers, so nothing moves once it is seen. -->
+  <main class="window" hidden>
     <h1 data-copy="title"></h1>
+    <p class="subtitle" id="google-account" hidden></p>
     <p data-message hidden></p>
+    <!-- Shown where the server has Google's keys. -->
+    <div class="google" id="google" hidden>
+      <a href="/oauth2/authorization/google"><img src="/img/google.svg" alt=""> <span data-copy="google"></span></a>
+      <p data-copy="or"></p>
+    </div>
     <form id="register">
       <div class="field">
         <label><span data-copy="username"></span> <input name="username" autocomplete="username" required minlength="3" maxlength="32"
@@ -29,7 +36,7 @@
         <small class="hint" id="email-hint" data-copy="emailHint"></small>
       </div>
       <!-- Typed once: the player can look at it, and an email replaces a forgotten one. -->
-      <div class="field">
+      <div class="field" id="password-field">
         <label for="password" data-copy="password"></label>
         <div class="reveal">
           <input id="password" name="password" type="password" autocomplete="new-password" required
@@ -48,10 +55,10 @@
       </fieldset>
       <button type="submit" data-copy="button"></button>
     </form>
-    <p class="alt"><span data-copy="already"></span> <a href="/login.html" data-copy="login"></a></p>
+    <p class="alt"><span data-copy="already"></span> <a href="/login.html" id="other" data-copy="login"></a></p>
   </main>
   <script type="module">
-    import { logIn, postJson, sendsEmail, showMessage } from "/js/auth.js";
+    import { logIn, loginOptions, postJson, showMessage, waitingGoogle } from "/js/auth.js";
     import { classSilhouetteSrc } from "/js/avatar.js";
     import { copy } from "/js/copy.js";
     import { applyCopy, el, statChips, statHelpButton } from "/js/ui.js";
@@ -84,15 +91,24 @@
     showPassword(false);
     reveal.addEventListener("click", () => showPassword(password.type === "password"));
 
-    sendsEmail().then((yes) => {
-      document.getElementById("email-field").hidden = !yes;
-      email.required = yes;
-    });
+    const [offers, waiting, res] = await Promise.all([loginOptions(), waitingGoogle(), fetch("/api/classes")]);
+    document.getElementById("google").hidden = !offers.google || Boolean(waiting);
+    document.getElementById("email-field").hidden = !offers.email;
+    email.required = offers.email;
+    if (waiting) {
+      // Google has said who they are and what their email is.
+      document.getElementById("email-field").remove();
+      document.getElementById("password-field").remove();
+      const account = document.getElementById("google-account");
+      account.textContent = t.googleAccount(waiting.email);
+      account.hidden = false;
+      // A player already: the login connects them.
+      document.getElementById("other").href = "/login.html?google";
+    }
 
     // The class list comes from the player_class table, so a new class needs no change here.
     // Each card shows one of the class's figures and the stat its habits and quests train by
     // default; the class's thesis is under the cards once it is picked.
-    const res = await fetch("/api/classes");
     if (res.ok) {
       const classes = await res.json();
       document.getElementById("classes").append(...classes.map((playerClass, i) =>
@@ -116,15 +132,22 @@
     } else {
       showMessage(t.classesFailed(res.status), "error");
     }
+    document.querySelector("main").hidden = false;
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       // A password left on show would be kept among what the browser offers to fill in.
       showPassword(false);
       const body = Object.fromEntries(new FormData(form));
-      const res = await postJson("/api/auth/register", body);
+      const res = await postJson(waiting ? "/api/auth/register/google" : "/api/auth/register", body);
       if (res.ok) {
-        await logIn(body.username, body.password);
+        if (waiting) location.href = "/";
+        else await logIn(body.username, body.password);
+        return;
+      }
+      // The server has forgotten the visit to Google: one more, and the player is back here.
+      if (res.status === 410) {
+        location.href = "/oauth2/authorization/google";
         return;
       }
       // At the nickname, which is off the screen on a phone when the button is on it.

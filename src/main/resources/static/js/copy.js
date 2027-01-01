@@ -6,6 +6,13 @@
 //
 // Names and texts of classes, bosses, missions and items come from the API, not from here.
 
+// The same on the login and the register page. The button's words are Google's own.
+const google = {
+  google: "Continue with Google",
+  or: "or",
+  googleAccount: (email) => `Signed in with Google${email ? ` as ${email}` : ""}`,
+};
+
 export const copy = {
   places: {
     dungeon: "Dungeon",
@@ -153,6 +160,10 @@ export const copy = {
     registered: "Registered. Log in to begin.",
     // Beside "Password".
     forgot: "Forgot it?",
+    ...google,
+    // Under the Google account, each on a line of its own: this one time the player uses the password.
+    googleConnects: ["No player has it yet.", "Log in once to connect yours."],
+    googleFailed: "Google did not log you in. Try again.",
   },
   reset: {
     title: "Overpowered",
@@ -201,6 +212,7 @@ export const copy = {
     // Under the three figures until one is picked; then the class's own words.
     classPick: "Pick one to read about it.",
     mainStat: "Main stat",
+    ...google,
     button: "Register",
     already: "Already a player?",
     login: "Log in",
@@ -234,6 +246,8 @@ export const copy = {
     yourPassword: "Your password",
     emailSend: "Send the link",
     emailRemove: "Remove",
+    // For a player who registered through Google.
+    emailNeedsPassword: "To change it, set a password first.",
     emailErrors: {
       400: "That is not an email address.",
       403: "That is not your password.",
@@ -248,6 +262,26 @@ export const copy = {
     passwordChanged: "Password changed. Your other devices are logged out.",
     passwordErrors: {
       400: "The password must have 8 to 72 characters.",
+      403: "That is not your password.",
+    },
+    // For a player who registered through Google.
+    passwordNone: "You log in with Google, so you have none.",
+    passwordLink: "Email me a link to set one",
+    passwordLinkSent: (email) => `A link is on its way to ${email}. It works for an hour.`,
+    google: "Google",
+    googleNote: "Log in with one tap.",
+    googleOn: "Connected",
+    googleOff: "Not connected",
+    googleConnect: "Connect Google",
+    googleDisconnect: "Disconnect",
+    googleNeedsPassword: "To disconnect it, set a password first.",
+    // Back from Google.
+    googleBack: {
+      connected: "Google connected.",
+      taken: "Another player has that Google account.",
+      failed: "Google did not answer. Try again.",
+    },
+    googleErrors: {
       403: "That is not your password.",
     },
     day: "End of the day",

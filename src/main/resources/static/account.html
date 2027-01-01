@@ -39,7 +39,7 @@
       <details class="setting" id="email" hidden>
         <summary><h3 data-copy="email"></h3><span class="value"></span></summary>
         <p class="hint" data-copy="emailNote"></p>
-        <div id="email-state"></div>
+        <div class="state" id="email-state"></div>
         <form>
           <label><span data-copy="newEmail"></span>
             <input name="email" type="email" autocomplete="email" required maxlength="254"></label>
@@ -50,6 +50,7 @@
       </details>
       <details class="setting" id="password">
         <summary><h3 data-copy="password"></h3></summary>
+        <div class="state" id="password-state"></div>
         <form>
           <!-- Tells the browser's password manager whose password this is. -->
           <input name="username" autocomplete="username" hidden>
@@ -60,6 +61,16 @@
           <label><span data-copy="passwordRepeat"></span>
             <input name="passwordRepeat" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
           <button type="submit" data-copy="passwordChange"></button>
+        </form>
+      </details>
+      <details class="setting" id="google">
+        <summary><h3 data-copy="google"></h3><span class="value"></span></summary>
+        <p class="hint" data-copy="googleNote"></p>
+        <div class="state" id="google-state"></div>
+        <form>
+          <label><span data-copy="yourPassword"></span>
+            <input name="password" type="password" autocomplete="current-password" required></label>
+          <button type="submit" data-copy="googleConnect"></button>
         </form>
       </details>
     </section>
@@ -154,12 +165,17 @@
 
     // ---- Email: only where the server can send one ----
 
+    // A player who registered through Google has no password until they set one by email.
+    let hasPassword = true;
+
     function renderEmail({ available, email, pending }) {
-      row("email").hidden = !available;
+      row("email").hidden = !available || !(hasPassword || email);
+      formOf("email").hidden = !hasPassword;
       say("email", email ?? (pending ? t.emailWaiting : t.emailNone));
       document.getElementById("email-state").replaceChildren(...[
         pending && el("p", {}, t.emailPending(pending)),
-        (email || pending) && el("button", { type: "button", className: "link", onclick: removeEmail }, t.emailRemove),
+        !hasPassword && el("p", {}, t.emailNeedsPassword),
+        hasPassword && (email || pending) && el("button", { type: "button", className: "link", onclick: removeEmail }, t.emailRemove),
       ].filter(Boolean));
     }
 
@@ -193,6 +209,67 @@
       row("password").open = false;
       toast(t.passwordChanged);
     });
+
+    function renderPassword(me, { available, email }) {
+      formOf("password").hidden = !hasPassword;
+      const state = document.getElementById("password-state");
+      state.replaceChildren(...[
+        !hasPassword && el("p", {}, t.passwordNone),
+        !hasPassword && available && email && el("button", { type: "button", className: "link", onclick: async (event) => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          try {
+            await api.post("/api/auth/password/forgot", { player: me.username });
+            state.replaceChildren(el("p", { role: "status" }, t.passwordLinkSent(email)));
+          } catch (error) {
+            toast(messageFor(error), "error");
+            button.disabled = false;
+          }
+        } }, t.passwordLink),
+      ].filter(Boolean));
+    }
+
+    // ---- Google: only where the server has its keys ----
+
+    function renderGoogle({ available, connected }) {
+      if (!available && !connected) {
+        row("google").remove();
+        return;
+      }
+      say("google", connected ? t.googleOn : t.googleOff);
+      formOf("google").hidden = connected;
+      document.getElementById("google-state").replaceChildren(...[
+        connected && !hasPassword && el("p", {}, t.googleNeedsPassword),
+        connected && hasPassword &&
+          el("button", { type: "button", className: "link", onclick: disconnectGoogle }, t.googleDisconnect),
+      ].filter(Boolean));
+    }
+
+    onSubmit("google", t.googleErrors, async (fields, form) => {
+      await api.post("/api/me/google", fields);
+      form.reset();
+      location.href = "/oauth2/authorization/google?connect";
+    });
+
+    async function disconnectGoogle(event) {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        await api.delete("/api/me/google");
+        renderGoogle(await api.get("/api/me/google"));
+      } catch (error) {
+        toast(messageFor(error), "error");
+        button.disabled = false;
+      }
+    }
+
+    /** What came of a visit to Google is in the address, which then forgets it: a reload says nothing. */
+    function sayGoogleBack() {
+      const result = new URLSearchParams(location.search).get("google");
+      if (!t.googleBack[result]) return;
+      toast(t.googleBack[result], result === "connected" ? "ok" : "error");
+      history.replaceState(null, "", location.pathname);
+    }
 
     // ---- End of the day ----
 
@@ -247,13 +324,17 @@
     // Before anything else, and whatever happens to the rest: the way out always works.
     const logout = addCsrfField(document.getElementById("logout"));
     try {
-      const [me, email] = await Promise.all(
-        [api.get("/api/me"), api.get("/api/me/email"), mountNav("account")]);
+      const [me, email, google] = await Promise.all(
+        [api.get("/api/me"), api.get("/api/me/email"), api.get("/api/me/google"), mountNav("account")]);
+      hasPassword = google.password;
       renderNickname(me);
       renderEmail(email);
+      renderPassword(me, email);
+      renderGoogle(google);
       renderDay(me);
       bell.checked = me.wallBell;
       document.getElementById("settings").hidden = false;
+      sayGoogleBack();
       await logout;
     } catch (error) {
       showLoadFailure(error);

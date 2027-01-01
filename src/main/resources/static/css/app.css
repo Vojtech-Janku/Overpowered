@@ -216,6 +216,27 @@ body.auth { display: grid; place-items: center; padding: 16px; }
 }
 .window .subtitle { margin: -16px 0 20px; color: var(--muted); font-size: 0.9rem; text-align: center; }
 .window [data-message] { text-align: center; }
+.window .subtitle + .subtitle:not([hidden]) { margin-top: -12px; }
+.subtitle { overflow-wrap: anywhere; text-wrap: balance; white-space: pre-line; }
+/* The colours are from Google's rules for its button, the dark one. */
+.google a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: #e3e3e3;
+  background: #131314;
+  border: 1px solid #8e918f;
+  border-radius: 8px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.google a:hover { background: #202124; }
+.google img { width: 18px; height: 18px; }
+/* "or", between two lines. */
+.google p { display: flex; align-items: center; gap: 12px; margin: 14px 0; color: var(--muted); font-size: 0.85rem; }
+.google p::before, .google p::after { content: ""; flex: 1; border-top: 1px solid var(--line-strong); }
 .alt { margin: 18px 0 0; font-size: 0.9rem; text-align: center; color: var(--muted); }
 
 fieldset.classes { margin: 0; padding: 0; border: none; display: grid; gap: 6px; min-width: 0; }
@@ -501,8 +522,9 @@ details.panel[open] > summary { margin-bottom: 14px; }
 .setting.switch label { margin: 0; font: inherit; color: inherit; cursor: pointer; }
 .setting.switch label::after { content: ""; position: absolute; inset: 0; }
 .setting > form { padding-bottom: 20px; }
-#email-state:not(:empty) { margin-bottom: 14px; font-size: 0.88rem; }
-#email-state p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.setting .state:not(:empty) { margin-bottom: 14px; font-size: 0.88rem; }
+.setting .state:has(+ form[hidden]) { margin-bottom: 20px; }
+.setting .state p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .slider { display: flex; align-items: center; gap: 14px; }
 .slider output { font-size: 1.1rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 input[type="range"] { padding: 0; height: 28px; background: none; border: 0; accent-color: var(--accent); cursor: pointer; }

@@ -187,7 +187,37 @@ bar until they add an email. This takes your own domain (step 10) and a free acc
 If no email comes, look into the spam folder first, then for `Could not send` in
 `docker compose -f deploy/compose.prod.yaml logs app`. Emails come from `noreply@<your domain>`.
 
-## 12. Looking into the database
+## 12. "Continue with Google"
+
+The login and the registration page offer it once the server has two keys from Google. They are free.
+Google moves these pages around now and then, so a name may differ a little:
+
+1. Open <https://console.cloud.google.com> with your own Google account and make a project, for
+   example *Overpowered*.
+2. Search for *Google Auth Platform* at the top and press *Get started*. App name: *Overpowered*.
+   Your email goes in as both the support and the contact address. Audience: *External*.
+3. *Clients → Create client*, of the type *Web application*. Under *Authorized redirect URIs* add this
+   address, exactly, with your own domain in it:
+
+   ```
+   https://<your address>/login/oauth2/code/google
+   ```
+
+4. Google then shows a *client ID* and a *client secret*, the secret only this once. On the server,
+   put them into `deploy/.env` as `GOOGLE_CLIENT_ID=<the ID>` and `GOOGLE_CLIENT_SECRET=<the secret>`
+   and nowhere else.
+5. *Audience → Publish app*. Until then only people you list there as test users can log in.
+6. Run `~/Overpowered/deploy/update.sh` and try the button.
+
+The game asks Google only for the email address. It keeps that and the number of the Google account,
+and no other player sees either.
+
+If Google's page says `redirect_uri_mismatch`, the address from point 3 is not the same to the letter;
+a correction can take a few minutes to work. If the game says that Google did not log you in, look
+for `Login with Google failed` in `docker compose -f deploy/compose.prod.yaml logs app`. After a move
+to another domain (step 10), add its address in point 3 too.
+
+## 13. Looking into the database
 
 ```bash
 ~/Overpowered/deploy/psql.sh

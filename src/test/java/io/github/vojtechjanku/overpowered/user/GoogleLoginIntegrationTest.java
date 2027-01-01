@@ -179,6 +179,8 @@ class GoogleLoginIntegrationTest {
 
         mvc.perform(get("/api/me/email").session(session)).andExpect(jsonPath("$.email").isEmpty());
         assertThat(emailOf(name)).isEqualTo(elsewhere.email());
+        // No reminder to add one either: there is no password to forget.
+        mvc.perform(get("/api/me/status").session(session)).andExpect(jsonPath("$.emailMissing").value(false));
     }
 
     /** Somebody else left their Google account waiting in this browser and a player just logs in. */

@@ -105,10 +105,14 @@ public class AccountService {
         }
     }
 
-    /** Whether to remind the player to add an email: there is none, not even one waiting to be confirmed. */
+    /**
+     * Whether to remind the player to add an email: there is none, not even one waiting to be
+     * confirmed. It is for a forgotten password, so not a player who logs in with Google only.
+     */
     @Transactional(readOnly = true)
     public boolean emailMissing(AppUser user) {
-        return mail.available() && user.getEmail() == null && links.unconfirmedEmail(user.getId()).isEmpty();
+        return mail.available() && user.hasPassword() && user.getEmail() == null
+                && links.unconfirmedEmail(user.getId()).isEmpty();
     }
 
     @Transactional(readOnly = true)

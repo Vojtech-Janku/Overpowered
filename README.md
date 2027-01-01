@@ -45,7 +45,8 @@ The Android app opens the live site in a window of its own: [android/README.md](
 
 - **Zero setup.** You type a nickname, an email and a password and pick a class. The class comes
   with starter habits, already ticked. The email can be confirmed later; from then on it works as
-  a login too. Where the server can't send email, nobody is asked for one.
+  a login too. Where the server can't send email, nobody is asked for one. With *Continue with
+  Google* there is only the nickname and the class to pick.
 - **One-tap habits.** One tap checks off a habit and pays its XP. You can add your own habits,
   pick the days of the week they are due or give them a goal instead (three times a week, twice
   a month, any days you like), edit them or switch them off, and each one keeps its own streak:
@@ -86,8 +87,8 @@ The Android app opens the live site in a window of its own: [android/README.md](
   exercise in the Monastery: the Fighter's Devastating Blow and the Sorcerer's Astral Bolt hit
   harder as their stat levels up, and the Bard's Inspiring Shout makes every guildmate's hit land
   harder for a day.
-- **Settings.** Players change their nickname, email and password there, and choose when their day
-  ends and in which time zone. A forgotten password is reset with a link sent by email.
+- **Settings.** Players change their nickname, email and password there, connect or disconnect
+  Google, and choose when their day ends and in which time zone. A forgotten password is reset with a link sent by email.
 - **Back to the real world.** After every 20 active minutes in a day the page blurs and asks
   whether the player shouldn't be out there instead. The browser keeps the count; the server
   never learns it.
@@ -216,6 +217,7 @@ flowchart TB
 | Schema | Flyway owns it, in versioned SQL migrations. Hibernate only validates (`ddl-auto: validate`) |
 | Data access | JPA for ordinary CRUD. Plain SQL through `JdbcClient` where SQL is the point: the raid update, streaks (a CTE: the DONE days since the last missed one), idempotent inserts (`ON CONFLICT DO NOTHING`) |
 | Login | Spring Security form login with a session cookie and CSRF tokens. Pages and API share one origin, so no JWT |
+| Google login | Spring Security's OpenID Connect client. A player is known by Google's id of the account, not by its email. An email alone logs in only where Google runs the mailbox; with any other address the player connects the two once with their password |
 | Email links | One-time links that confirm an address or reset a password. The link holds a random token and the database only its hash |
 | Errors | RFC 9457 problem details. Uniqueness is enforced by database constraints, and a violation is reported as `409` |
 | Frontend | HTML and JavaScript modules, no framework or build step. Player input is always inserted as text, never as HTML, so a name can't inject a script |
