@@ -560,7 +560,7 @@
       }],
     });
 
-    // ---- A habit dragged onto a questline ----
+    // ---- A habit dragged onto a questline, or into another place among the habits ----
 
     /**
      * Puts a habit into a questline, or takes it out with null. The lists are drawn again either
@@ -583,11 +583,30 @@
       if (focused) document.querySelector(`#today [data-habit="${habitId}"] .task`)?.focus();
     }
 
+    /**
+     * Puts a habit before another one in the player's order, or last. The lists are drawn again
+     * either way, and its questline if it is in one: there the habits go in this order too.
+     */
+    async function placeHabit(habitId, beforeHabitId) {
+      // The button the keyboard moved it by has the focus again in the new row.
+      const focused = document.activeElement?.closest(`[data-habit="${habitId}"]`);
+      const spot = focused && [`#${focused.parentNode.id} [data-habit="${habitId}"]`,
+        [...focused.querySelectorAll("button, input")].indexOf(document.activeElement)];
+      try {
+        await api.put(`/api/me/habits/${habitId}/place`, { beforeHabitId });
+      } catch (error) {
+        toast(messageFor(error), "error");
+      }
+      await Promise.all([loadBothHabitLists(), habitQuestlines.has(habitId) && loadQuests()]);
+      if (spot) document.querySelector(spot[0])?.querySelectorAll("button, input")[spot[1]]?.focus();
+    }
+
     habitDrag({
       root: document.querySelector(".columns"),
-      panels: [document.getElementById("today").closest(".panel"), document.getElementById("all-habits")],
+      lists: [document.getElementById("today"), document.getElementById("habits")],
       questlineOf: (habitId) => habitQuestlines.get(habitId) ?? null,
       move: moveHabit,
+      place: placeHabit,
     });
 
     // The moon to drop on is hidden for a card already asleep, but its key wakes it.
