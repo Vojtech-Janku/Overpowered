@@ -171,7 +171,7 @@ within a day. Send it to that player only, because whoever opens it gets the acc
 ```
 
 **So that players can help themselves,** the game needs to send email. Then the login page offers
-*Forgot your password?*, a new player gives an email when registering, and a confirmed email works
+*Forgot it?*, a new player gives an email when registering, and a confirmed email works
 as a login too. Players from before keep their nickname and get a small dot on the person in the top
 bar until they add an email. This takes your own domain (step 10) and a free account at
 [Resend](https://resend.com):

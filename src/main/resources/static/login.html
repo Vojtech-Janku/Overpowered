@@ -18,10 +18,14 @@
     <!-- A plain form POST to Spring Security's /login filter. JS only adds the CSRF field. -->
     <form id="login" method="post" action="/login">
       <label><span data-copy="username"></span> <input name="username" autocomplete="username" required></label>
-      <label><span data-copy="password"></span> <input name="password" type="password" autocomplete="current-password" required></label>
+      <!-- The link comes after the field, so Tab goes from the nickname to the password; it is drawn beside the label. -->
+      <div class="field with-link">
+        <label for="password" data-copy="password"></label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <a href="/reset.html" id="forgot" data-copy="forgot" hidden></a>
+      </div>
       <button type="submit" data-copy="button"></button>
     </form>
-    <p class="alt" id="forgot" hidden><a href="/reset.html" data-copy="forgot"></a></p>
     <p class="alt"><span data-copy="newPlayer"></span> <a href="/register.html" data-copy="register"></a></p>
   </main>
   <script type="module">

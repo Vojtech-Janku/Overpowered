@@ -14,7 +14,6 @@
 <body class="auth" data-place="dungeon">
   <main class="window">
     <h1 data-copy="title"></h1>
-    <p class="subtitle" data-copy="subtitle"></p>
     <p data-message hidden></p>
     <form id="register">
       <div class="field">
@@ -29,22 +28,30 @@
                                aria-describedby="email-hint"></label>
         <small class="hint" id="email-hint" data-copy="emailHint"></small>
       </div>
-      <label><span data-copy="password"></span> <input name="password" type="password" autocomplete="new-password" required
-                             minlength="8" maxlength="72"></label>
-      <label><span data-copy="passwordRepeat"></span> <input name="passwordRepeat" type="password" autocomplete="new-password"
-                             required minlength="8" maxlength="72"></label>
+      <!-- Typed once: the player can look at it, and an email replaces a forgotten one. -->
+      <div class="field">
+        <label for="password" data-copy="password"></label>
+        <div class="reveal">
+          <input id="password" name="password" type="password" autocomplete="new-password" required
+                 minlength="8" maxlength="72" autocapitalize="off" spellcheck="false">
+          <button type="button" id="reveal" aria-controls="password"></button>
+        </div>
+      </div>
       <input type="hidden" name="timezone">
       <!-- A radio group: one click picks a class, no typing. None is pre-selected on purpose. -->
       <fieldset class="classes" aria-labelledby="class-legend">
         <legend><span id="class-legend" data-copy="classLegend"></span></legend>
         <ul class="picklist" id="classes"></ul>
+        <!-- What the picked class is about. All the texts lie on top of each other and one is seen,
+             so the button below stays where it is. -->
+        <div class="about" id="class-about"><p class="shown" data-copy="classPick"></p></div>
       </fieldset>
       <button type="submit" data-copy="button"></button>
     </form>
     <p class="alt"><span data-copy="already"></span> <a href="/login.html" data-copy="login"></a></p>
   </main>
   <script type="module">
-    import { checkRepeated, logIn, postJson, sendsEmail, showMessage } from "/js/auth.js";
+    import { logIn, postJson, sendsEmail, showMessage } from "/js/auth.js";
     import { classSilhouetteSrc } from "/js/avatar.js";
     import { copy } from "/js/copy.js";
     import { applyCopy, el, statChips, statHelpButton } from "/js/ui.js";
@@ -56,23 +63,35 @@
     const form = document.getElementById("register");
     form.elements.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-    // The browser's own checks, with the page's words: what a username may hold, and the
-    // password typed twice the same. Each runs on every keystroke, so the message is current
-    // when the form is sent.
-    const { username, email, password, passwordRepeat } = form.elements;
-    username.addEventListener("input", () =>
-      username.setCustomValidity(username.validity.patternMismatch ? t.usernameHint : ""));
+    // The browser's own checks, with the page's words. Each runs on every keystroke, so the
+    // message is current when the form is sent.
+    const { username, email, password } = form.elements;
+    username.addEventListener("input", () => {
+      username.setCustomValidity(username.validity.patternMismatch ? t.usernameRule : "");
+      // One that is only too short yet is not pointed at while the player types.
+      document.getElementById("username-hint").textContent =
+        /[^A-Za-z0-9_.\-]/.test(username.value) ? t.usernameRule : t.usernameHint;
+    });
     email.addEventListener("input", () =>
       email.setCustomValidity(email.validity.patternMismatch ? t.emailWrong : ""));
-    checkRepeated(password, passwordRepeat, t.passwordMismatch);
+
+    const reveal = document.getElementById("reveal");
+    function showPassword(shown) {
+      password.type = shown ? "text" : "password";
+      reveal.textContent = shown ? t.hide : t.show;
+      reveal.ariaLabel = shown ? t.hideLabel : t.showLabel;
+    }
+    showPassword(false);
+    reveal.addEventListener("click", () => showPassword(password.type === "password"));
+
     sendsEmail().then((yes) => {
       document.getElementById("email-field").hidden = !yes;
       email.required = yes;
     });
 
     // The class list comes from the player_class table, so a new class needs no change here.
-    // Each card shows one of the class's figures, its thesis and the stat its habits and quests
-    // train by default.
+    // Each card shows one of the class's figures and the stat its habits and quests train by
+    // default; the class's thesis is under the cards once it is picked.
     const res = await fetch("/api/classes");
     if (res.ok) {
       const classes = await res.json();
@@ -84,23 +103,34 @@
             // Only a picture: the name beside it says the same.
             el("img", { src: classSilhouetteSrc(playerClass.code), alt: "" }),
             el("span", {}, el("strong", {}, playerClass.name),
-              playerClass.tagline && el("small", {}, playerClass.tagline),
               playerClass.mainStat && el("span", { className: "main-stat" },
-                t.mainStat, statChips([playerClass.mainStat])))))));
+                el("span", { className: "sr-only" }, t.mainStat), statChips([playerClass.mainStat])))))));
+      const about = document.getElementById("class-about");
+      about.append(...classes.map((playerClass) =>
+        el("p", { id: `about-${playerClass.code}` }, playerClass.tagline)));
+      for (const radio of form.elements.classCode) radio.setAttribute("aria-describedby", `about-${radio.value}`);
+      document.getElementById("classes").addEventListener("change", (event) => {
+        about.querySelector(".shown").classList.remove("shown");
+        document.getElementById(`about-${event.target.value}`).classList.add("shown");
+      });
     } else {
       showMessage(t.classesFailed(res.status), "error");
     }
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const { passwordRepeat: repeated, ...body } = Object.fromEntries(new FormData(form));
-      if (repeated !== body.password) {
-        showMessage(t.passwordMismatch, "error");
-        return;
-      }
+      // A password left on show would be kept among what the browser offers to fill in.
+      showPassword(false);
+      const body = Object.fromEntries(new FormData(form));
       const res = await postJson("/api/auth/register", body);
       if (res.ok) {
         await logIn(body.username, body.password);
+        return;
+      }
+      // At the nickname, which is off the screen on a phone when the button is on it.
+      if (res.status === 409) {
+        username.setCustomValidity(t.errors[409]);
+        username.reportValidity();
         return;
       }
       // Errors come back as RFC 9457 problem+json: { title, status, detail }.

@@ -25,7 +25,6 @@ class PasswordResetEndToEndTest extends EndToEndTest {
         page.navigate(url("/register.html"));
         page.getByLabel("Nickname").fill(username);
         page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("correct horse");
-        page.getByLabel("Repeat password").fill("correct horse");
         page.getByLabel("Email").fill(email);
         page.getByRole(AriaRole.RADIO, new Page.GetByRoleOptions().setName("Bard")).check();
         button(page, "Register").click();
@@ -39,7 +38,7 @@ class PasswordResetEndToEndTest extends EndToEndTest {
         // On another device, without the password.
         Page phone = newPlayerPage();
         phone.navigate(url("/login.html"));
-        phone.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Forgot your password?")).click();
+        phone.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Forgot it?")).click();
         phone.getByLabel("Nickname or email").fill(username);
         button(phone, "Send the link").click();
         assertThat(phone.locator("[data-message]")).containsText("a link is on its way");

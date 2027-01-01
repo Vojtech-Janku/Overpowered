@@ -113,6 +113,26 @@ input, select, textarea {
   border-radius: 8px;
 }
 textarea { resize: vertical; min-height: 4.5em; }
+
+/* A field with a link about it at the right of its label. */
+.field.with-link { grid-template-columns: 1fr auto; font-size: 0.85rem; }
+.field.with-link input { grid-area: 2 / 1 / auto / -1; }
+.field.with-link a { grid-area: 1 / 2; font-size: 0.8rem; }
+/* A password with a button that shows it, inside the field. */
+.reveal { position: relative; font-size: 0.85rem; }
+.reveal input { padding-right: 64px; }
+.reveal button {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  padding: 0 12px;
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--muted);
+  background: none;
+  border: none;
+}
+.reveal button:hover { color: var(--text); filter: none; }
 input::placeholder, textarea::placeholder { color: #8d887f; }
 
 input:focus-visible, select:focus-visible, textarea:focus-visible {
@@ -233,7 +253,26 @@ fieldset.classes legend { padding: 0; margin-bottom: 6px; font-size: 0.85rem; co
 .pick strong { font-family: var(--serif); font-size: 1.05rem; letter-spacing: 0.04em; }
 .pick small { color: var(--muted); font-size: 0.85rem; }
 .pick .main-stat { display: flex; gap: 6px; align-items: center; font-size: 0.78rem; color: var(--muted); }
-/* A class to change to on the Aura Farm: the same card as at registration, as a button. */
+/* At registration the figures stand side by side, so they fit a phone together with the button.
+   The gold frame says which is picked; the radio button itself is only for the keyboard. */
+.classes .picklist { grid-template-columns: repeat(3, 1fr); }
+.classes .pick {
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 6px 4px 10px;
+}
+.classes .pick input { position: absolute; margin: 0; opacity: 0; }
+.classes .pick:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.classes .pick img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; }
+.classes .pick > span { justify-items: center; gap: 6px; }
+.classes .pick strong { font-size: 0.95rem; }
+.classes .about { display: grid; margin-top: 6px; font-size: 0.85rem; line-height: 1.4; color: var(--muted); text-align: center; }
+.classes .about p { grid-area: 1 / 1; margin: 0; text-wrap: balance; visibility: hidden; }
+.classes .about .shown { visibility: visible; }
+/* A class to change to on the Aura Farm: a card in a list, as a button. */
 button.pick { width: 100%; text-align: left; font: inherit; }
 button.pick:hover { border-color: var(--accent); }
 

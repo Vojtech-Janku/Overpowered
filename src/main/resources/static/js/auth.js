@@ -69,4 +69,6 @@ export function showMessage(text, kind = "info") {
   el.textContent = text;
   el.dataset.kind = kind;
   el.hidden = !text;
+  // It is at the top of the page, and the button that led to it may be a screen below.
+  if (text) el.scrollIntoView({ block: "nearest" });
 }
