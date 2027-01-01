@@ -15,12 +15,4 @@ public enum GoalPeriod {
             case MONTH -> day.withDayOfMonth(1);
         };
     }
-
-    /** The most times a goal may ask for: one a day in a week, four weeks' worth of days in a month. */
-    public int maxTimes() {
-        return switch (this) {
-            case WEEK -> 7;
-            case MONTH -> 28;
-        };
-    }
 }

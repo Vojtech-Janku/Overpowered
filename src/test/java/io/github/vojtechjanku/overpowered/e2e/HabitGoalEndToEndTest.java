@@ -150,19 +150,29 @@ class HabitGoalEndToEndTest extends EndToEndTest {
     }
 
     @Test
-    void switchingTheModeKeepsATypedNumberWithinTheNewLimit() {
+    void switchingTheModeKeepsATypedNumber() {
         Page page = register(uniqueUsername("mode"), "Bard");
         Locator form = openForm(page, "New habit");
         Locator times = form.getByRole(AriaRole.SPINBUTTON, new Locator.GetByRoleOptions().setName("Times"));
 
-        howOften(form).selectOption("Times a week");
-        times.fill("5");
         howOften(form).selectOption("Times a month");
-        assertThat(times).hasValue("5");
-
         times.fill("20");
         howOften(form).selectOption("Times a week");
-        assertThat(times).hasValue("7");
+        assertThat(times).hasValue("20");
+    }
+
+    /** More than once a day is fine: ten times a week. */
+    @Test
+    void aGoalMayAskForMoreThanOnceADay() {
+        Page page = register(uniqueUsername("often"), "Bard");
+        Locator form = openForm(page, "New habit");
+
+        form.getByLabel("New habit").fill("Stretch");
+        howOften(form).selectOption("Times a week");
+        form.getByRole(AriaRole.SPINBUTTON, new Locator.GetByRoleOptions().setName("Times")).fill("10");
+        button(form, "Add habit").click();
+
+        assertThat(page.locator("#today")).containsText("0 of 10 this week");
     }
 
     /**
