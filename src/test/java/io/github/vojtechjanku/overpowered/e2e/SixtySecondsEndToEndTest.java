@@ -34,7 +34,6 @@ class SixtySecondsEndToEndTest extends EndToEndTest {
         page.getByLabel("Nickname").fill(nickname);
         page.getByLabel("Email").fill(nickname + "@example.com");
         page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("correct horse");
-        page.getByLabel("Repeat password").fill("correct horse");
         page.getByRole(AriaRole.RADIO, new Page.GetByRoleOptions().setName("Fighter")).check();
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Register")).click();
 

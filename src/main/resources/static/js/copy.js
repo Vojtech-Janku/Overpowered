@@ -151,7 +151,8 @@ export const copy = {
     wrongPasswordOrEmail: "Wrong login or password. An email works once you have confirmed it.",
     loggedOut: "Logged out.",
     registered: "Registered. Log in to begin.",
-    forgot: "Forgot your password?",
+    // Beside "Password".
+    forgot: "Forgot it?",
   },
   reset: {
     title: "Overpowered",
@@ -185,15 +186,21 @@ export const copy = {
     title: "Overpowered",
     subtitle: "A new player has been detected.",
     username: "Nickname",
-    usernameHint: "3 to 32 characters: letters, digits, dots, dashes and underscores. No spaces.",
+    usernameHint: "The name your friends see.",
+    // Shown only to a player who types something else.
+    usernameRule: "3 to 32 characters: letters, digits, dots, dashes and underscores. No spaces.",
     password: "Password",
-    passwordRepeat: "Repeat password",
-    passwordMismatch: "The two passwords are not the same.",
+    show: "Show",
+    hide: "Hide",
+    showLabel: "Show password",
+    hideLabel: "Hide password",
     // Only where the server can send email.
     email: "Email",
-    emailHint: "For logging in and a forgotten password. No other player sees it. Confirm it later with the link we send.",
+    emailHint: "For a forgotten password. Only you see it.",
     emailWrong: "That is not an email address.",
     classLegend: "Class",
+    // Under the three figures until one is picked; then the class's own words.
+    classPick: "Pick one to read about it.",
     mainStat: "Main stat",
     button: "Register",
     already: "Already a player?",

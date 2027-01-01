@@ -1,12 +1,15 @@
 package io.github.vojtechjanku.overpowered.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
@@ -40,48 +43,95 @@ class NewPlayerEndToEndTest extends EndToEndTest {
             assertThat(figure).hasJSProperty("complete", true);
             assertThat(figure).not().hasJSProperty("naturalWidth", 0);
         }
-        // The pictures stand in one column, whatever the length of the text beside them.
+        // The three stand side by side, on a narrow phone too.
+        page.setViewportSize(360, 640);
         Locator figures = page.locator(".pick img");
         for (int i = 1; i < 3; i++) {
-            org.assertj.core.api.Assertions.assertThat(figures.nth(i).boundingBox().x)
-                    .isEqualTo(figures.first().boundingBox().x);
+            assertEquals(figures.first().boundingBox().y, figures.nth(i).boundingBox().y);
+            assertTrue(figures.nth(i).boundingBox().x > figures.nth(i - 1).boundingBox().x);
         }
     }
 
-    /** The password is typed twice; a typo is caught before anything is sent. */
+    /** The class picked is described under the figures, and the page below doesn't move between them. */
     @Test
-    void twoDifferentPasswordsDoNotRegister() {
+    void thePickedClassIsDescribedUnderTheFigures() {
         Page page = newPlayerPage();
         page.navigate(url("/register.html"));
-        page.getByLabel("Nickname").fill(uniqueUsername("typo"));
-        page.getByLabel("Email").fill("typo@example.com");
-        page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("correct horse");
-        Locator repeat = page.getByLabel("Repeat password");
-        repeat.fill("correct hrose");
-        page.getByRole(AriaRole.RADIO, new Page.GetByRoleOptions().setName("Fighter")).check();
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Register")).click();
+        Locator about = page.locator("#class-about");
+        assertThat(about.getByText("Pick one to read about it.")).isVisible();
+        Locator button = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Register"));
+        double place = button.boundingBox().y;
 
-        assertThat(repeat).hasJSProperty("validationMessage", "The two passwords are not the same.");
-        assertThat(page).hasURL(url("/register.html"));
-
-        repeat.fill("correct horse");
-        assertThat(repeat).hasJSProperty("validationMessage", "");
+        pick(page, "Fighter");
+        assertThat(about.getByText("Steel your body and overcome any obstacle.")).isVisible();
+        assertThat(about.getByText("Pick one to read about it.")).isHidden();
+        pick(page, "Bard");
+        assertThat(about.getByText("Master of the perception and emotions.")).isVisible();
+        assertThat(about.getByText("Steel your body")).isHidden();
+        assertThat(radio(page, "Bard")).hasAccessibleDescription(Pattern.compile("^Master of the perception"));
+        assertEquals(place, button.boundingBox().y);
     }
 
-    /** No spaces in a nickname; the hint under the field says what is allowed. */
+    /** The password is typed once, and the player can look at it. */
     @Test
-    void theUsernameHintSaysWhatIsAllowed() {
+    void thePasswordCanBeShown() {
         Page page = newPlayerPage();
         page.navigate(url("/register.html"));
-        Locator username = page.getByLabel("Nickname");
+        Locator password = page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true));
+        password.fill("correct horse");
+        assertThat(password).hasAttribute("type", "password");
 
-        String hint = "3 to 32 characters: letters, digits, dots, dashes and underscores. No spaces.";
-        assertThat(username).hasAccessibleDescription(hint);
-        // The browser's own message on a space is the hint too.
-        username.fill("two words");
-        assertThat(username).hasJSProperty("validationMessage", hint);
-        username.fill("two_words");
-        assertThat(username).hasJSProperty("validationMessage", "");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Show password")).click();
+        assertThat(password).hasAttribute("type", "text");
+        assertThat(password).hasValue("correct horse");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Hide password")).click();
+        assertThat(password).hasAttribute("type", "password");
+    }
+
+    /** What a nickname may hold is said only to a player who types something else. */
+    @Test
+    void theNicknameRuleShowsOnlyWhenItIsBroken() {
+        Page page = newPlayerPage();
+        page.navigate(url("/register.html"));
+        Locator nickname = page.getByLabel("Nickname");
+        String rule = "3 to 32 characters: letters, digits, dots, dashes and underscores. No spaces.";
+
+        assertThat(nickname).hasAccessibleDescription("The name your friends see.");
+        nickname.fill("two words");
+        assertThat(nickname).hasAccessibleDescription(rule);
+        // The browser's own message is the rule too.
+        assertThat(nickname).hasJSProperty("validationMessage", rule);
+        // Still typing: too short to send, and nothing wrong to point at yet.
+        nickname.fill("tw");
+        assertThat(nickname).hasAccessibleDescription("The name your friends see.");
+        assertThat(nickname).hasJSProperty("validationMessage", rule);
+        nickname.fill("two_words");
+        assertThat(nickname).hasAccessibleDescription("The name your friends see.");
+        assertThat(nickname).hasJSProperty("validationMessage", "");
+    }
+
+    /** Said at the nickname: the button is at the bottom of a page longer than a phone. */
+    @Test
+    void aTakenNicknameIsSaidAtTheNickname() {
+        String taken = uniqueUsername("taken");
+        register(taken, "Bard");
+
+        Page page = newPlayerPage();
+        page.setViewportSize(360, 640);
+        page.navigate(url("/register.html"));
+        Locator nickname = page.getByLabel("Nickname");
+        nickname.fill(taken);
+        page.getByLabel("Email").fill("second@example.com");
+        page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill("correct horse");
+        pick(page, "Fighter");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Register")).click();
+
+        assertThat(nickname).hasJSProperty("validationMessage", "That nickname is taken.");
+        assertThat(nickname).isFocused();
+        assertThat(nickname).isInViewport();
+        nickname.fill(uniqueUsername("free"));
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Register")).click();
+        page.waitForURL(url("/"));
     }
 
     @Test
@@ -91,5 +141,15 @@ class NewPlayerEndToEndTest extends EndToEndTest {
 
         assertThat(form.getByRole(AriaRole.CHECKBOX, new Locator.GetByRoleOptions().setName("CHA"))).isChecked();
         assertThat(form.getByRole(AriaRole.CHECKBOX, new Locator.GetByRoleOptions().setName("DEX"))).not().isChecked();
+    }
+
+    private static Locator radio(Page page, String className) {
+        return page.getByRole(AriaRole.RADIO, new Page.GetByRoleOptions().setName(className));
+    }
+
+    /** A tap on the card, as a player does it: the radio button itself is not seen. */
+    private static void pick(Page page, String className) {
+        page.locator(".pick").filter(new Locator.FilterOptions().setHasText(className)).click();
+        assertThat(radio(page, className)).isChecked();
     }
 }
