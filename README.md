@@ -47,12 +47,12 @@ The Android app opens the live site in a window of its own: [android/README.md](
   with starter habits, already ticked. The email can be confirmed later; from then on it works as
   a login too. Where the server can't send email, nobody is asked for one. With *Continue with
   Google* there is only the nickname and the class to pick.
-- **One-tap habits.** One tap checks off a habit and pays its XP. You can add your own habits,
-  pick the days of the week they are due or give them a goal instead (three times a week, twice
-  a month, any days you like), drag them into your own order, edit them or switch them off, and
-  each one keeps its own streak: in days, or in weeks or months for a goal. A goal habit is tapped
-  once per session, as often as you like in a day, with a three-second pause between taps against
-  a double tap.
+- **One-tap habits.** One tap on its circle checks off a habit and pays its XP. You can add your
+  own habits, pick the days of the week they are due or give them a goal instead (three times a
+  week, twice a month, any days you like), drag them into your own order, edit them or switch
+  them off, and each one keeps its own streak: in days, or in weeks or months for a goal. A goal
+  habit is tapped once per session, as often as you like in a day, with a three-second pause
+  between taps against a double tap.
 - **Quests and today's mission.** A one-time quest is a title, a difficulty and the stats it
   trains. It pays XP and gold and damages the guild's boss. Quests are cards: the
   player drags them into an order, and in and out of a questline, a goal with a deadline that

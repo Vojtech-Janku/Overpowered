@@ -130,7 +130,7 @@
             }, t.missionDone)));
     }
 
-    // ---- Today's habits: tap a row to complete it ----
+    // ---- Today's habits: tap the circle to complete one ----
 
     async function loadToday() {
       const habits = await api.get("/api/habits");
@@ -157,24 +157,25 @@
           difficultyTag(habit.difficulty),
           statChips(habit.stats),
           ...streakParts(habit)));
-      // Dragged onto a questline, or ticked: the row's button is its handle as well (habit-drag.js).
-      const row = (content) => el("li", { dataset: { habit: String(habit.habitId) } }, content);
-      if (habit.goal && (habit.status === "OPEN" || habit.status === "DONE")) return row(tapButton(habit, main));
-      const check = el("span", { className: "check", ariaHidden: "true" });
+      // Only the circle ticks it. The rest of the row is what a thumb lands on when it scrolls, and
+      // the handle to drag it by (habit-drag.js).
+      const row = (kind, ...content) => el("li", { dataset: { habit: String(habit.habitId) } },
+        el("div", { className: kind, dataset: { status: habit.status } }, ...content));
+      if (habit.goal && (habit.status === "OPEN" || habit.status === "DONE")) {
+        return row("task tap", tapButton(habit), main);
+      }
       if (habit.status === "OPEN") {
-        return row(el("button", {
+        return row("task", el("button", {
           type: "button",
-          className: "task",
+          className: "check",
           ariaLabel: t.completeLabel(habit.title),
-          dataset: { status: habit.status },
           onclick: (event) => complete(event.currentTarget, `/api/habits/${habit.instanceId}/complete`,
             () => reloadHabit(habit), { 409: t.dayOver }),
-        }, check, main));
+        }), main);
       }
-      return row(el("div", { className: "task", dataset: { status: habit.status } },
-        check, main,
+      return row("task", el("span", { className: "check", ariaHidden: "true" }), main,
         el("span", { className: `badge ${habit.status.toLowerCase()}` },
-          habit.status === "DONE" ? t.done : t.failed)));
+          habit.status === "DONE" ? t.done : t.failed));
     }
 
     /** After a tick: today's list, and the questline that counts it, if it is in one. */
@@ -182,9 +183,9 @@
       return Promise.all([loadToday(), habitQuestlines.has(habit.habitId) && loadQuests()]);
     }
 
-    /** How long a goal habit's row rests after a tap, so a double tap counts once. */
+    /** How long a goal habit's circle rests after a tap, so a double tap counts once. */
     const TAP_COOLDOWN_MS = 3000;
-    /** By instance: when the row takes a tap again. Kept across redraws of the list. */
+    /** By instance: when the circle takes a tap again. Kept across redraws of the list. */
     const coolUntil = new Map();
     /**
      * By instance: a tap whose outcome is unknown, as { tapId, taps }: its tapId, and the count
@@ -199,14 +200,13 @@
      * but only while the row still shows the count it was tapped at. Once the list shows more,
      * the server did count it, and the next tap is a new one.
      */
-    function tapButton(habit, main) {
+    function tapButton(habit) {
       const id = habit.instanceId;
       const taps = habit.tapsToday;
       const button = el("button", {
         type: "button",
-        className: "task tap",
+        className: "check",
         ariaLabel: t.tapLabel(habit.title, taps),
-        dataset: { status: habit.status },
         onclick: async () => {
           coolUntil.set(id, Date.now() + TAP_COOLDOWN_MS);
           coolDown(button, id);
@@ -217,12 +217,12 @@
             { 409: t.dayOver }, { tapId });
           if (!settled) pendingTap.set(id, { tapId, taps });
         },
-      }, el("span", { className: "check", ariaHidden: "true" }, taps > 0 ? String(taps) : ""), main);
+      }, taps > 0 ? String(taps) : "");
       coolDown(button, id);
       return button;
     }
 
-    /** Rests the row's button until its instance's cooldown ends; nothing if it already has. */
+    /** Rests the button until its instance's cooldown ends; nothing if it already has. */
     function coolDown(button, id) {
       const left = (coolUntil.get(id) ?? 0) - Date.now();
       if (left <= 0) return;
@@ -234,7 +234,7 @@
       }, left);
     }
 
-    /** A button takes no tap while its request is in flight, nor while its row cools down. */
+    /** A button takes no tap while its request is in flight, nor while it cools down. */
     function settle(button) {
       button.disabled = "busy" in button.dataset || "cooling" in button.dataset;
     }
@@ -580,7 +580,7 @@
       } finally {
         questPanel.removeAttribute("aria-busy");
       }
-      if (focused) document.querySelector(`#today [data-habit="${habitId}"] .task`)?.focus();
+      if (focused) document.querySelector(`#today [data-habit="${habitId}"] .check`)?.focus();
     }
 
     /**

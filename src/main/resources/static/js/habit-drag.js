@@ -10,7 +10,7 @@ import { dragCards } from "/js/drag.js";
 
 /**
  * {@code root} holds it all. A habit is any {@code [data-habit]}, its id there: its row under
- * Today's habits (the button that ticks it), in the list of all habits, or in its questline.
+ * Today's habits, in the list of all habits, or in its questline.
  * A {@code .questline} has its id in data-id and takes habits unless it is data-overdue.
  * {@code lists} are the lists put in order, each in its {@code .panel}: the same order, though one
  * may show fewer habits. A habit from a questline is dropped on such a panel to take it out.
@@ -69,9 +69,8 @@ export function habitDrag({ root, lists, questlineOf, move, place }) {
       const card = pressed.closest("[data-habit]");
       // While it is edited its row is a form.
       if (!card || card.matches(".editing")) return null;
-      // A press on a button is the button's, but under Today's habits the whole row is one.
-      const control = pressed.closest("button, a, input, select");
-      return control && !control.matches(".task") ? null : card;
+      // A press on a button is the button's.
+      return pressed.closest("button, a, input, select") ? null : card;
     },
     // Every questline that takes it lights up: that is where a habit can go.
     start(card) {
@@ -106,7 +105,7 @@ export function habitDrag({ root, lists, questlineOf, move, place }) {
       return;
     }
     if (event.key.toLowerCase() !== "q" || event.altKey) return;
-    if (event.target !== card && !event.target.matches(".task")) return;
+    if (event.target !== card && !event.target.matches(".check")) return;
     const stops = [null, ...questlines().map((node) => Number(node.dataset.id))];
     if (stops.length === 1) return;
     event.preventDefault();

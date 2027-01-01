@@ -101,7 +101,7 @@ class HabitOrderEndToEndTest extends EndToEndTest {
     void altAndAnArrowMoveAFocusedHabit() {
         Page page = widePage("typist");
         page.locator("#all-habits > summary").click();
-        Locator poem = row(page, "#today", POEM).locator("button.task");
+        Locator poem = row(page, "#today", POEM).getByRole(AriaRole.BUTTON);
 
         poem.focus();
         page.keyboard().press("ArrowUp");

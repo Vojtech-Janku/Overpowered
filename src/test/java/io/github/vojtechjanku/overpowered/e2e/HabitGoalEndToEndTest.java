@@ -60,9 +60,11 @@ class HabitGoalEndToEndTest extends EndToEndTest {
         addGoalHabit(page, "Cello", "3");
         Locator todayRow = page.locator("#today li").filter(new Locator.FilterOptions().setHasText("Cello"));
 
+        // The circle counts, the rest of the row doesn't.
+        todayRow.getByText("Cello").click();
         button(todayRow, "Count Cello (0 today)").click();
         Locator once = button(todayRow, "Count Cello (1 today)");
-        assertThat(once.locator(".check")).hasText("1");
+        assertThat(once).hasText("1");
         assertThat(todayRow).containsText("1 of 3 this week");
         assertThat(once).isDisabled();
 

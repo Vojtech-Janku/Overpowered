@@ -9,7 +9,9 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.BoundingBox;
-
+import java.util.ArrayList;
+import java.util.List;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -32,8 +34,8 @@ class QuestlineHabitEndToEndTest extends EndToEndTest {
         assertThat(toast(page)).containsText("switches off when the questline ends");
         assertThat(inQuestline(page)).containsText("Not done yet");
         // The drag was no tap: the habit is still there to be done, in its usual place.
-        assertThat(today(page).locator("button.task")).hasAttribute("data-status", "OPEN");
-        today(page).locator("button.task").click();
+        assertThat(today(page).locator(".task")).hasAttribute("data-status", "OPEN");
+        today(page).getByRole(AriaRole.BUTTON).click();
         assertThat(inQuestline(page)).containsText("Done once");
         page.reload();
         assertThat(inQuestline(page)).containsText("Done once");
@@ -86,7 +88,7 @@ class QuestlineHabitEndToEndTest extends EndToEndTest {
         page.mouse().up();
         assertThat(page.locator(".drag-ghost")).hasCount(0);
         page.reload();
-        assertThat(today(page).locator("button.task")).hasAttribute("data-status", "OPEN");
+        assertThat(today(page).locator(".task")).hasAttribute("data-status", "OPEN");
     }
 
     /** From the keyboard: Q takes a focused habit to the next questline, and past the last one out. */
@@ -95,17 +97,20 @@ class QuestlineHabitEndToEndTest extends EndToEndTest {
         Page page = widePage("typist");
         startQuestline(page, "Fill a sketchbook");
 
-        today(page).locator("button.task").focus();
+        today(page).getByRole(AriaRole.BUTTON).focus();
         page.keyboard().press("q");
         assertThat(inQuestline(page)).isVisible();
-        assertThat(today(page).locator("button.task")).isFocused();
+        assertThat(today(page).getByRole(AriaRole.BUTTON)).isFocused();
         page.keyboard().press("q");
         assertThat(inQuestline(page)).hasCount(0);
     }
 
-    /** Under a finger a tap still ticks the habit, and holding it for a moment picks it up. */
+    /**
+     * Under a finger the circle ticks the habit, and the rest of the row doesn't: a tap there is an
+     * accident. Holding the row for a moment picks it up.
+     */
     @Test
-    void aFingerHoldsAHabitToDragItAndTapsItToTickIt() {
+    void aFingerHoldsAHabitToDragItAndTapsItsCircleToTickIt() {
         Page page = register(uniqueUsername("thumb"), "Bard");
         page.setViewportSize(375, 1400);
         startQuestline(page, "Fill a sketchbook");
@@ -119,8 +124,19 @@ class QuestlineHabitEndToEndTest extends EndToEndTest {
         touch(finger, "touchEnd", 0, 0);
         assertThat(inQuestline(page)).containsText("Not done yet");
 
+        List<String> ticks = new ArrayList<>();
+        page.onRequest(request -> {
+            if (request.url().endsWith("/complete")) ticks.add(request.url());
+        });
         from = today(page).boundingBox();
         touch(finger, "touchStart", from.x + 80, from.y + 15);
+        touch(finger, "touchEnd", 0, 0);
+        page.waitForTimeout(500); // long enough for a tick to have been sent
+        Assertions.assertThat(ticks).isEmpty();
+
+        // A thumb is no needle: right beside the circle counts as well.
+        from = today(page).boundingBox();
+        touch(finger, "touchStart", from.x + 6, from.y + from.height / 2);
         touch(finger, "touchEnd", 0, 0);
         assertThat(inQuestline(page)).containsText("Done once");
     }
