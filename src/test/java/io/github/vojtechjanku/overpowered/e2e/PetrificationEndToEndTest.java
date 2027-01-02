@@ -112,6 +112,7 @@ class PetrificationEndToEndTest extends EndToEndTest {
         assertThat(toast(other)).hasText("You are petrified.");
         openDoor(page);
         assertThat(chamber(page)).containsText("You are petrified until");
+        assertThat(chamber(page)).containsText("If you wake up now, today counts like any other day.");
         chamber(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Wake up")).click();
         assertThat(chamber(page)).isHidden();
         assertThat(page.locator("#practice")).not().hasAttribute("inert", "");

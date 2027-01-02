@@ -279,9 +279,12 @@ class PetrificationIntegrationTest {
         assertThat(questlineStatus(questline)).isEqualTo("FAILED");
     }
 
+    /** Woken by hand the player is awake, and that day is like any other: the days in stone end before it. */
     @Test
-    void wakingEarlyEndsItAtOnceAndTheDayIsNotHeldAgainstThePlayer() throws Exception {
+    void theDayThePlayerWakesThemselvesIsAnOrdinaryDay() throws Exception {
         var player = players.register("FIGHTER");
+        // With the 10 for the perfect Monday, 50 when the missed day closes.
+        players.hasAura(player, 40);
         tickAll(player);
         liveUntil(MONDAY.plusDays(1));
         petrify(player, MONDAY.plusDays(9), "Back.").andExpect(status().isCreated());
@@ -289,10 +292,45 @@ class PetrificationIntegrationTest {
 
         wake(player).andExpect(status().isOk()).andExpect(jsonPath("$.until").value(nullValue()));
         wake(player).andExpect(status().isConflict());
+        assertThat(streaks(player)).containsExactly(1, 1);
+        liveUntil(MONDAY.plusDays(4));
+        assertThat(auraEvents(player, "MISSED_DAY")).containsExactly(-5);
+        assertThat(streaks(player)).containsExactly(0, 0);
+        // A week awake, counted from the day they woke.
+        view(player).andExpect(jsonPath("$.availableFrom").value(MONDAY.plusDays(10).toString()));
+    }
+
+    @Test
+    void whoDoesTheirHabitsOnTheDayTheyWakeKeepsTheirStreaks() throws Exception {
+        var player = players.register("FIGHTER");
+        tickAll(player);
+        liveUntil(MONDAY.plusDays(1));
+        petrify(player, MONDAY.plusDays(9), "Back.").andExpect(status().isCreated());
+        liveUntil(MONDAY.plusDays(3));
+        wake(player).andExpect(status().isOk());
+        tickAll(player);
+
         liveUntil(MONDAY.plusDays(4));
         assertThat(auraEvents(player, "MISSED_DAY")).isEmpty();
-        assertThat(streaks(player)).containsExactly(1, 1);
-        tick(player).andExpect(status().isOk());
+        assertThat(auraEvents(player, "PERFECT_DAY")).containsExactly(10, 10);
+        assertThat(streaks(player)).containsExactly(2, 2);
+    }
+
+    /** Woken on a Monday, the player has the whole week for the goal: no day of it was spent in stone. */
+    @Test
+    void aWeekThatOnlyBeginsWithWakingCountsForAGoal() throws Exception {
+        var player = players.register("FIGHTER");
+        send(player, "/api/me/habits", """
+                {"title": "Cello", "difficulty": "EASY", "goal": {"times": 1, "per": "WEEK"}}
+                """).andExpect(status().isCreated());
+        tick(player, "Cello").andExpect(status().isOk());
+        liveUntil(MONDAY.plusDays(6));
+        petrify(player, MONDAY.plusDays(12), "Back.").andExpect(status().isCreated());
+        liveUntil(MONDAY.plusDays(7));
+        wake(player).andExpect(status().isOk());
+
+        liveUntil(MONDAY.plusDays(14));
+        assertThat(streak(player, "Cello")).isZero();
     }
 
     @Test
