@@ -615,6 +615,7 @@ export const copy = {
     petrify: "Petrify myself",
     leave: "Leave the chamber",
     stone: (day) => `You are petrified until ${day.replaceAll(" ", "\u00a0")}, that\u00a0day\u00a0included.`,
+    wakingCounts: "If you wake up now, today counts like any other day.",
     wake: "Wake up",
     notYet: (day) => `You can turn to stone again from ${day}.`,
     // The server's reason for refusing what a statue tries on a page opened before it was one.

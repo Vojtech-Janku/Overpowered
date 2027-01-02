@@ -66,6 +66,6 @@ export async function enterChamber({ onChange }) {
         change(event.submitter, () => api.post("/api/me/petrification/wake"));
       },
     }, el("p", { className: "state" }, t.stone(formatDay(stone.until))), el("blockquote", {}, stone.reason),
-      el("button", { type: "submit" }, t.wake));
+      el("p", { className: "state" }, t.wakingCounts), el("button", { type: "submit" }, t.wake));
   }
 }

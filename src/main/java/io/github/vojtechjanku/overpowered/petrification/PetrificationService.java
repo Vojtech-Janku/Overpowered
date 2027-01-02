@@ -23,7 +23,8 @@ import io.github.vojtechjanku.overpowered.user.PlayerLock;
  * Petrification: a player who takes a break turns to stone in the Monastery's chamber until a day
  * they pick, that day included. A statue can do nothing that pays, and loses nothing: no fall, no
  * broken streak, no questline failed behind its back. It wakes by itself the day after, or earlier
- * by hand, and must then stay awake for a week before the next time.
+ * by hand, and must then stay awake for a week before the next time. The day it wakes is an
+ * ordinary day either way: who wakes by hand has chosen to be back.
  *
  * <p>Days are the player's own ({@code AppUser.today}). Whoever judges a day asks this service
  * whether the player spent it in stone; nothing is written for the days themselves.
@@ -54,6 +55,7 @@ public class PetrificationService {
 
     private record Statue(long userId, String reason) { }
 
+    /** {@code untilDay} is the last day in stone. Woken by hand on {@code wokenOn}, it is the day before. */
     private record Stone(long id, LocalDate fromDay, LocalDate untilDay, LocalDate wokenOn, String reason, boolean seen) {
 
         boolean lasts(LocalDate today) {
@@ -114,9 +116,9 @@ public class PetrificationService {
     }
 
     /**
-     * Wakes the statue before its time. Today is still safe, like every day in stone. On the day
-     * they went in it was a mistake, so it is taken back as if it never happened; otherwise a day
-     * could be saved every evening. 409 when the player is awake.
+     * Wakes the statue before its time. Yesterday was its last day in stone; today counts again. On
+     * the day they went in it was a mistake, so it is taken back as if it never happened. 409 when
+     * the player is awake.
      */
     @Transactional
     public PetrificationView wake(long userId) {
@@ -126,8 +128,9 @@ public class PetrificationService {
         if (stone.fromDay().equals(today)) {
             jdbc.sql("DELETE FROM petrification WHERE id = :id").param("id", stone.id()).update();
         } else {
-            jdbc.sql("UPDATE petrification SET woken_on = :today WHERE id = :id")
+            jdbc.sql("UPDATE petrification SET woken_on = :today, until_day = :yesterday WHERE id = :id")
                     .param("today", today)
+                    .param("yesterday", today.minusDays(1))
                     .param("id", stone.id())
                     .update();
         }
@@ -178,7 +181,7 @@ public class PetrificationService {
                 .collect(Collectors.toMap(Statue::userId, Statue::reason));
     }
 
-    /** Whether the player spent {@code day} in stone, the day they went in and the day they woke included. */
+    /** Whether the player spent {@code day} in stone, the day they went in included. */
     @Transactional(readOnly = true)
     public boolean wasStoneOn(long userId, LocalDate day) {
         return daysInStone(userId, day, day) > 0;
@@ -189,7 +192,7 @@ public class PetrificationService {
     public int daysInStone(long userId, LocalDate first, LocalDate last) {
         return jdbc.sql("""
                 SELECT COALESCE(SUM(GREATEST(0,
-                           LEAST(COALESCE(woken_on, until_day), CAST(:last AS date))
+                           LEAST(until_day, CAST(:last AS date))
                            - GREATEST(from_day, CAST(:first AS date)) + 1)), 0)
                 FROM petrification
                 WHERE user_id = :userId

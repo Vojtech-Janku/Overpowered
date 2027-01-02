@@ -549,7 +549,7 @@ public class HabitService {
                                  AND date_trunc(lower(h.goal_per), CAST(i.period_start AS timestamp))
                                      BETWEEN date_trunc(lower(h.goal_per), CAST(p.from_day AS timestamp))
                                          AND date_trunc(lower(h.goal_per),
-                                                        CAST(COALESCE(p.woken_on, p.until_day) AS timestamp))) AS in_stone
+                                                        CAST(p.until_day AS timestamp))) AS in_stone
                 FROM habit_instance i
                 JOIN habit h ON h.id = i.habit_id
                 WHERE i.user_id = :userId AND h.goal_per IS NOT NULL
@@ -659,7 +659,7 @@ public class HabitService {
             UPDATE habit_instance i
             SET status = 'SKIPPED'
             WHERE (i.goal OR EXISTS (SELECT 1 FROM petrification p WHERE p.user_id = i.user_id
-                                     AND i.period_start BETWEEN p.from_day AND COALESCE(p.woken_on, p.until_day)))
+                                     AND i.period_start BETWEEN p.from_day AND p.until_day))
             AND i.user_id = :userId
             AND i.status = 'OPEN'
             AND i.period_start < :today
