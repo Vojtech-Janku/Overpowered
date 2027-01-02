@@ -835,13 +835,34 @@ button.check:hover { filter: none; border-color: var(--accent); background-color
 .questline-head button.fold[aria-expanded="true"]::after { transform: rotate(-135deg) translate(-2px, -2px); }
 .questline-head button.fold:hover::after { border-color: var(--accent); }
 .questline-head .fold-count { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
-.questline[data-folded="true"] > :is(.rows, .habits), .questline:not([data-folded="true"]) .fold-count { display: none; }
+.questline[data-folded="true"] > :is(.rows, .habits, .quests-done), .questline:not([data-folded="true"]) .fold-count { display: none; }
 
 /* The habits that last as long as the questline, above its quests: dotted, as they come round again. */
 .questline > .habits { list-style: none; margin: 0; padding: 0 0 0 8px; display: grid; gap: 8px; }
 .questline > .habits .row { border-style: dotted; border-color: var(--line-strong); }
-/* With habits alone there is no line about dragging one in: no gap for the empty list either. */
+/* With habits alone, or every quest done, there is no line about dragging one in: no gap for the
+   empty list either. */
 .questline > .rows:empty { display: none; }
+/* Its done quests: a thin line each, under the open ones. */
+.questline > .quests-done {
+  list-style: none;
+  margin: 0;
+  padding: 2px 4px 2px 12px;
+  display: grid;
+  gap: 5px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.quests-done li { display: flex; gap: 8px; overflow-wrap: anywhere; }
+.quests-done s { min-width: 0; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.quests-done .tick {
+  flex: none;
+  width: 12px;
+  height: 1lh;
+  background: var(--ok);
+  mask: center / 12px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
 
 /* ---- Cards that are dragged: quests (quest-drag.js) and habits (habit-drag.js) ---- */
 

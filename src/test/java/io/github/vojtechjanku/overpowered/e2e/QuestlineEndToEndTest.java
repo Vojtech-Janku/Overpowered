@@ -3,6 +3,7 @@ package io.github.vojtechjanku.overpowered.e2e;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -15,6 +16,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.assertions.LocatorAssertions;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.BoundingBox;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,7 +84,7 @@ class QuestlineEndToEndTest extends EndToEndTest {
         complete(page, questline, "Buy running shoes");
         assertThat(finish(questline)).hasCount(0);
         complete(page, questline, "Book a physio");
-        assertThat(questline.locator(".row[data-status=DONE]")).hasCount(2);
+        assertThat(doneQuests(questline)).hasCount(2);
         assertThat(questline).not().containsText(PROGRESS_COUNT);
 
         // Started and finished on the same day: it finishes, but pays no Aura.
@@ -91,6 +93,54 @@ class QuestlineEndToEndTest extends EndToEndTest {
         assertThat(page.locator("#questlines")).not().containsText("Run a half marathon");
         assertThat(page.locator("#quests")).not().containsText("Buy running shoes");
         assertThat(page.locator("#quests")).not().containsText("Book a physio");
+    }
+
+    /**
+     * A done quest gives its room to the open ones: a thin line under them, with nothing but its
+     * name. The open ones are still dragged into an order, and a new one still goes in when
+     * everything else is done.
+     */
+    @Test
+    void aDoneQuestBecomesAThinLineUnderTheOpenOnes() {
+        Page page = register(uniqueUsername("thin"), "Bard");
+        startQuestline(page, "Play at the party");
+        for (String title : List.of("Pick a song", "Learn the chords", "Play it for a friend")) {
+            newQuest(page, title);
+            dragInto(page, title, "Play at the party");
+        }
+        Locator questline = questline(page, "Play at the party");
+        Locator open = questline.locator(".row strong");
+        double card = questline.locator(".row").first().boundingBox().height;
+
+        complete(page, questline, "Pick a song");
+        assertThat(open).hasText(new String[] {"Learn the chords", "Play it for a friend"});
+        assertThat(doneQuests(questline)).hasText(new String[] {"Pick a song"});
+        BoundingBox line = doneQuests(questline).first().boundingBox();
+        BoundingBox last = questline.locator(".row").last().boundingBox();
+        assertTrue(line.height < card / 2, "a done quest takes " + line.height + " px, a card " + card);
+        assertTrue(line.y > last.y + last.height, "a done quest is not under the open ones");
+
+        // The open ones are put in order around it.
+        questline.locator(".row").filter(new Locator.FilterOptions().setHasText("Play it for a friend"))
+                .dragTo(questline.locator(".row").first(),
+                        new Locator.DragToOptions().setSourcePosition(60, 10).setTargetPosition(60, 3));
+        saved(page);
+        page.reload();
+        assertThat(open).hasText(new String[] {"Play it for a friend", "Learn the chords"});
+
+        // Folded, the questline shows its head alone.
+        foldButton(page, "Fold Play at the party").click();
+        assertThat(doneQuests(questline).first()).isHidden();
+        foldButton(page, "Unfold Play at the party").click();
+
+        // With everything done there is no card left, and a new one still goes in.
+        complete(page, questline, "Play it for a friend");
+        complete(page, questline, "Learn the chords");
+        assertThat(questline.locator(".row")).hasCount(0);
+        newQuest(page, "Play one more");
+        dragInto(page, "Play one more", "Play at the party");
+        assertThat(open).hasText(new String[] {"Play one more"});
+        assertThat(doneQuests(questline)).hasCount(3);
     }
 
     /** A questline with quests holds work done toward a goal: dropping it asks first. An empty one doesn't. */
@@ -308,8 +358,12 @@ class QuestlineEndToEndTest extends EndToEndTest {
 
     private static void complete(Page page, Locator questline, String title) {
         questline.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Complete " + title)).click();
-        assertThat(questline.locator(".row[data-status=DONE]").filter(new Locator.FilterOptions().setHasText(title)))
-                .isVisible();
+        assertThat(doneQuests(questline).filter(new Locator.FilterOptions().setHasText(title))).isVisible();
+    }
+
+    /** What is done in the questline: a thin line each, under the cards of the open quests. */
+    private static Locator doneQuests(Locator questline) {
+        return questline.locator(".quests-done li");
     }
 
     private static Locator finish(Locator questline) {
